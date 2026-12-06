@@ -11,39 +11,21 @@ import {
   AlertTriangle,
   AlertCircle,
   ArrowRightLeft,
-  Upload,
-  FileSpreadsheet,
   Hand,
   Timer as TimerIcon,
   Hourglass,
   Zap,
-  Plus,
-  Check,
-  Image as ImageIcon,
-  LogOut,
 } from 'lucide-react';
 import {
   TimerSettings,
   SoundType,
-  WordItem,
-  MeaningEntry,
-  RelatedWordEntry,
   KOBUN_CHAPTERS,
 } from '../types';
 import { playAlertSound, speakWord } from '../utils/audio';
 import { parseCsv } from '../utils/csv';
-import { formatMeaningsPlain } from '../utils/meaning';
-import { PosConjugationWizard } from './PosConjugationWizard';
-import { MeaningListEditor } from './MeaningListEditor';
-import { RelatedFormsEditor } from './RelatedFormsEditor';
-import { GoogleSignInButton } from './GoogleSignInButton';
-import { extractSpreadsheetId, isPublishedWebOnlyUrl } from '../utils/googleSheets';
-import {
-  getSiteLogoSrc,
-  saveCustomSiteLogo,
-  hasCustomSiteLogo,
-  DEFAULT_LOGO_PATH,
-} from '../utils/logo';
+import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
+
+export type SettingsTabId = 'display' | 'time' | 'range' | 'audio';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -52,14 +34,7 @@ interface SettingsModalProps {
   onSave: (newSettings: TimerSettings) => void;
   totalAvailableWords: number;
   maxWordId?: number;
-  initialTab?: 'display' | 'time' | 'range' | 'audio' | 'data';
-  onAddWord?: (word: Omit<WordItem, 'isCustomAdded'>) => void;
-  isGoogleAuthenticated?: boolean;
-  googleUserEmail?: string | null;
-  editSheetUrl?: string;
-  onSignInGoogle?: () => Promise<void>;
-  onSignOutGoogle?: () => Promise<void>;
-  onSaveEditSheetUrl?: (url: string) => void;
+  initialTab?: SettingsTabId;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -70,16 +45,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   totalAvailableWords,
   maxWordId = 0,
   initialTab = 'display',
-  onAddWord,
-  isGoogleAuthenticated = false,
-  googleUserEmail,
-  editSheetUrl = '',
-  onSignInGoogle,
-  onSignOutGoogle,
-  onSaveEditSheetUrl,
 }) => {
   const [localSettings, setLocalSettings] = useState<TimerSettings>({ ...settings });
-  const [activeTab, setActiveTab] = useState<'display' | 'time' | 'range' | 'audio' | 'data'>(initialTab);
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
 
   const [rangeStartInput, setRangeStartInput] = useState<string>(String(settings.rangeStart));
   const [rangeEndInput, setRangeEndInput] = useState<string>(String(settings.rangeEnd));
@@ -91,25 +59,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     canClamp?: boolean;
   } | null>(null);
 
-  const [csvFeedback, setCsvFeedback] = useState<string | null>(null);
-
-  // Structured Word Entry Form states
-  const suggestedNextId = Math.max(totalAvailableWords, maxWordId) + 1;
-  const [quickId, setQuickId] = useState<string>(String(suggestedNextId));
-  const [quickWord, setQuickWord] = useState('');
-  const [quickKanji, setQuickKanji] = useState('');
-  const [quickPos, setQuickPos] = useState('');
-  const [quickConjugation, setQuickConjugation] = useState('');
-  const [quickMeanings, setQuickMeanings] = useState<MeaningEntry[]>([{ text: '', isBold: false }]);
-  const [quickNotes, setQuickNotes] = useState('');
-  const [quickRelatedForms, setQuickRelatedForms] = useState<RelatedWordEntry[]>([]);
-
-  // Google Sheets edit URL & Site Logo upload
-  const [editUrlInput, setEditUrlInput] = useState(editSheetUrl);
-  const [authBusy, setAuthBusy] = useState(false);
   const [logoSrc, setLogoSrc] = useState<string>(() => getSiteLogoSrc());
-  const [hasCustomLogo, setHasCustomLogo] = useState<boolean>(() => hasCustomSiteLogo());
-
   const prevOpenRef = React.useRef(false);
 
   useEffect(() => {
@@ -119,14 +69,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setRangeEndInput(String(settings.rangeEnd));
       setActiveTab(initialTab);
       setContradictionAlert(null);
-      setCsvFeedback(null);
-      setQuickId(String(Math.max(totalAvailableWords, maxWordId) + 1));
-      setEditUrlInput(editSheetUrl);
       setLogoSrc(getSiteLogoSrc());
-      setHasCustomLogo(hasCustomSiteLogo());
     }
     prevOpenRef.current = isOpen;
-  }, [isOpen, settings, initialTab, totalAvailableWords, maxWordId, editSheetUrl]);
+  }, [isOpen, settings, initialTab]);
 
   const minInterval = localSettings.unrestrictedTimeRange ? 0.5 : 5;
   const maxInterval = localSettings.unrestrictedTimeRange ? 60 : 20;
@@ -149,7 +95,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     return totalAvailableWords;
   }, [localSettings.customCsvText, totalAvailableWords]);
 
-  // Allow all 7 chapters (1..380) plus any added words beyond 380
   const maxRangeBound = Math.max(380, previewWordCount, maxWordId);
 
   const rangeValidation = useMemo(() => {
@@ -224,114 +169,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setContradictionAlert(null);
   };
 
-  const handleCsvFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const text = String(ev.target?.result || '');
-      const parsed = parseCsv(text);
-      if (parsed.length === 0) {
-        setCsvFeedback(
-          '有効な古文単語行が見つかりませんでした。形式: No.,単語,漢字等,品詞,活用の種類,意味,備考・補足,派生語・同音異義語'
-        );
-        return;
-      }
-      setLocalSettings(prev => ({
-        ...prev,
-        customCsvText: text,
-        customCsvName: file.name,
-        rangeStart: 1,
-        rangeEnd: parsed.length,
-      }));
-      setRangeStartInput('1');
-      setRangeEndInput(String(parsed.length));
-      setCsvFeedback(`${file.name} から ${parsed.length} 単語を読み込みました。`);
-    };
-    reader.readAsText(file, 'UTF-8');
-  };
-
-  const handleQuickAddWord = (e: React.FormEvent) => {
-    e.preventDefault();
-    const w = quickWord.trim();
-    const k = quickKanji.trim();
-    const pos = quickPos.trim();
-    const c = quickConjugation.trim();
-    const validMeanings = quickMeanings.filter(m => m.text.trim().length > 0);
-    const plainMeaning = formatMeaningsPlain(validMeanings);
-    const n = quickNotes.trim();
-    const validRelated = quickRelatedForms.filter(r => r.word.trim().length > 0);
-    const idNum = parseInt(quickId, 10);
-    const finalId = Number.isFinite(idNum) && idNum > 0 ? idNum : suggestedNextId;
-
-    if (!w || validMeanings.length === 0) {
-      setCsvFeedback('「① 単語」と「⑤ 意味（①以上）」を入力してください。');
-      return;
-    }
-
-    if (onAddWord) {
-      onAddWord({
-        id: finalId,
-        word: w,
-        kanji: k,
-        partOfSpeech: pos,
-        conjugation: c,
-        meaning: plainMeaning,
-        meanings: validMeanings,
-        notes: n,
-        relatedForms: validRelated,
-        reading: w,
-      });
-      setQuickWord('');
-      setQuickKanji('');
-      setQuickPos('');
-      setQuickConjugation('');
-      setQuickMeanings([{ text: '', isBold: false }]);
-      setQuickNotes('');
-      setQuickRelatedForms([]);
-      setQuickId(String(finalId + 1));
-      setCsvFeedback(`No.${finalId}「${w}${k ? `（${k}）` : ''}」を追加しました。`);
-    }
-  };
-
-  const handleLogoFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const rawUrl = String(ev.target?.result || '');
-      if (!rawUrl.startsWith('data:image/')) return;
-
-      const img = new Image();
-      img.onload = () => {
-        const size = 256;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          saveCustomSiteLogo(rawUrl);
-          setLogoSrc(rawUrl);
-          setHasCustomLogo(true);
-          return;
-        }
-        ctx.fillStyle = '#F5F0E6';
-        ctx.fillRect(0, 0, size, size);
-        const scale = Math.max(size / img.width, size / img.height);
-        const w = img.width * scale;
-        const h = img.height * scale;
-        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-        const resized = canvas.toDataURL('image/png', 0.9);
-        saveCustomSiteLogo(resized);
-        setLogoSrc(resized);
-        setHasCustomLogo(true);
-        setCsvFeedback('サイトロゴ画像を更新しました。');
-      };
-      img.src = rawUrl;
-    };
-    reader.readAsDataURL(file);
-  };
-
   const handleSaveAndClose = () => {
     if (!rangeValidation.isValid) {
       setContradictionAlert({
@@ -362,37 +199,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   if (!isOpen) return null;
 
-  const editSheetId = extractSpreadsheetId(editUrlInput);
-  const isPubUrl = isPublishedWebOnlyUrl(editUrlInput);
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#1A1614]/65 backdrop-blur-xs">
-      <div className="relative w-full max-w-3xl bg-[#FCF9F2] border border-[#D4CBB8] rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] text-[#1F1B18]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-[#1A1614]/65 backdrop-blur-xs">
+      <div className="relative w-full max-w-3xl bg-[#FCF9F2] border border-[#D4CBB8] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] text-[#1F1B18] animate-wa-rise">
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[#E5DEC9] bg-[#F5F0E6]">
-          <div className="flex items-center gap-3">
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-[#E5DEC9] bg-[#F5F0E6]">
+          <div className="flex items-center gap-2.5">
             <img
               src={logoSrc || DEFAULT_LOGO_PATH}
               alt="ことのは時計ロゴ"
-              className="w-7 h-7 rounded-sm object-cover border border-[#D4CBB8]"
+              className="w-7 h-7 rounded-md object-cover border border-[#D4CBB8]"
             />
-            <div>
-              <h2 className="font-mincho text-lg font-bold text-[#1F1B18]">ことのは時計 詳細設定</h2>
-            </div>
+            <h2 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
+              詳細設定
+            </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#5C544B] hover:text-[#1F1B18] hover:bg-[#EAE3D2] transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-[#5C544B] hover:text-[#1F1B18] hover:bg-[#EAE3D2] transition-colors cursor-pointer"
             aria-label="閉じる"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Body Split: Fixed Left Menu Bar + Independently Scrollable Right Content */}
+        {/* Body Split: Left Menu Bar on iPad/Desktop, Single Compact Bar on Phone */}
         <div className="flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden">
           <aside
-            className="shrink-0 sm:w-48 border-b sm:border-b-0 sm:border-r border-[#E5DEC9] bg-[#F5F0E6]/80 p-2.5 sm:p-3.5 flex flex-row sm:flex-col gap-1.5 overflow-x-auto sm:overflow-y-auto"
+            className="shrink-0 sm:w-44 border-b sm:border-b-0 sm:border-r border-[#E5DEC9] bg-[#F5F0E6]/80 p-2 sm:p-3 flex flex-row sm:flex-col gap-1.5 overflow-x-auto sm:overflow-y-auto"
             aria-label="設定メニュー"
           >
             {[
@@ -400,7 +234,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               { id: 'time', label: '時間設定', icon: Clock },
               { id: 'range', label: '出題範囲', icon: BookOpen },
               { id: 'audio', label: '音声設定', icon: Volume2 },
-              { id: 'data', label: '単語・シート・ロゴ', icon: FileSpreadsheet },
             ].map(tab => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -408,8 +241,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border text-left ${
+                  onClick={() => setActiveTab(tab.id as SettingsTabId)}
+                  className={`min-h-[40px] flex-1 sm:flex-initial flex items-center justify-center sm:justify-start gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                     isActive
                       ? 'bg-[#FCF9F2] text-[#1F1B18] border-[#B83B2A] shadow-xs'
                       : 'border-transparent text-[#5C544B] hover:text-[#1F1B18] hover:bg-[#EFE8D8]/70'
@@ -422,10 +255,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             })}
           </aside>
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 space-y-5">
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-5">
             {/* TAB 1: 表示設定 */}
             {activeTab === 'display' && (
-              <div className="space-y-5">
+              <div className="space-y-4">
                 <div>
                   <h3 className="font-mincho font-bold text-[#1F1B18] text-sm">画面の表示様式</h3>
                   <p className="text-xs text-[#5C544B] mt-1">
@@ -494,10 +327,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
 
                 {localSettings.displayMode === 'word_and_timer' && (
-                  <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-5 divide-y divide-[#E5DEC9]">
-                    <label className="flex items-center justify-between gap-4 pb-3.5 cursor-pointer">
+                  <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-4 sm:p-5 divide-y divide-[#E5DEC9]">
+                    <label className="flex items-center justify-between gap-4 pb-3.5 cursor-pointer min-h-[44px]">
                       <div>
-                        <div className="text-sm font-semibold text-[#1F1B18]">② 漢字等を表示</div>
+                        <div className="text-sm font-semibold text-[#1F1B18]">漢字等を表示</div>
                         <div className="text-xs text-[#5C544B] mt-0.5">単語の下に漢字表記（【好く】等）を表示</div>
                       </div>
                       <input
@@ -508,9 +341,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       />
                     </label>
 
-                    <label className="flex items-center justify-between gap-4 py-3.5 cursor-pointer">
+                    <label className="flex items-center justify-between gap-4 py-3.5 cursor-pointer min-h-[44px]">
                       <div>
-                        <div className="text-sm font-semibold text-[#1F1B18]">③ 品詞・④ 活用の種類を表示</div>
+                        <div className="text-sm font-semibold text-[#1F1B18]">品詞・活用の種類を表示</div>
                         <div className="text-xs text-[#5C544B] mt-0.5">色分けされた品詞ラベルと活用の種類を表示</div>
                       </div>
                       <input
@@ -521,9 +354,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       />
                     </label>
 
-                    <label className="flex items-center justify-between gap-4 py-3.5 cursor-pointer">
+                    <label className="flex items-center justify-between gap-4 py-3.5 cursor-pointer min-h-[44px]">
                       <div>
-                        <div className="text-sm font-semibold text-[#1F1B18]">⑥ 備考・補足を表示</div>
+                        <div className="text-sm font-semibold text-[#1F1B18]">備考・補足を表示</div>
                         <div className="text-xs text-[#5C544B] mt-0.5">意味の下に備考・補足メモを表示</div>
                       </div>
                       <input
@@ -535,9 +368,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </label>
 
                     <div className="pt-3.5 space-y-4">
-                      <label className="flex items-center justify-between gap-4 cursor-pointer">
+                      <label className="flex items-center justify-between gap-4 cursor-pointer min-h-[44px]">
                         <div>
-                          <div className="text-sm font-semibold text-[#1F1B18]">⑤ 意味を表示</div>
+                          <div className="text-sm font-semibold text-[#1F1B18]">意味を表示</div>
                           <div className="text-xs text-[#5C544B] mt-0.5">単語と一緒に番号付き意味を表示するかどうか</div>
                         </div>
                         <input
@@ -570,8 +403,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 <button
                                   key={opt.id}
                                   type="button"
-                                  onClick={() => setLocalSettings(prev => ({ ...prev, meaningTimingMode: opt.id as any }))}
-                                  className={`p-3 rounded-lg border text-left transition-colors flex items-start gap-2.5 cursor-pointer ${
+                                  onClick={() => setLocalSettings(prev => ({ ...prev, meaningTimingMode: opt.id as TimerSettings['meaningTimingMode'] }))}
+                                  className={`p-3 rounded-lg border text-left transition-colors flex items-start gap-2.5 cursor-pointer min-h-[48px] ${
                                     selected
                                       ? 'bg-[#FCF9F2] border-[#1F1B18]'
                                       : 'bg-[#FCF9F2]/60 border-[#DDD4C0] hover:border-[#B8AFA0]'
@@ -618,8 +451,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {/* TAB 2: 時間設定 */}
             {activeTab === 'time' && (
-              <div className="space-y-5">
-                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-5 space-y-4">
+              <div className="space-y-4">
+                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-4 sm:p-5 space-y-4">
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <h3 className="font-semibold text-[#1F1B18] text-sm">1単語あたりの持ち時間</h3>
@@ -627,8 +460,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         {minInterval}秒から{maxInterval}秒の間隔で設定
                       </p>
                     </div>
-                    <div className="flex items-baseline gap-1 urushi-surface px-4 py-2 rounded-lg shrink-0">
-                      <span className="font-7seg text-2xl font-bold italic text-[#FCF9F2]">
+                    <div className="flex items-baseline gap-1 urushi-surface px-3.5 py-2 rounded-lg shrink-0">
+                      <span className="font-7seg text-xl sm:text-2xl font-bold italic text-[#FCF9F2]">
                         {localSettings.intervalSeconds.toFixed(1)}
                       </span>
                       <span className="text-xs text-[#C2B8A3]">秒</span>
@@ -658,7 +491,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         key={sec}
                         type="button"
                         onClick={() => handleTimeChange(sec)}
-                        className={`py-2 rounded-lg text-xs font-mono tabular-nums font-medium transition-colors border cursor-pointer ${
+                        className={`min-h-[42px] py-2 rounded-lg text-xs font-mono tabular-nums font-medium transition-colors border cursor-pointer ${
                           localSettings.intervalSeconds === sec
                             ? 'bg-[#1F1B18] text-[#FCF9F2] border-[#1F1B18]'
                             : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18]'
@@ -670,7 +503,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-5 space-y-4">
+                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-4 sm:p-5 space-y-4">
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <h3 className="font-semibold text-[#1F1B18] text-sm">単語切り替えの間合い（クールタイム）</h3>
@@ -692,7 +525,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         key={cd}
                         type="button"
                         onClick={() => handleCooldownChange(cd)}
-                        className={`py-2 px-3 rounded-lg text-xs font-mono tabular-nums font-medium transition-colors border cursor-pointer ${
+                        className={`min-h-[42px] py-2 px-3 rounded-lg text-xs font-mono tabular-nums font-medium transition-colors border cursor-pointer ${
                           localSettings.cooldownSeconds === cd
                             ? 'bg-[#1F1B18] text-[#FCF9F2] border-[#1F1B18]'
                             : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18]'
@@ -715,8 +548,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {/* TAB 3: 出題範囲 */}
             {activeTab === 'range' && (
-              <div className="space-y-5">
-                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-5 space-y-5">
+              <div className="space-y-4">
+                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-4 sm:p-5 space-y-5">
                   <div>
                     <h3 className="font-semibold text-[#1F1B18] text-sm">出題する番号の範囲</h3>
                     <p className="text-xs text-[#5C544B] mt-0.5">
@@ -825,7 +658,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           key={ch.id}
                           type="button"
                           onClick={() => applyQuickRange(ch.start, ch.end)}
-                          className={`px-3 py-2 rounded-lg text-xs border transition-colors font-mono tabular-nums cursor-pointer flex items-center justify-between ${
+                          className={`min-h-[42px] px-3 py-2 rounded-lg text-xs border transition-colors font-mono tabular-nums cursor-pointer flex items-center justify-between ${
                             Number(rangeStartInput) === ch.start && Number(rangeEndInput) === ch.end
                               ? 'bg-[#1E3F5A] text-[#FCF9F2] border-[#1E3F5A]'
                               : 'bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[#1F1B18] border-[#CFC5B0]'
@@ -839,7 +672,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => applyQuickRange(1, maxWordId)}
-                          className="px-3 py-2 rounded-lg text-xs bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[#2F5D46] border border-[#2F5D46]/40 transition-colors font-mono tabular-nums cursor-pointer font-semibold"
+                          className="min-h-[42px] px-3 py-2 rounded-lg text-xs bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[#2F5D46] border border-[#2F5D46]/40 transition-colors font-mono tabular-nums cursor-pointer font-semibold"
                         >
                           収録中 (1〜{maxWordId})
                         </button>
@@ -848,8 +681,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-5 divide-y divide-[#E5DEC9]">
-                  <label className="flex items-center justify-between gap-4 pb-3.5 cursor-pointer">
+                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-4 sm:p-5 divide-y divide-[#E5DEC9]">
+                  <label className="flex items-center justify-between gap-4 pb-3.5 cursor-pointer min-h-[44px]">
                     <div className="flex items-center gap-3">
                       <Shuffle className="w-4 h-4 text-[#5C544B] shrink-0" />
                       <div>
@@ -865,7 +698,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     />
                   </label>
 
-                  <label className="flex items-center justify-between gap-4 pt-3.5 cursor-pointer">
+                  <label className="flex items-center justify-between gap-4 pt-3.5 cursor-pointer min-h-[44px]">
                     <div className="flex items-center gap-3">
                       <RotateCw className="w-4 h-4 text-[#5C544B] shrink-0" />
                       <div>
@@ -886,13 +719,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             {/* TAB 4: 音声設定 */}
             {activeTab === 'audio' && (
-              <div className="space-y-5">
-                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-5 space-y-3.5">
-                  <label className="flex items-center justify-between gap-4 cursor-pointer">
+              <div className="space-y-4">
+                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-4 sm:p-5 space-y-3.5">
+                  <label className="flex items-center justify-between gap-4 cursor-pointer min-h-[44px]">
                     <div>
                       <h3 className="font-semibold text-[#1F1B18] text-sm">日本語音声読み上げ</h3>
                       <p className="text-xs text-[#5C544B] mt-0.5">
-                        学習モードで単語が切り替わった際、「① 単語」をもとに日本語で発音します。
+                        学習モードで単語が切り替わった際、見出し語をもとに日本語で発音します。
                       </p>
                     </div>
                     <input
@@ -907,7 +740,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => speakWord('をかし', 'をかし')}
-                      className="px-3.5 py-1.5 rounded-lg bg-[#FCF9F2] border border-[#CFC5B0] hover:bg-[#EFE8D8] text-xs font-medium text-[#1E3F5A] flex items-center gap-1.5 cursor-pointer shrink-0"
+                      className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#FCF9F2] border border-[#CFC5B0] hover:bg-[#EFE8D8] text-xs font-medium text-[#1E3F5A] flex items-center gap-1.5 cursor-pointer shrink-0"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
                       <span>読み上げテスト</span>
@@ -915,8 +748,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                 </div>
 
-                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-5 space-y-4">
-                  <label className="flex items-center justify-between gap-4 cursor-pointer">
+                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-4 sm:p-5 space-y-4">
+                  <label className="flex items-center justify-between gap-4 cursor-pointer min-h-[44px]">
                     <div>
                       <h3 className="font-semibold text-[#1F1B18] text-sm">タイムアップ時の合図音</h3>
                       <p className="text-xs text-[#5C544B] mt-0.5">1単語の持ち時間が終わった際に音を鳴らします</p>
@@ -949,7 +782,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                                 setLocalSettings(prev => ({ ...prev, soundType: id as SoundType }));
                                 playAlertSound(id, localSettings.soundVolume);
                               }}
-                              className={`px-3 py-2 rounded-lg text-xs font-medium border flex items-center justify-between transition-colors cursor-pointer ${
+                              className={`min-h-[42px] px-3 py-2 rounded-lg text-xs font-medium border flex items-center justify-between transition-colors cursor-pointer ${
                                 localSettings.soundType === id
                                   ? 'bg-[#1F1B18] text-[#FCF9F2] border-[#1F1B18] font-semibold'
                                   : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18]'
@@ -984,342 +817,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </div>
               </div>
             )}
-
-            {/* TAB 5: 単語追加・シート書き込み連携・ロゴ設定・CSV */}
-            {activeTab === 'data' && (
-              <div className="space-y-5">
-                {/* Google Sheets Bidirectional Sync Config */}
-                {onSignInGoogle && onSaveEditSheetUrl && (
-                  <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-5 space-y-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <h3 className="font-mincho font-bold text-[#1F1B18] text-sm flex items-center gap-1.5">
-                          <FileSpreadsheet className="w-4 h-4 text-[#2F5D46]" />
-                          <span>Googleスプレッドシート書き込み連携</span>
-                        </h3>
-                        <p className="text-xs text-[#5C544B] mt-0.5">
-                          サイト上で追加・編集した単語をスプレッドシートへ自動書き戻しします。
-                        </p>
-                      </div>
-                      {isGoogleAuthenticated && onSignOutGoogle && (
-                        <button
-                          type="button"
-                          onClick={onSignOutGoogle}
-                          className="px-2.5 py-1 rounded-md border border-[#CFC5B0] bg-[#FCF9F2] text-[11px] text-[#5C544B] hover:text-[#B83B2A] flex items-center gap-1 cursor-pointer shrink-0"
-                        >
-                          <LogOut className="w-3 h-3" />
-                          <span>ログアウト</span>
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      {isGoogleAuthenticated ? (
-                        <div className="text-xs text-[#2F5D46] font-semibold flex items-center gap-1.5">
-                          <Check className="w-4 h-4" />
-                          <span>Google連携済み（{googleUserEmail || '認証完了'}）</span>
-                        </div>
-                      ) : (
-                        <GoogleSignInButton
-                          onClick={async () => {
-                            setAuthBusy(true);
-                            try {
-                              await onSignInGoogle();
-                            } finally {
-                              setAuthBusy(false);
-                            }
-                          }}
-                          disabled={authBusy}
-                          label={authBusy ? '接続中...' : 'Googleでログインして連携'}
-                        />
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5 pt-2 border-t border-[#E5DEC9]">
-                      <label className="text-xs font-medium text-[#5C544B] block">
-                        書き込み対象スプレッドシートURL（編集用 /edit URL）
-                      </label>
-                      <div className="flex flex-col sm:flex-row gap-2">
-                        <input
-                          type="url"
-                          value={editUrlInput}
-                          onChange={e => setEditUrlInput(e.target.value)}
-                          placeholder="https://docs.google.com/spreadsheets/d/〇〇〇/edit"
-                          className="flex-1 h-9 bg-[#FCF9F2] border border-[#CFC5B0] rounded-lg px-3 text-xs text-[#1F1B18] placeholder-[#8C8378] focus:outline-none focus:border-[#1E3F5A]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSaveEditSheetUrl(editUrlInput.trim());
-                            setCsvFeedback('スプレッドシートの書き込み先URLを保存しました。');
-                          }}
-                          className="h-9 px-4 rounded-lg bg-[#2F5D46] hover:bg-[#234735] text-[#FCF9F2] text-xs font-semibold cursor-pointer shrink-0"
-                        >
-                          URLを保存
-                        </button>
-                      </div>
-                      {isPubUrl ? (
-                        <p className="text-[11px] text-[#B83B2A]">
-                          ※「/d/e/2PACX-...」は閲覧専用公開URLのため書き込めません。通常の編集画面URL（/spreadsheets/d/ID/edit）を指定してください。
-                        </p>
-                      ) : editSheetId ? (
-                        <p className="text-[11px] text-[#2F5D46]">✓ スプレッドシートID認識済み（編集・追加時に反映できます）</p>
-                      ) : null}
-                    </div>
-                  </div>
-                )}
-
-                {/* Site Logo & iPad Home Icon Customization */}
-                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-5 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h3 className="font-mincho font-bold text-[#1F1B18] text-sm flex items-center gap-1.5">
-                        <ImageIcon className="w-4 h-4 text-[#B83B2A]" />
-                        <span>サイトロゴ・アイコン設定</span>
-                      </h3>
-                      <p className="text-xs text-[#5C544B] mt-0.5">
-                        ヘッダーロゴを任意の画像に変更できます（iPadホーム追加時は専用PWAアイコンを自動適用）。
-                      </p>
-                    </div>
-                    <img
-                      src={logoSrc || DEFAULT_LOGO_PATH}
-                      alt="現在のロゴ"
-                      className="w-11 h-11 rounded-lg object-cover border border-[#D4CBB8] shrink-0 bg-[#FCF9F2]"
-                    />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <label className="h-9 px-3.5 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs font-medium text-[#1F1B18] flex items-center gap-1.5 cursor-pointer">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>画像ファイルを選択</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleLogoFileUpload}
-                        className="hidden"
-                      />
-                    </label>
-                    {hasCustomLogo && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          saveCustomSiteLogo('');
-                          setLogoSrc(DEFAULT_LOGO_PATH);
-                          setHasCustomLogo(false);
-                          setCsvFeedback('標準のサイトロゴに戻しました。');
-                        }}
-                        className="h-9 px-3 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-xs text-[#5C544B] hover:text-[#1F1B18] cursor-pointer"
-                      >
-                        標準ロゴに戻す
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Structured Word Entry Form with Circled Meaning Editor & Related Forms */}
-                {onAddWord && (
-                  <form
-                    onSubmit={handleQuickAddWord}
-                    className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-5 space-y-4"
-                  >
-                    <div>
-                      <h3 className="font-mincho font-bold text-[#1F1B18] text-sm flex items-center gap-1.5">
-                        <Plus className="w-4 h-4 text-[#B83B2A]" />
-                        <span>1単語ずつ入力して追加</span>
-                      </h3>
-                      <p className="text-xs text-[#5C544B] mt-0.5">
-                        番号別の意味（太字チェック対応）や派生語・同音異義語枠も追加できます。
-                      </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                      <div className="sm:col-span-2 space-y-1">
-                        <label className="text-xs font-medium text-[#5C544B] block">No.</label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={quickId}
-                          onChange={e => setQuickId(e.target.value)}
-                          className="w-full h-10 bg-[#FCF9F2] border border-[#CFC5B0] rounded-lg px-3 text-xs font-mono font-bold text-[#1F1B18] focus:outline-none focus:border-[#1E3F5A]"
-                        />
-                      </div>
-
-                      <div className="sm:col-span-5 space-y-1">
-                        <label className="text-xs font-medium text-[#5C544B] block">① 単語</label>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            value={quickWord}
-                            onChange={e => setQuickWord(e.target.value)}
-                            placeholder="例: すく"
-                            className="flex-1 h-10 bg-[#FCF9F2] border border-[#CFC5B0] rounded-lg px-3 text-xs font-bold text-[#1F1B18] focus:outline-none focus:border-[#1E3F5A]"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => speakWord(quickWord, quickWord)}
-                            className="h-10 w-10 rounded-lg bg-[#FCF9F2] border border-[#CFC5B0] hover:bg-[#EAE3D2] text-[#1E3F5A] flex items-center justify-center shrink-0 cursor-pointer"
-                            title="読み上げ確認"
-                          >
-                            <Volume2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="sm:col-span-5 space-y-1">
-                        <label className="text-xs font-medium text-[#5C544B] block">② 漢字等（任意）</label>
-                        <input
-                          type="text"
-                          value={quickKanji}
-                          onChange={e => setQuickKanji(e.target.value)}
-                          placeholder="例: 好く"
-                          className="w-full h-10 bg-[#FCF9F2] border border-[#CFC5B0] rounded-lg px-3 text-xs text-[#1F1B18] focus:outline-none focus:border-[#1E3F5A]"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-medium text-[#5C544B] block">
-                        ③ 品詞・④ 活用の種類（ボタンで順番に選択）
-                      </label>
-                      <PosConjugationWizard
-                        partOfSpeech={quickPos}
-                        conjugation={quickConjugation}
-                        compact
-                        onChange={(nextPos, nextConj) => {
-                          setQuickPos(nextPos);
-                          setQuickConjugation(nextConj);
-                        }}
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-medium text-[#5C544B] block">
-                        ⑤ 意味（番号ごとに入力・太字指定）
-                      </label>
-                      <MeaningListEditor
-                        meanings={quickMeanings}
-                        onChange={setQuickMeanings}
-                        compact
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-medium text-[#5C544B] block">⑥ 備考・補足（任意）</label>
-                      <input
-                        type="text"
-                        value={quickNotes}
-                        onChange={e => setQuickNotes(e.target.value)}
-                        placeholder="例: 普通とは違うものに対して興味深く感じる様子"
-                        className="w-full h-10 bg-[#FCF9F2] border border-[#CFC5B0] rounded-lg px-3 text-xs text-[#5C544B] focus:outline-none focus:border-[#1E3F5A]"
-                      />
-                    </div>
-
-                    <RelatedFormsEditor
-                      forms={quickRelatedForms}
-                      onChange={setQuickRelatedForms}
-                    />
-
-                    <div className="flex justify-end pt-1">
-                      <button
-                        type="submit"
-                        className="h-10 px-5 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold whitespace-nowrap cursor-pointer"
-                      >
-                        単語を追加する
-                      </button>
-                    </div>
-                  </form>
-                )}
-
-                {/* CSV Import Section */}
-                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-5 space-y-4">
-                  <div>
-                    <h3 className="font-semibold text-[#1F1B18] text-sm">CSVファイル一括読み込み</h3>
-                    <p className="text-xs text-[#5C544B] mt-1">
-                      「No.,単語,漢字等,品詞,活用の種類,意味,備考・補足,派生語・同音異義語」のCSVを読み込めます。
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label className="h-9 px-4 rounded-lg bg-[#1F1B18] hover:bg-[#322C27] text-[#FCF9F2] text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>CSVファイルを選択</span>
-                      <input
-                        type="file"
-                        accept=".csv,.txt"
-                        onChange={handleCsvFileUpload}
-                        className="hidden"
-                      />
-                    </label>
-
-                    {localSettings.customCsvText && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLocalSettings(prev => ({
-                            ...prev,
-                            customCsvText: undefined,
-                            customCsvName: undefined,
-                            rangeStart: 1,
-                            rangeEnd: Math.max(1, totalAvailableWords),
-                          }));
-                          setRangeStartInput('1');
-                          setRangeEndInput(String(Math.max(1, totalAvailableWords)));
-                          setCsvFeedback('スプレッドシートデータに戻しました。');
-                        }}
-                        className="h-9 px-3.5 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs font-medium text-[#5C544B] hover:text-[#1F1B18] cursor-pointer"
-                      >
-                        スプレッドシートに戻す
-                      </button>
-                    )}
-                  </div>
-
-                  {csvFeedback && (
-                    <p className="text-xs text-[#2F5D46] font-semibold">{csvFeedback}</p>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-[#5C544B] block">
-                      CSVテキスト直接編集（任意）
-                    </label>
-                    <textarea
-                      rows={4}
-                      value={localSettings.customCsvText || ''}
-                      onChange={e => {
-                        const val = e.target.value;
-                        setLocalSettings(prev => ({
-                          ...prev,
-                          customCsvText: val || undefined,
-                          customCsvName: val ? '貼り付けデータ' : undefined,
-                        }));
-                      }}
-                      placeholder={`1,をかし,,形,シク活用,**①趣深い**　②おもしろい,普通とは違うものに対して興味深く感じる様子,`}
-                      className="w-full bg-[#FCF9F2] border border-[#CFC5B0] rounded-lg p-3 text-xs font-mono text-[#1F1B18] placeholder-[#8C8378] focus:outline-none focus:border-[#1E3F5A]"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 flex items-center justify-between px-6 py-4 border-t border-[#E5DEC9] bg-[#F5F0E6]">
-          <div className="text-xs text-[#5C544B]">
+        <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 border-t border-[#E5DEC9] bg-[#F5F0E6]">
+          <div className="hidden sm:block text-xs text-[#5C544B]">
             モード: <strong className="text-[#1F1B18]">
               {localSettings.displayMode === 'timer_only' ? 'タイマーのみ（番号）' : '単語・品詞・意味＋タイマー'}
             </strong>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs font-medium text-[#5C544B] hover:text-[#1F1B18] transition-colors cursor-pointer"
+              className="min-h-[42px] px-4 py-2 rounded-lg text-xs font-medium text-[#5C544B] hover:text-[#1F1B18] transition-colors cursor-pointer"
             >
               キャンセル
             </button>
             <button
               type="button"
               onClick={handleSaveAndClose}
-              className="px-6 py-2 rounded-lg text-xs font-bold bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] transition-colors cursor-pointer"
+              className="min-h-[42px] px-6 py-2 rounded-lg text-xs font-bold bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] transition-colors cursor-pointer"
             >
               設定を保存
             </button>

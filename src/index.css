@@ -24,12 +24,16 @@
   * {
     box-sizing: border-box;
   }
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     background-color: #F5F0E6;
     color: #1F1B18;
     font-family: 'Noto Sans JP', sans-serif;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
@@ -70,6 +74,14 @@
   box-shadow: 0 2px 10px -4px rgba(31, 27, 24, 0.06), inset 0 0 0 3px #FCF9F2, inset 0 0 0 4px rgba(212, 203, 184, 0.45);
 }
 
+/* Traditional Shippo / Seigaiha delicate border strip */
+.wagara-divider {
+  height: 8px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='8' viewBox='0 0 32 8'%3E%3Cg fill='none' stroke='%23B83B2A' stroke-width='0.9' stroke-opacity='0.28'%3E%3Cpath d='M0 8 A8 8 0 0 1 16 8 A8 8 0 0 1 32 8'/%3E%3Cpath d='M8 8 A8 8 0 0 1 24 8'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 32px 8px;
+}
+
 /* Vertical Japanese writing utility for subtle decorative chapter markers */
 .writing-vertical {
   writing-mode: vertical-rl;
@@ -89,6 +101,157 @@
   text-shadow: 0 0 10px rgba(239, 68, 68, 0.55), 0 0 22px rgba(184, 59, 42, 0.32);
 }
 
+/* Safe area padding for iPad / iPhone home indicator */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* 3D Flashcard Flip Utilities */
+.perspective-1000 {
+  perspective: 1000px;
+}
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* GPU-composited Japanese Wa Animations */
+@keyframes waRiseIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes waUmeBloom {
+  0% {
+    opacity: 0;
+    transform: scale(0.75) rotate(-18deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes waCloudFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(14px, -4px, 0);
+  }
+}
+
+@keyframes waCloudFloatReverse {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-14px, 4px, 0);
+  }
+}
+
+@keyframes waPetalSway {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0) rotate(0deg);
+  }
+  15% {
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(26px, 90px, 0) rotate(140deg);
+  }
+}
+
+@keyframes waTapRipple {
+  0% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(0.28) rotate(-14deg);
+  }
+  45% {
+    opacity: 0.7;
+    transform: translate(-50%, -50%) scale(1.05) rotate(10deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.45) rotate(24deg);
+  }
+}
+
+@keyframes waRingExpand {
+  0% {
+    opacity: 0.65;
+    transform: translate(-50%, -50%) scale(0.25);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.8);
+  }
+}
+
+@keyframes waStampSlam {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-18deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(0.92) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+}
+
+.animate-wa-rise {
+  animation: waRiseIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-wa-ume {
+  animation: waUmeBloom 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-wa-cloud {
+  animation: waCloudFloat 14s ease-in-out infinite;
+}
+
+.animate-wa-cloud-reverse {
+  animation: waCloudFloatReverse 17s ease-in-out infinite;
+}
+
+.animate-wa-tap-blossom {
+  animation: waTapRipple 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-wa-tap-ring {
+  animation: waRingExpand 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-wa-stamp {
+  animation: waStampSlam 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 /* Custom scrollbars for warm washi theme */
 ::-webkit-scrollbar {
   width: 6px;
@@ -106,6 +269,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

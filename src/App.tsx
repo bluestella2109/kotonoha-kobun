@@ -31,17 +31,30 @@ import {
   getGoogleAccessToken,
   getCurrentGoogleUser,
 } from './utils/googleAuth';
+import {
+  isValidGasWebAppUrl,
+  getGasWebAppUrl,
+  saveGasWebAppUrl,
+  fetchServerGasUrl,
+  fetchWordsFromGas,
+  upsertWordViaGas,
+  deleteWordViaGas,
+} from './utils/gas';
 import { formatMeaningsPlain, parseMeaningEntries } from './utils/meaning';
 import { HomeScreen } from './components/HomeScreen';
 import { TimerScreen } from './components/TimerScreen';
-import { SettingsModal } from './components/SettingsModal';
+import { SettingsModal, SettingsTabId } from './components/SettingsModal';
 import { HistoryModal } from './components/HistoryModal';
 import { NicknameModal } from './components/NicknameModal';
 import { AdminModal } from './components/AdminModal';
+import { EditorPage } from './components/EditorPage';
+import { PracticeDojoScreen, DojoMode } from './components/PracticeDojoScreen';
 import { WordOverridePatch } from './components/AdminDebugPanel';
 import { WordbookScreen } from './components/WordbookScreen';
 import { SheetWriteConfirmModal } from './components/SheetWriteConfirmModal';
+import { WaAmbientBackdrop, WaTouchRippleLayer } from './components/JapaneseDecorations';
 import {
+  isAdminAuthenticated,
   getWordOverrides,
   saveWordOverride,
   removeWordOverride,
@@ -108,28 +121,36 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
-  const [view, setView] = useState<'home' | 'timer' | 'wordbook'>('home');
+  const [view, setView] = useState<'home' | 'timer' | 'wordbook' | 'dojo' | 'editor'>('home');
+  const [dojoMode, setDojoMode] = useState<DojoMode>('quiz');
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<'display' | 'time' | 'range' | 'audio' | 'data'>('display');
+  const [settingsTab, setSettingsTab] = useState<SettingsTabId>('display');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isNicknameOpen, setIsNicknameOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
 
   const [wordOverrides, setWordOverrides] = useState<WordOverrideMap>(() => getWordOverrides());
   const [addedWords, setAddedWords] = useState<WordItem[]>(() => getAddedWords());
+  const [gasUrl, setGasUrl] = useState<string>(() => getGasWebAppUrl());
   const [sheetUrl, setSheetUrl] = useState<string>(() => getConfiguredSheetUrl());
   const [editSheetUrl, setEditSheetUrl] = useState<string>(() => getEditSpreadsheetUrl());
-  const [rawCsvText, setRawCsvText] = useState<string>(() => getStoredRawCsvText() || getLatestRawCsvText());
+  const [rawCsvText, setRawCsvText] = useState<string>(
+    () => getStoredRawCsvText() || getLatestRawCsvText()
+  );
 
   const [sheetWords, setSheetWords] = useState<WordItem[]>(() => getInitialSheetWords());
   const [isSyncingSheet, setIsSyncingSheet] = useState(false);
   const [lastSyncedTime, setLastSyncedTime] = useState<number | null>(() => getLastSyncTimestamp());
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
-  // Google Auth & Sheets Write-back states
-  const [isGoogleAuthenticated, setIsGoogleAuthenticated] = useState<boolean>(() => Boolean(getGoogleAccessToken()));
-  const [googleUserEmail, setGoogleUserEmail] = useState<string | null>(() => getCurrentGoogleUser()?.email ?? null);
+  // Google Auth & Sheets Write-back fallback states
+  const [isGoogleAuthenticated, setIsGoogleAuthenticated] = useState<boolean>(() =>
+    Boolean(getGoogleAccessToken())
+  );
+  const [googleUserEmail, setGoogleUserEmail] = useState<string | null>(
+    () => getCurrentGoogleUser()?.email ?? null
+  );
   const [pendingSheetWrite, setPendingSheetWrite] = useState<{
     word: WordItem;
     action: 'add' | 'edit';
@@ -140,6 +161,15 @@ export default function App() {
   const lastSyncedCsvRef = useRef<string>(rawCsvText);
   const lastSyncedCountRef = useRef<number>(sheetWords.length);
   const lastSyncAttemptRef = useRef<number>(0);
+
+  // Load server-persisted GAS URL on mount if present
+  useEffect(() => {
+    void fetchServerGasUrl().then(serverUrl => {
+      if (serverUrl && isValidGasWebAppUrl(serverUrl)) {
+        setGasUrl(serverUrl);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     const unsubscribe = initGoogleAuth(
@@ -178,6 +208,11 @@ export default function App() {
     setSheetWriteError(null);
   }, []);
 
+  const handleSaveGasUrl = useCallback((url: string) => {
+    saveGasWebAppUrl(url);
+    setGasUrl(url.trim());
+  }, []);
+
   const syncWordsToServer = useCallback(async (csvText: string) => {
     try {
       await fetch('/api/words', {
@@ -192,13 +227,40 @@ export default function App() {
 
   const handleSyncSheet = useCallback(
     async (isManual = true, overrideUrl?: string) => {
+      const activeGas = gasUrl.trim();
       const activeUrl = (overrideUrl ?? sheetUrl ?? DEFAULT_GOOGLE_SHEET_URL).trim();
       lastSyncAttemptRef.current = Date.now();
 
+      // Priority 1: Real-time Google Apps Script (zero CDN delay)
+      if (!overrideUrl && isValidGasWebAppUrl(activeGas)) {
+        if (isManual) setIsSyncingSheet(true);
+        try {
+          const gasResult = await fetchWordsFromGas(activeGas);
+          const changed = gasResult.csvText !== lastSyncedCsvRef.current;
+          if (changed || lastSyncedCountRef.current !== gasResult.words.length) {
+            lastSyncedCsvRef.current = gasResult.csvText;
+            lastSyncedCountRef.current = gasResult.words.length;
+            setSheetWords(gasResult.words);
+            setRawCsvText(gasResult.csvText);
+          }
+          setLastSyncedTime(gasResult.timestamp);
+
+          if (isManual) {
+            setSyncFeedback(`GAS連携から最新 ${gasResult.words.length} 語を取得しました。`);
+            setTimeout(() => setSyncFeedback(null), 3500);
+          }
+          if (isManual) setIsSyncingSheet(false);
+          return;
+        } catch (gasErr) {
+          console.warn('GAS read failed, falling back to Sheets CSV:', gasErr);
+          if (isManual) setIsSyncingSheet(false);
+        }
+      }
+
+      // Priority 2: Authenticated OAuth Sheets API
       const accessToken = getGoogleAccessToken();
       const editId = extractSpreadsheetId(editSheetUrl);
 
-      // Prefer authenticated live Sheets API when signed in + edit URL configured (avoids /pub CDN delay)
       if (accessToken && editId) {
         if (isManual) setIsSyncingSheet(true);
         try {
@@ -216,7 +278,7 @@ export default function App() {
           setLastSyncedTime(authResult.timestamp);
 
           if (isManual) {
-            setSyncFeedback(`スプレッドシート（API直接）から最新 ${authResult.words.length} 単語を取得しました。`);
+            setSyncFeedback(`スプレッドシートから最新 ${authResult.words.length} 語を取得しました。`);
             setTimeout(() => setSyncFeedback(null), 3500);
           }
           if (isManual) setIsSyncingSheet(false);
@@ -227,6 +289,7 @@ export default function App() {
         }
       }
 
+      // Priority 3: Published Sheet CSV
       if (!activeUrl) {
         const bundled = getKobunWords();
         setSheetWords(bundled);
@@ -266,17 +329,17 @@ export default function App() {
         }
       }
     },
-    [sheetUrl, editSheetUrl]
+    [gasUrl, sheetUrl, editSheetUrl]
   );
 
-  // Initial sync on mount & whenever sheetUrl changes
+  // Initial sync on mount & whenever sheetUrl/gasUrl changes
   useEffect(() => {
     void handleSyncSheet(false);
-  }, [sheetUrl, handleSyncSheet]);
+  }, [gasUrl, sheetUrl, handleSyncSheet]);
 
   // Real-time automatic background polling & window focus re-sync
   useEffect(() => {
-    if (!sheetUrl.trim()) return;
+    if (!sheetUrl.trim() && !isValidGasWebAppUrl(gasUrl)) return;
 
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
@@ -298,7 +361,7 @@ export default function App() {
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, [sheetUrl, handleSyncSheet]);
+  }, [gasUrl, sheetUrl, handleSyncSheet]);
 
   const handleSaveSheetUrl = useCallback((url: string) => {
     const trimmed = url.trim() || DEFAULT_GOOGLE_SHEET_URL;
@@ -310,18 +373,27 @@ export default function App() {
     clearSheetCache();
   }, []);
 
-  const handleOpenSettings = useCallback(
-    (tab: 'display' | 'time' | 'range' | 'audio' | 'data' = 'display') => {
-      setSettingsTab(tab);
-      setIsSettingsOpen(true);
-    },
-    []
-  );
+  const handleOpenSettings = useCallback((tab: SettingsTabId = 'display') => {
+    setSettingsTab(tab);
+    setIsSettingsOpen(true);
+  }, []);
 
   const handleOpenHistory = useCallback(() => setIsHistoryOpen(true), []);
   const handleOpenNickname = useCallback(() => setIsNicknameOpen(true), []);
   const handleOpenWordbook = useCallback(() => setView('wordbook'), []);
-  const handleOpenAdmin = useCallback(() => setIsAdminOpen(true), []);
+
+  const handleOpenAdmin = useCallback(() => {
+    if (isAdminAuthenticated()) {
+      setView('editor');
+    } else {
+      setIsAdminOpen(true);
+    }
+  }, []);
+
+  const handleStartDojo = useCallback((mode: DojoMode) => {
+    setDojoMode(mode);
+    setView('dojo');
+  }, []);
 
   const handleStartWithRange = useCallback((start: number, end: number) => {
     setCustomSessionWordIds(null);
@@ -379,9 +451,7 @@ export default function App() {
       setSettings(prev => {
         const shouldUpdateCsv = Boolean(prev.customCsvText && prev.customCsvText.trim());
         const nextRangeEnd =
-          expandedId !== undefined && expandedId > prev.rangeEnd
-            ? expandedId
-            : prev.rangeEnd;
+          expandedId !== undefined && expandedId > prev.rangeEnd ? expandedId : prev.rangeEnd;
         if (!shouldUpdateCsv && nextRangeEnd === prev.rangeEnd) {
           return prev;
         }
@@ -397,13 +467,46 @@ export default function App() {
     [getCurrentBaseWords, syncWordsToServer]
   );
 
-  const handleRequestSheetWrite = useCallback((word: WordItem, action: 'add' | 'edit') => {
-    setSheetWriteError(null);
-    setPendingSheetWrite({ word, action });
-  }, []);
+  const pushWordToSheet = useCallback(
+    async (word: WordItem, action: 'add' | 'edit') => {
+      // Priority 1: Direct real-time Google Apps Script write
+      if (isValidGasWebAppUrl(gasUrl)) {
+        try {
+          await upsertWordViaGas(gasUrl, word);
+          const fresh = await fetchWordsFromGas(gasUrl);
+          lastSyncedCsvRef.current = fresh.csvText;
+          lastSyncedCountRef.current = fresh.words.length;
+          setSheetWords(fresh.words);
+          setRawCsvText(fresh.csvText);
+          setLastSyncedTime(fresh.timestamp);
+          const nextOv = removeWordOverride(word.id);
+          const nextAdd = removeAddedWord(word.id);
+          setWordOverrides({ ...nextOv });
+          setAddedWords([...nextAdd]);
+          return;
+        } catch (err) {
+          console.warn('GAS upsert error:', err);
+          setSyncFeedback(
+            `GAS書込に失敗したため端末内に一時保存しました（${
+              err instanceof Error ? err.message : '通信エラー'
+            }）`
+          );
+          setTimeout(() => setSyncFeedback(null), 5000);
+          return;
+        }
+      }
+
+      // Priority 2: OAuth SheetWriteConfirmModal fallback (if edit sheet URL or signed in)
+      if (isGoogleAuthenticated || extractSpreadsheetId(editSheetUrl)) {
+        setSheetWriteError(null);
+        setPendingSheetWrite({ word, action });
+      }
+    },
+    [gasUrl, isGoogleAuthenticated, editSheetUrl]
+  );
 
   const handleAddWord = useCallback(
-    (newWord: Omit<WordItem, 'isCustomAdded'>) => {
+    async (newWord: Omit<WordItem, 'isCustomAdded'>) => {
       const updated = saveAddedWord(newWord);
       setAddedWords([...updated]);
       propagateWordChanges(wordOverrides, updated, newWord.id);
@@ -412,22 +515,13 @@ export default function App() {
         ...newWord,
         isCustomAdded: true,
       };
-      handleRequestSheetWrite(savedItem, 'add');
+      await pushWordToSheet(savedItem, 'add');
     },
-    [wordOverrides, propagateWordChanges, handleRequestSheetWrite]
-  );
-
-  const handleRemoveAddedWord = useCallback(
-    (id: number) => {
-      const updated = removeAddedWord(id);
-      setAddedWords([...updated]);
-      propagateWordChanges(wordOverrides, updated);
-    },
-    [wordOverrides, propagateWordChanges]
+    [wordOverrides, propagateWordChanges, pushWordToSheet]
   );
 
   const handleSaveWordOverride = useCallback(
-    (id: number, patch: WordOverridePatch) => {
+    async (id: number, patch: WordOverridePatch) => {
       const updated = saveWordOverride(id, patch);
       setWordOverrides({ ...updated });
       propagateWordChanges(updated, addedWords);
@@ -435,13 +529,13 @@ export default function App() {
       const base = getCurrentBaseWords();
       const merged = applyWordOverrides(base, updated, addedWords).find(w => w.id === id);
       if (merged) {
-        handleRequestSheetWrite(merged, 'edit');
+        await pushWordToSheet(merged, 'edit');
       } else {
         const meanings =
           patch.meanings && patch.meanings.length > 0
             ? patch.meanings
             : parseMeaningEntries(patch.meaning || '');
-        handleRequestSheetWrite(
+        await pushWordToSheet(
           {
             id,
             word: patch.word || '',
@@ -457,7 +551,35 @@ export default function App() {
         );
       }
     },
-    [addedWords, propagateWordChanges, getCurrentBaseWords, handleRequestSheetWrite]
+    [addedWords, propagateWordChanges, getCurrentBaseWords, pushWordToSheet]
+  );
+
+  const handleDeleteWord = useCallback(
+    async (id: number) => {
+      const nextOv = removeWordOverride(id);
+      const nextAdded = removeAddedWord(id);
+      setWordOverrides({ ...nextOv });
+      setAddedWords([...nextAdded]);
+
+      if (isValidGasWebAppUrl(gasUrl)) {
+        try {
+          await deleteWordViaGas(gasUrl, id);
+          const fresh = await fetchWordsFromGas(gasUrl);
+          lastSyncedCsvRef.current = fresh.csvText;
+          lastSyncedCountRef.current = fresh.words.length;
+          setSheetWords(fresh.words);
+          setRawCsvText(fresh.csvText);
+          setLastSyncedTime(fresh.timestamp);
+          return;
+        } catch (err) {
+          console.warn('GAS delete failed:', err);
+        }
+      }
+
+      setSheetWords(prev => prev.filter(w => w.id !== id));
+      propagateWordChanges(nextOv, nextAdded);
+    },
+    [gasUrl, propagateWordChanges]
   );
 
   const handleConfirmSheetWrite = useCallback(
@@ -481,14 +603,12 @@ export default function App() {
           gid,
         });
 
-        // Clear local pending override/addition once persisted cleanly to Sheet
         const writtenId = pendingSheetWrite.word.id;
         const nextOv = removeWordOverride(writtenId);
         const nextAdded = removeAddedWord(writtenId);
         setWordOverrides({ ...nextOv });
         setAddedWords([...nextAdded]);
 
-        // Refresh immediately via Sheets API so updated data reflects right away
         try {
           const fresh = await fetchAuthorizedGoogleSheetWords({
             spreadsheetId,
@@ -503,7 +623,7 @@ export default function App() {
           setLatestRawCsvText(csvGenerated);
           setLastSyncedTime(fresh.timestamp);
         } catch {
-          // fallback if immediate refresh fails
+          // ignore
         }
 
         setPendingSheetWrite(null);
@@ -514,22 +634,14 @@ export default function App() {
         );
         setTimeout(() => setSyncFeedback(null), 4000);
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'スプレッドシート書き込み中にエラーが発生しました。';
+        const msg =
+          err instanceof Error ? err.message : 'スプレッドシート書き込み中にエラーが発生しました。';
         setSheetWriteError(msg);
       } finally {
         setIsWritingSheet(false);
       }
     },
     [pendingSheetWrite]
-  );
-
-  const handleRemoveWordOverride = useCallback(
-    (id: number) => {
-      const updated = removeWordOverride(id);
-      setWordOverrides({ ...updated });
-      propagateWordChanges(updated, addedWords);
-    },
-    [addedWords, propagateWordChanges]
   );
 
   const handleClearAllWordOverrides = useCallback(() => {
@@ -546,7 +658,6 @@ export default function App() {
 
   const maxAllowedRangeId = Math.max(380, maxWordId);
 
-  // Keep user's chapter selection (up to 380) intact instead of shrinking it when sheet only has first few rows
   useEffect(() => {
     setSettings(prev => {
       const clampedStart = Math.max(1, Math.min(prev.rangeStart, maxAllowedRangeId));
@@ -586,8 +697,17 @@ export default function App() {
     return slice;
   }, [masterWords, customSessionWordIds, settings.rangeStart, settings.rangeEnd, settings.shuffle]);
 
+  const dojoWords: WordItem[] = useMemo(() => {
+    const ranged = masterWords.filter(
+      w => w.id >= settings.rangeStart && w.id <= settings.rangeEnd
+    );
+    return ranged.length >= 4 ? ranged : masterWords;
+  }, [masterWords, settings.rangeStart, settings.rangeEnd]);
+
   const handleStart = useCallback(() => {
-    const matched = masterWords.filter(w => w.id >= settings.rangeStart && w.id <= settings.rangeEnd);
+    const matched = masterWords.filter(
+      w => w.id >= settings.rangeStart && w.id <= settings.rangeEnd
+    );
     if (matched.length === 0) return;
     setCustomSessionWordIds(null);
     setView('timer');
@@ -601,7 +721,10 @@ export default function App() {
   const handleQuickIntervalChange = useCallback((sec: number) => {
     setSettings(prev => ({
       ...prev,
-      intervalSeconds: Math.max(prev.unrestrictedTimeRange ? 0.5 : 5, Math.min(prev.unrestrictedTimeRange ? 60 : 20, sec)),
+      intervalSeconds: Math.max(
+        prev.unrestrictedTimeRange ? 0.5 : 5,
+        Math.min(prev.unrestrictedTimeRange ? 60 : 20, sec)
+      ),
     }));
   }, []);
 
@@ -687,12 +810,17 @@ export default function App() {
   ]);
 
   return (
-    <div className="min-h-screen washi-canvas text-[#1F1B18] selection:bg-[#B83B2A] selection:text-[#FCF9F2] antialiased">
+    <div className="min-h-screen washi-canvas text-[#1F1B18] selection:bg-[#B83B2A] selection:text-[#FCF9F2] antialiased relative">
+      {/* Subtle Traditional Japanese Ambient & Touch Animations */}
+      <WaAmbientBackdrop />
+      <WaTouchRippleLayer />
+
       {view === 'home' && (
         <HomeScreen
           settings={settings}
           words={masterWords}
           onStart={handleStart}
+          onStartDojo={handleStartDojo}
           onOpenSettings={handleOpenSettings}
           onOpenHistory={handleOpenHistory}
           onOpenNickname={handleOpenNickname}
@@ -703,10 +831,8 @@ export default function App() {
           onDisplayModeChange={handleDisplayModeChange}
           onToggleSpeech={handleToggleSpeech}
           isSyncingSheet={isSyncingSheet}
-          hasCustomSheetUrl={!!sheetUrl}
+          hasCustomSheetUrl={Boolean(sheetUrl || isValidGasWebAppUrl(gasUrl))}
           onSyncSheet={() => handleSyncSheet(true)}
-          isGoogleAuthenticated={isGoogleAuthenticated}
-          hasEditSheetUrl={Boolean(extractSpreadsheetId(editSheetUrl))}
         />
       )}
 
@@ -715,7 +841,7 @@ export default function App() {
           words={sessionWords}
           totalMasterWords={masterWords.length}
           settings={settings}
-          isCustomSelection={!!(customSessionWordIds && customSessionWordIds.length > 0)}
+          isCustomSelection={Boolean(customSessionWordIds && customSessionWordIds.length > 0)}
           onExit={handleExit}
           onOpenHistory={handleOpenHistory}
         />
@@ -729,14 +855,56 @@ export default function App() {
           onStartWithRange={handleStartWithRange}
           onStartSelectedWords={handleStartSelectedWords}
           isSyncingSheet={isSyncingSheet}
-          hasCustomSheetUrl={!!sheetUrl}
+          hasCustomSheetUrl={Boolean(sheetUrl || isValidGasWebAppUrl(gasUrl))}
           onSyncSheet={() => handleSyncSheet(true)}
-          onOpenSheetSettings={() => handleOpenSettings('data')}
+        />
+      )}
+
+      {view === 'dojo' && (
+        <PracticeDojoScreen
+          words={dojoWords}
+          allWords={masterWords}
+          settings={settings}
+          initialMode={dojoMode}
+          onExit={() => setView('home')}
+        />
+      )}
+
+      {view === 'editor' && (
+        <EditorPage
+          masterWords={masterWords}
+          settings={settings}
+          onUpdateSettings={s => setSettings(s)}
+          onBackToHome={() => setView('home')}
+          onLoggedOut={() => setView('home')}
+          gasUrl={gasUrl}
+          onSaveGasUrl={handleSaveGasUrl}
+          sheetUrl={sheetUrl}
+          onSaveSheetUrl={handleSaveSheetUrl}
+          onSyncSheet={() => handleSyncSheet(true)}
+          isSyncingSheet={isSyncingSheet}
+          lastSyncedTime={lastSyncedTime}
+          rawCsvText={rawCsvText}
+          wordOverrides={wordOverrides}
+          onAddWord={handleAddWord}
+          onSaveWordOverride={handleSaveWordOverride}
+          onDeleteWord={handleDeleteWord}
+          onClearAllWordOverrides={handleClearAllWordOverrides}
+          onForceSyncWithCsv={async () => {
+            await handleSyncSheet(true);
+            setRawCsvText(getStoredRawCsvText() || getLatestRawCsvText());
+          }}
+          isGoogleAuthenticated={isGoogleAuthenticated}
+          googleUserEmail={googleUserEmail}
+          editSheetUrl={editSheetUrl}
+          onSignInGoogle={handleSignInGoogle}
+          onSignOutGoogle={handleSignOutGoogle}
+          onSaveEditSheetUrl={handleSaveEditSheetUrl}
         />
       )}
 
       {syncFeedback && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[80] bg-[#1F1B18] text-[#FCF9F2] text-xs px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[80] bg-[#1F1B18] text-[#FCF9F2] text-xs px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 max-w-[92vw]">
           <span className="font-medium">{syncFeedback}</span>
         </div>
       )}
@@ -749,19 +917,9 @@ export default function App() {
         totalAvailableWords={masterWords.length}
         maxWordId={maxWordId}
         initialTab={settingsTab}
-        onAddWord={handleAddWord}
-        isGoogleAuthenticated={isGoogleAuthenticated}
-        googleUserEmail={googleUserEmail}
-        editSheetUrl={editSheetUrl}
-        onSignInGoogle={handleSignInGoogle}
-        onSignOutGoogle={handleSignOutGoogle}
-        onSaveEditSheetUrl={handleSaveEditSheetUrl}
       />
 
-      <HistoryModal
-        isOpen={isHistoryOpen}
-        onClose={() => setIsHistoryOpen(false)}
-      />
+      <HistoryModal isOpen={isHistoryOpen} onClose={() => setIsHistoryOpen(false)} />
 
       <NicknameModal
         isOpen={isNicknameOpen}
@@ -772,32 +930,10 @@ export default function App() {
       <AdminModal
         isOpen={isAdminOpen}
         onClose={() => setIsAdminOpen(false)}
-        masterWords={masterWords}
-        settings={settings}
-        onUpdateSettings={s => setSettings(s)}
-        isSyncingSheet={isSyncingSheet}
-        lastSyncedTime={lastSyncedTime}
-        sheetUrl={sheetUrl}
-        onSaveSheetUrl={handleSaveSheetUrl}
-        onSyncSheet={() => handleSyncSheet(true)}
-        rawCsvText={rawCsvText}
-        wordOverrides={wordOverrides}
-        onAddWord={handleAddWord}
-        onRemoveAddedWord={handleRemoveAddedWord}
-        onSaveWordOverride={handleSaveWordOverride}
-        onRemoveWordOverride={handleRemoveWordOverride}
-        onClearAllWordOverrides={handleClearAllWordOverrides}
-        onForceSyncWithCsv={async () => {
-          await handleSyncSheet(true);
-          setRawCsvText(getStoredRawCsvText() || getLatestRawCsvText());
+        onAuthenticated={() => {
+          setIsAdminOpen(false);
+          setView('editor');
         }}
-        isGoogleAuthenticated={isGoogleAuthenticated}
-        googleUserEmail={googleUserEmail}
-        editSheetUrl={editSheetUrl}
-        onSignInGoogle={handleSignInGoogle}
-        onSignOutGoogle={handleSignOutGoogle}
-        onSaveEditSheetUrl={handleSaveEditSheetUrl}
-        onRequestSheetWrite={handleRequestSheetWrite}
       />
 
       <SheetWriteConfirmModal

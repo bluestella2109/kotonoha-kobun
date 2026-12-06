@@ -43,6 +43,8 @@ export function purgeLegacyPlaceholderData(): void {
   }
 }
 
+const ADMIN_SESSION_KEY = 'kobuntimer_admin_session_v1';
+
 export function isAdminAuthenticated(): boolean {
   try {
     return localStorage.getItem(ADMIN_AUTH_STORAGE_KEY) === 'true';
@@ -51,16 +53,34 @@ export function isAdminAuthenticated(): boolean {
   }
 }
 
+export function getSessionAdminPass(): string {
+  try {
+    return sessionStorage.getItem(ADMIN_SESSION_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
 export function loginAdmin(password: string): boolean {
   if (password === ADMIN_PASSWORD) {
-    localStorage.setItem(ADMIN_AUTH_STORAGE_KEY, 'true');
+    try {
+      localStorage.setItem(ADMIN_AUTH_STORAGE_KEY, 'true');
+      sessionStorage.setItem(ADMIN_SESSION_KEY, password);
+    } catch {
+      // ignore storage errors
+    }
     return true;
   }
   return false;
 }
 
 export function logoutAdmin(): void {
-  localStorage.removeItem(ADMIN_AUTH_STORAGE_KEY);
+  try {
+    localStorage.removeItem(ADMIN_AUTH_STORAGE_KEY);
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 /** 1単語ごとの個別オーバーライドを取得 */

@@ -35,7 +35,7 @@ export const MeaningDisplay: React.FC<MeaningDisplayProps> = ({
           key={idx}
           className={`inline-flex items-baseline gap-1 leading-snug ${
             entry.isBold
-              ? 'font-bold text-[#1F1B18] underline decoration-[#B83B2A]/45 decoration-2 underline-offset-2'
+              ? 'font-bold text-[#1F1B18]'
               : 'font-normal text-[#3B332C]'
           }`}
         >

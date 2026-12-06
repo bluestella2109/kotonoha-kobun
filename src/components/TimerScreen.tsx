@@ -25,8 +25,10 @@ import {
   getMasteredWords,
   toggleWordMastered,
 } from '../utils/wordbook';
+import confetti from 'canvas-confetti';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
+import { UmeBlossomSvg } from './JapaneseDecorations';
 
 interface TimerScreenProps {
   words: WordItem[];
@@ -291,6 +293,16 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   useEffect(() => {
     if (phase === 'finished') {
       saveCurrentSession(true);
+      try {
+        confetti({
+          particleCount: 70,
+          spread: 70,
+          origin: { y: 0.65 },
+          colors: ['#B83B2A', '#D96B78', '#1E3F5A', '#D97706', '#2F5D46'],
+        });
+      } catch {
+        // ignore
+      }
     }
   }, [phase, saveCurrentSession]);
 
@@ -431,10 +443,12 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   if (phase === 'finished') {
     return (
       <div className="fixed inset-0 h-[100dvh] overflow-hidden washi-canvas text-[#1F1B18] flex flex-col items-center justify-center p-4 sm:p-6 select-none z-50">
-        <div className="w-full max-w-md wa-card rounded-xl p-6 sm:p-8 flex flex-col items-center text-center shadow-lg space-y-5">
-          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-md bg-[#B83B2A] border border-[#8C2A1C] text-[#FCF9F2] font-mincho font-bold text-2xl flex items-center justify-center shadow-xs">
+        <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 flex flex-col items-center text-center shadow-lg space-y-5 animate-wa-rise relative">
+          <div className="relative w-14 h-14 rounded-xl bg-[#B83B2A] border border-[#8C2A1C] text-[#FCF9F2] font-mincho font-bold text-2xl flex items-center justify-center shadow-xs">
             完
+            <UmeBlossomSvg className="w-6 h-6 absolute -top-2.5 -right-2.5 animate-wa-ume" />
           </div>
+          <div className="w-24 wagara-divider" aria-hidden="true" />
           <div>
             <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18] tracking-tight">
               古文単語の稽古 完了
@@ -455,27 +469,27 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             {onOpenHistory && (
               <button
                 onClick={onOpenHistory}
-                className="w-full py-2.5 px-3 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold text-[#1F1B18] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full min-h-[44px] py-2.5 px-3 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold text-[#1F1B18] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <History className="w-3.5 h-3.5 text-[#5C544B]" />
-                <span>学習履歴を見る</span>
+                <span>学習履歴・朱印帳を見る</span>
               </button>
             )}
 
             <div className="flex gap-2 w-full">
               <button
                 onClick={restartSession}
-                className="flex-1 py-3 px-3 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[#1F1B18] font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="flex-1 min-h-[44px] py-3 px-3 rounded-xl border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[#1F1B18] font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>もう一度 (Space)</span>
+                <span>もう一度</span>
               </button>
               <button
                 onClick={handleExitWithSave}
-                className="flex-1 py-3 px-3 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="flex-1 min-h-[44px] py-3 px-3 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <Home className="w-3.5 h-3.5" />
-                <span>ホームへ (Esc)</span>
+                <span>ホームへ</span>
               </button>
             </div>
           </div>
@@ -906,7 +920,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       </main>
 
       {/* Compact Bottom Progress & Elapsed Bar */}
-      <footer className="shrink-0 w-full border-t border-[#D4CBB8] bg-[#FCF9F2]/95 backdrop-blur-md px-3 sm:px-6 py-2 z-20">
+      <footer className="shrink-0 w-full border-t border-[#D4CBB8] bg-[#FCF9F2]/95 backdrop-blur-md px-3 sm:px-6 pt-2 pb-safe z-20">
         <div className="max-w-5xl mx-auto flex flex-col gap-1.5">
           <div className="w-full h-1 bg-[#EFE8D8] rounded-full overflow-hidden">
             <div

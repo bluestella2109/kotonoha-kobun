@@ -69,6 +69,148 @@ app.get('/api/sheet', async (req, res) => {
   }
 });
 
+const GAS_CONFIG_PATH = path.join(DATA_DIR, 'gas_config.json');
+
+function isValidGasUrl(url: string): boolean {
+  const t = (url || '').trim();
+  return (
+    t.startsWith('https://script.google.com/macros/') ||
+    t.startsWith('https://script.googleusercontent.com/')
+  );
+}
+
+function readStoredGasUrl(): string {
+  const envUrl = (process.env.GAS_WEBAPP_URL || '').trim();
+  if (envUrl && isValidGasUrl(envUrl)) return envUrl;
+  try {
+    if (fs.existsSync(GAS_CONFIG_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(GAS_CONFIG_PATH, 'utf-8')) as { gasUrl?: string };
+      if (parsed.gasUrl && isValidGasUrl(parsed.gasUrl)) {
+        return parsed.gasUrl.trim();
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return '';
+}
+
+app.get('/api/gas/config', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ gasUrl: readStoredGasUrl() });
+});
+
+app.post('/api/gas/config', (req, res) => {
+  const { gasUrl, adminPass } = req.body as { gasUrl?: unknown; adminPass?: unknown };
+  const expectedPass = process.env.ADMIN_PASSWORD || 'admin10406';
+  if (typeof adminPass !== 'string' || adminPass !== expectedPass) {
+    res.status(401).json({ error: '管理者認証が必要です。' });
+    return;
+  }
+  if (typeof gasUrl !== 'string') {
+    res.status(400).json({ error: 'URLの形式が不正です。' });
+    return;
+  }
+
+  const trimmed = gasUrl.trim();
+  if (trimmed && !isValidGasUrl(trimmed)) {
+    res.status(400).json({ error: '有効なGoogle Apps Script URL (https://script.google.com/macros/...) を指定してください。' });
+    return;
+  }
+
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(GAS_CONFIG_PATH, JSON.stringify({ gasUrl: trimmed, updatedAt: Date.now() }, null, 2), 'utf-8');
+    res.json({ ok: true, gasUrl: trimmed });
+  } catch (err) {
+    console.error('Failed to save GAS config:', err);
+    res.status(500).json({ error: 'GAS設定の保存に失敗しました。' });
+  }
+});
+
+/**
+ * Google Apps Script Web App リアルタイムプロキシ（GET: 読込 / POST: 書込）
+ */
+app.get('/api/gas', async (req, res) => {
+  const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : readStoredGasUrl();
+  if (!isValidGasUrl(rawUrl)) {
+    res.status(400).json({ error: '有効なGoogle Apps Script URLを指定してください。' });
+    return;
+  }
+
+  try {
+    const separator = rawUrl.includes('?') ? '&' : '?';
+    const response = await fetch(`${rawUrl}${separator}_ts=${Date.now()}`, {
+      method: 'GET',
+      redirect: 'follow',
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json, text/plain, */*',
+      },
+    });
+
+    const text = await response.text();
+    if (!response.ok) {
+      res.status(response.status).json({ error: `GAS取得エラー (${response.status}): ${text.slice(0, 200)}` });
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(text);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(parsed);
+    } catch {
+      res.status(502).json({
+        error: 'GASからJSONが返却されませんでした。「アクセスできるユーザー: 全員」でウェブアプリをデプロイしているか確認してください。',
+      });
+    }
+  } catch (err) {
+    console.error('Failed to call GAS GET:', err);
+    res.status(502).json({ error: 'GASへの接続に失敗しました。' });
+  }
+});
+
+app.post('/api/gas', async (req, res) => {
+  const { url, payload } = req.body as { url?: unknown; payload?: unknown };
+  const targetUrl = typeof url === 'string' && url.trim() ? url.trim() : readStoredGasUrl();
+
+  if (!isValidGasUrl(targetUrl)) {
+    res.status(400).json({ error: '有効なGoogle Apps Script URLを指定してください。' });
+    return;
+  }
+
+  try {
+    const response = await fetch(targetUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify(payload ?? {}),
+    });
+
+    const text = await response.text();
+    if (!response.ok) {
+      res.status(response.status).json({ error: `GAS書込エラー (${response.status}): ${text.slice(0, 200)}` });
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(text);
+      res.json(parsed);
+    } catch {
+      res.status(502).json({
+        error: 'GASからの応答を解析できませんでした。ウェブアプリのデプロイ設定（全員アクセス可）とdoPost実装を確認してください。',
+      });
+    }
+  } catch (err) {
+    console.error('Failed to call GAS POST:', err);
+    res.status(502).json({ error: 'GASへの書き込みリクエストに失敗しました。' });
+  }
+});
+
 app.get('/api/words', (_req, res) => {
   try {
     if (fs.existsSync(DATA_CSV_PATH)) {

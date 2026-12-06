@@ -13,8 +13,8 @@ import {
   CheckSquare,
   Square,
   X,
-  FileSpreadsheet,
   SlidersHorizontal,
+  Filter,
 } from 'lucide-react';
 import { WordItem, TimerSettings, KOBUN_CHAPTERS, getKobunPart } from '../types';
 import { speakWord } from '../utils/audio';
@@ -38,7 +38,6 @@ interface WordbookScreenProps {
   isSyncingSheet?: boolean;
   hasCustomSheetUrl?: boolean;
   onSyncSheet?: () => void;
-  onOpenSheetSettings?: () => void;
 }
 
 export const WordbookScreen: React.FC<WordbookScreenProps> = ({
@@ -49,12 +48,12 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   isSyncingSheet,
   hasCustomSheetUrl,
   onSyncSheet,
-  onOpenSheetSettings,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPart, setSelectedPart] = useState<string>('all');
   const [selectedPos, setSelectedPos] = useState<'all' | PosCategory>('all');
   const [showPosBar, setShowPosBar] = useState(false);
+  const [showMobileFilter, setShowMobileFilter] = useState(false);
   const [isRedSheetMode, setIsRedSheetMode] = useState(false);
   const [revealedWordIds, setRevealedWordIds] = useState<Set<number>>(new Set());
 
@@ -196,69 +195,72 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen washi-canvas text-[#1F1B18] flex flex-col select-none">
+    <div className="min-h-screen washi-canvas text-[#1F1B18] flex flex-col select-none relative z-10">
       {/* Compact Sticky Header with Icon Actions */}
-      <header className="sticky top-0 z-30 bg-[#FCF9F2]/95 backdrop-blur-md border-b border-[#D4CBB8] px-4 sm:px-8 py-3.5">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 bg-[#FCF9F2]/95 backdrop-blur-md border-b border-[#D4CBB8] px-3 sm:px-6 py-2.5 sm:py-3">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               onClick={onBackToHome}
-              className="px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] transition-colors flex items-center gap-1.5 text-xs font-medium whitespace-nowrap cursor-pointer"
+              className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] transition-colors flex items-center gap-1.5 text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>ホーム</span>
+              <span className="hidden sm:inline">ホーム</span>
             </button>
             <img
               src={logoSrc || DEFAULT_LOGO_PATH}
               alt="ことのは時計ロゴ"
-              className="w-7 h-7 rounded-md object-cover border border-[#D4CBB8] hidden sm:block"
+              className="w-7 h-7 rounded-md object-cover border border-[#D4CBB8] hidden md:block shrink-0"
             />
-            <div className="flex items-baseline gap-2.5">
-              <h1 className="font-mincho text-lg sm:text-xl font-bold text-[#1F1B18]">
-                古文単語帳一覧
+            <div className="flex items-baseline gap-2 min-w-0">
+              <h1 className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] truncate">
+                古文単語帳
               </h1>
-              <span className="text-xs font-mono tabular-nums text-[#6B635B]">
-                全 {words.length} 語
+              <span className="text-[11px] font-mono tabular-nums text-[#6B635B] shrink-0">
+                {words.length}語
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowMobileFilter(s => !s)}
+              className={`md:hidden min-h-[40px] min-w-[40px] p-2 rounded-lg border transition-colors cursor-pointer flex items-center justify-center ${
+                showMobileFilter || searchQuery || selectedPart !== 'all'
+                  ? 'bg-[#1E3F5A] border-[#1E3F5A] text-[#FCF9F2]'
+                  : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
+              }`}
+              title="検索・章で絞り込む"
+              aria-label="検索・章で絞り込む"
+            >
+              <Filter className="w-4 h-4" />
+            </button>
+
             {hasCustomSheetUrl && onSyncSheet && (
               <button
                 onClick={onSyncSheet}
                 disabled={isSyncingSheet}
-                className="p-2 rounded-lg text-xs font-medium bg-[#F5F0E6] border border-[#CFC5B0] hover:bg-[#EFE8D8] text-[#1F1B18] transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                className="min-h-[40px] min-w-[40px] sm:min-w-0 p-2 sm:px-2.5 rounded-lg text-xs font-medium bg-[#F5F0E6] border border-[#CFC5B0] hover:bg-[#EFE8D8] text-[#1F1B18] transition-colors disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
                 title="スプレッドシート再読込"
               >
-                <RotateCw className={`w-3.5 h-3.5 text-[#2F5D46] ${isSyncingSheet ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">{isSyncingSheet ? '同期中' : '同期'}</span>
-              </button>
-            )}
-
-            {onOpenSheetSettings && (
-              <button
-                type="button"
-                onClick={onOpenSheetSettings}
-                className="p-2 rounded-lg text-xs font-medium bg-[#F5F0E6] border border-[#CFC5B0] hover:bg-[#EFE8D8] text-[#1F1B18] transition-colors cursor-pointer"
-                title="Googleスプレッドシート連携設定"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-[#1E3F5A]" />
+                <RotateCw className={`w-4 h-4 text-[#2F5D46] ${isSyncingSheet ? 'animate-spin' : ''}`} />
+                <span className="hidden md:inline">{isSyncingSheet ? '同期中' : '同期'}</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setShowPosBar(s => !s)}
-              className={`p-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer flex items-center gap-1.5 ${
+              className={`min-h-[40px] min-w-[40px] sm:min-w-0 p-2 sm:px-2.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
                 showPosBar || selectedPos !== 'all'
                   ? 'bg-[#1E3F5A] border-[#1E3F5A] text-[#FCF9F2]'
                   : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18]'
               }`}
-              title="品詞色分けフィルタの表示切替"
+              title="品詞色分けフィルタ"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">品詞</span>
+              <SlidersHorizontal className="w-4 h-4" />
+              <span className="hidden md:inline">品詞</span>
             </button>
 
             <button
@@ -266,48 +268,53 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 setIsRedSheetMode(r => !r);
                 setRevealedWordIds(new Set());
               }}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors border cursor-pointer whitespace-nowrap ${
+              className={`min-h-[40px] min-w-[40px] sm:min-w-0 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold transition-colors border cursor-pointer whitespace-nowrap ${
                 isRedSheetMode
                   ? 'bg-[#FDF2F0] border-[#B83B2A] text-[#B83B2A]'
                   : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18]'
               }`}
               title="赤シート（意味隠し）"
             >
-              {isRedSheetMode ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              <span>赤シート: {isRedSheetMode ? '入' : '切'}</span>
+              {isRedSheetMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              <span className="hidden sm:inline">赤シート</span>
             </button>
 
             {selectedIds.size > 0 ? (
               <button
                 onClick={handleStartSelectedOnly}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+                className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shadow-xs"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
-                <span>選択 {selectedIds.size} 語を開始</span>
+                <span>{selectedIds.size}語</span>
               </button>
             ) : (
               <button
                 onClick={handleStartCurrentSlice}
                 disabled={filteredWords.length === 0}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-40 text-[#FCF9F2] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                className="min-h-[40px] flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-40 text-[#FCF9F2] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
-                <span>タイマー開始 ({filteredWords.length}語)</span>
+                <span className="hidden sm:inline">開始 ({filteredWords.length}語)</span>
+                <span className="sm:hidden">{filteredWords.length}語</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Search & 7 Chapters / Status Filter Tabs */}
-        <div className="max-w-6xl mx-auto mt-3 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+        {/* Search & 7 Chapters / Status Filter Tabs (Collapsible on phone, always visible on md+) */}
+        <div
+          className={`max-w-6xl mx-auto mt-2.5 flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2 ${
+            showMobileFilter ? 'flex' : 'hidden md:flex'
+          }`}
+        >
           <div className="relative flex-1 max-w-md">
             <Search className="w-4 h-4 text-[#6B635B] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="単語・漢字・品詞・意味・派生語・番号で検索..."
-              className="w-full bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg pl-9 pr-8 py-1.5 text-xs sm:text-sm text-[#1F1B18] placeholder-[#8C8378] focus:outline-none focus:border-[#1E3F5A] transition-colors"
+              placeholder="単語・漢字・品詞・意味・番号で検索..."
+              className="w-full h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg pl-9 pr-8 text-xs sm:text-sm text-[#1F1B18] placeholder-[#8C8378] focus:outline-none focus:border-[#1E3F5A] transition-colors"
             />
             {searchQuery && (
               <button
@@ -336,7 +343,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               <button
                 key={tab.id}
                 onClick={() => setSelectedPart(tab.id)}
-                className={`px-2.5 py-1 rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`min-h-[32px] px-2.5 py-1 rounded-md whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   selectedPart === tab.id
                     ? 'bg-[#FCF9F2] text-[#1F1B18] font-semibold shadow-xs'
                     : 'text-[#5C544B] hover:text-[#1F1B18]'
@@ -348,7 +355,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           </div>
         </div>
 
-        {/* Collapsible Part-of-Speech Filter Strip (keeps header uncluttered) */}
+        {/* Collapsible Part-of-Speech Filter Strip */}
         {(showPosBar || selectedPos !== 'all') && (
           <div className="max-w-6xl mx-auto mt-2.5 pt-2.5 border-t border-[#E5DEC9] flex items-center gap-2 flex-wrap text-xs">
             <span className="text-[11px] font-medium text-[#6B635B] shrink-0">品詞色分け:</span>
