@@ -15,8 +15,9 @@ export function getCircledNumber(index: number): string {
   return `(${index + 1})`;
 }
 
-const CIRCLED_SPLIT_REGEX = /(?=[*＊]{0,3}[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳])/;
-const LEADING_CIRCLED_REGEX = /^\s*([*＊]{0,3})\s*[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]\s*/;
+const CIRCLED_NUM_CLASS = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
+const HAS_CIRCLED_REGEX = /[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/;
+const TOKEN_REGEX = /(\*\*+|＊＊+|[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳])/g;
 
 export function stripMeaningMarkers(raw: string): string {
   return (raw || '')
@@ -26,36 +27,60 @@ export function stripMeaningMarkers(raw: string): string {
     .trim();
 }
 
-function stripBoldWrapper(raw: string): { clean: string; isBold: boolean } {
-  let s = (raw || '').trim();
-  s = s.replace(/^\/+\s*/, '').replace(/\s*\/+$/, '').trim();
+function parseCircledSegment(segment: string): MeaningEntry[] {
+  const tokens = segment.split(TOKEN_REGEX).filter(Boolean);
+  const results: MeaningEntry[] = [];
+  let current: MeaningEntry | null = null;
+  let inBold = false;
 
-  // Discard chunks that contain only marker characters (*, ＊, /, whitespace)
-  if (!s || /^[*＊/\s]+$/.test(s)) {
-    return { clean: '', isBold: false };
-  }
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
 
-  let isBold = /\*\*|＊＊/.test(s) || (/^\s*[*＊]+/.test(s) && /[*＊]+\s*$/.test(s));
-
-  const leadingMatch = s.match(LEADING_CIRCLED_REGEX);
-  if (leadingMatch) {
-    if (leadingMatch[1] && leadingMatch[1].length >= 2) {
-      isBold = true;
+    if (/^(?:\*\*+|＊＊+)$/.test(tok)) {
+      if (!inBold) {
+        inBold = true;
+        // Check if this opening ** immediately precedes the next circled number (legacy **②...**)
+        const restAfter = tokens.slice(i + 1).join('').trimStart();
+        const wrapsNextCircled =
+          restAfter.length > 0 && CIRCLED_NUM_CLASS.includes(restAfter[0]);
+        if (current && !wrapsNextCircled) {
+          current.isBold = true;
+        }
+      } else {
+        inBold = false;
+      }
+      continue;
     }
-    s = s.slice(leadingMatch[0].length).trim();
+
+    if (tok.length === 1 && CIRCLED_NUM_CLASS.includes(tok)) {
+      if (current) {
+        results.push(current);
+      }
+      current = { text: '', isBold: inBold };
+      continue;
+    }
+
+    const cleanedText = tok.replace(/[*＊]+/g, '').replace(/\//g, '');
+    if (current) {
+      current.text += cleanedText;
+    } else if (cleanedText.trim()) {
+      current = { text: cleanedText, isBold: inBold };
+    }
   }
 
-  // Strip ALL asterisks (*, **, ***, ＊) and '/' so markers never leak into UI text
-  s = s.replace(/[*＊]+/g, '').replace(/\//g, '').trim();
-
-  if (!s || /^[*＊/\s]+$/.test(s)) {
-    return { clean: '', isBold: false };
+  if (current) {
+    results.push(current);
   }
 
-  return { clean: s, isBold };
+  return results
+    .map(entry => ({
+      ...entry,
+      text: entry.text.replace(/[*＊]+/g, '').replace(/\//g, '').trim(),
+    }))
+    .filter(entry => entry.text.length > 0);
 }
 
-// 生の意味テキスト（例: "①好む。/**②風流を好む。風流好みだ。**/③色事を好む。色好みだ。"）を
+// 生の意味テキスト（例: "①**情趣を解さない。**/②思いやりがない。/③思慮がない。"）を
 // 番号付き MeaningEntry 配列へ解析し、'*'・'**'・'/' を意味本文から完全に除去する
 export function parseMeaningEntries(rawText?: string): MeaningEntry[] {
   const trimmed = (rawText || '').trim();
@@ -64,29 +89,27 @@ export function parseMeaningEntries(rawText?: string): MeaningEntry[] {
   }
 
   const normalizedLines = trimmed.replace(/\r\n/g, '\n').split(/\n+/);
-  const chunks: string[] = [];
+  const entries: MeaningEntry[] = [];
 
   for (const line of normalizedLines) {
-    // Split on '/' delimiter AND circled numbers
     const slashParts = line.split(/\s*\/\s*/);
     for (const part of slashParts) {
       const cleanedPart = part.trim();
       if (!cleanedPart || /^[*＊/\s]+$/.test(cleanedPart)) {
         continue;
       }
-      if (/[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/.test(cleanedPart)) {
-        chunks.push(...cleanedPart.split(CIRCLED_SPLIT_REGEX));
-      } else {
-        chunks.push(cleanedPart);
-      }
-    }
-  }
 
-  const entries: MeaningEntry[] = [];
-  for (const chunk of chunks) {
-    const { clean, isBold } = stripBoldWrapper(chunk);
-    if (clean) {
-      entries.push({ text: clean, isBold });
+      if (HAS_CIRCLED_REGEX.test(cleanedPart)) {
+        entries.push(...parseCircledSegment(cleanedPart));
+      } else {
+        const clean = cleanedPart.replace(/[*＊]+/g, '').replace(/\//g, '').trim();
+        if (clean) {
+          entries.push({
+            text: clean,
+            isBold: /\*\*|＊＊/.test(cleanedPart),
+          });
+        }
+      }
     }
   }
 
@@ -101,7 +124,7 @@ export function parseMeaningEntries(rawText?: string): MeaningEntry[] {
 }
 
 // MeaningEntry配列をスプレッドシート保存用文字列へ変換
-// 形式例: "①好む。/**②風流を好む。風流好みだ。**/③色事を好む。色好みだ。"
+// 形式例: "①**情趣を解さない。**/②思いやりがない。/③思慮がない。"
 export function serializeMeaningEntries(entries: MeaningEntry[]): string {
   const valid = entries
     .map(e => ({
@@ -114,8 +137,8 @@ export function serializeMeaningEntries(entries: MeaningEntry[]): string {
 
   return valid
     .map((entry, idx) => {
-      const body = `${getCircledNumber(idx)}${entry.text}`;
-      return entry.isBold ? `**${body}**` : body;
+      const num = getCircledNumber(idx);
+      return entry.isBold ? `${num}**${entry.text}**` : `${num}${entry.text}`;
     })
     .join('/');
 }
