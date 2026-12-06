@@ -7,6 +7,7 @@ import {
   mergeLocalBoldFlags,
   parseRelatedForms,
   serializeRelatedForms,
+  stripMeaningMarkers,
 } from './meaning';
 
 export const DEFAULT_GOOGLE_SHEET_URL =
@@ -384,7 +385,7 @@ export async function fetchAuthorizedGoogleSheetWords(params: {
 
     const parsedMeanings = mergeLocalBoldFlags(id, parseMeaningEntries(meaning));
     const cleanMeaning =
-      formatMeaningsPlain(parsedMeanings) || meaning.replace(/\*\*/g, '').trim();
+      formatMeaningsPlain(parsedMeanings) || stripMeaningMarkers(meaning);
 
     words.push({
       id,

@@ -860,7 +860,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
             <button
               onClick={() => setIsPaused(p => !p)}
-              className={`flex-1 sm:flex-initial sm:w-[72px] py-2 sm:py-2.5 px-2 rounded-lg flex flex-col items-center justify-center transition-colors cursor-pointer ${
+              className={`flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 sm:py-2.5 px-2 rounded-lg flex flex-col items-center justify-center transition-colors cursor-pointer ${
                 isPaused
                   ? 'bg-[#2F5D46] hover:bg-[#234735] text-[#FCF9F2]'
                   : 'bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2]'
@@ -878,18 +878,9 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             </button>
 
             <button
-              onClick={advanceToNextWord}
-              className="flex-1 sm:flex-initial sm:w-[72px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] flex flex-col items-center justify-center transition-colors cursor-pointer"
-              title="次の単語へ進む (→)"
-            >
-              <SkipForward className="w-4 h-4 mb-0.5" />
-              <span className="text-[11px] font-semibold whitespace-nowrap">次へ</span>
-            </button>
-
-            <button
               onClick={goToPreviousWord}
               disabled={currentIndex === 0}
-              className="flex-1 sm:flex-initial sm:w-[72px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] disabled:opacity-30 disabled:pointer-events-none flex flex-col items-center justify-center transition-colors cursor-pointer"
+              className="flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] disabled:opacity-30 disabled:pointer-events-none flex flex-col items-center justify-center transition-colors cursor-pointer"
               title="前の単語に戻る (←)"
             >
               <SkipBack className="w-4 h-4 mb-0.5" />
@@ -897,8 +888,17 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             </button>
 
             <button
+              onClick={advanceToNextWord}
+              className="flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] flex flex-col items-center justify-center transition-colors cursor-pointer"
+              title="次の単語へ進む (→)"
+            >
+              <SkipForward className="w-4 h-4 mb-0.5" />
+              <span className="text-[11px] font-semibold whitespace-nowrap">次へ</span>
+            </button>
+
+            <button
               onClick={restartCurrentWord}
-              className="flex-1 sm:flex-initial sm:w-[72px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] flex flex-col items-center justify-center transition-colors cursor-pointer"
+              className="flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] flex flex-col items-center justify-center transition-colors cursor-pointer"
               title="現在の単語をやり直す (R)"
             >
               <RotateCcw className="w-4 h-4 mb-0.5" />
@@ -908,7 +908,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             {settings.displayMode === 'word_and_timer' && (
               <button
                 onClick={() => speakWord(currentWord.word, currentWord.reading || currentWord.word)}
-                className="flex-1 sm:flex-initial sm:w-[72px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[#1E3F5A] flex flex-col items-center justify-center transition-colors cursor-pointer"
+                className="flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[#1E3F5A] flex flex-col items-center justify-center transition-colors cursor-pointer"
                 title="日本語で読み上げ (P)"
               >
                 <Volume2 className="w-4 h-4 mb-0.5" />

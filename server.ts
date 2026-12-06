@@ -148,6 +148,7 @@ app.get('/api/gas', async (req, res) => {
       method: 'GET',
       redirect: 'follow',
       cache: 'no-store',
+      signal: AbortSignal.timeout(20000),
       headers: {
         Accept: 'application/json, text/plain, */*',
       },
@@ -161,7 +162,7 @@ app.get('/api/gas', async (req, res) => {
 
     try {
       const parsed = JSON.parse(text);
-      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.json(parsed);
     } catch {
       res.status(502).json({
@@ -183,33 +184,45 @@ app.post('/api/gas', async (req, res) => {
     return;
   }
 
-  try {
-    const response = await fetch(targetUrl, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8',
-      },
-      body: JSON.stringify(payload ?? {}),
-    });
+  const bodyString = JSON.stringify(payload ?? {});
 
-    const text = await response.text();
-    if (!response.ok) {
-      res.status(response.status).json({ error: `GAS書込エラー (${response.status}): ${text.slice(0, 200)}` });
-      return;
-    }
-
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const parsed = JSON.parse(text);
-      res.json(parsed);
-    } catch {
-      res.status(502).json({
-        error: 'GASからの応答を解析できませんでした。ウェブアプリのデプロイ設定（全員アクセス可）とdoPost実装を確認してください。',
+      const response = await fetch(targetUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(20000),
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8',
+          Accept: 'application/json, text/plain, */*',
+        },
+        body: bodyString,
       });
+
+      const text = await response.text();
+      if (!response.ok) {
+        if (attempt === 0 && response.status >= 500) continue;
+        res.status(response.status).json({ error: `GAS書込エラー (${response.status}): ${text.slice(0, 200)}` });
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(text);
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+        res.json(parsed);
+        return;
+      } catch {
+        res.status(502).json({
+          error: 'GASからの応答を解析できませんでした。ウェブアプリのデプロイ設定（全員アクセス可）とdoPost実装を確認してください。',
+        });
+        return;
+      }
+    } catch (err) {
+      if (attempt === 0) continue;
+      console.error('Failed to call GAS POST:', err);
+      res.status(502).json({ error: 'GASへの書き込みリクエストに失敗しました。' });
     }
-  } catch (err) {
-    console.error('Failed to call GAS POST:', err);
-    res.status(502).json({ error: 'GASへの書き込みリクエストに失敗しました。' });
   }
 });
 

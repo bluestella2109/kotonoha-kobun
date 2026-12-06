@@ -29,12 +29,13 @@ import { POS_LEGEND_ITEMS, getPartOfSpeechInfo } from '../utils/pos';
 import { speakWord } from '../utils/audio';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { UmeBlossomSvg } from './JapaneseDecorations';
-import { formatMeaningsPlain, parseMeaningEntries } from '../utils/meaning';
+import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../utils/meaning';
+import { DojoMode } from './PracticeDojoScreen';
 
 interface LearningDashboardProps {
   words: WordItem[];
   onStartFocusWords: (wordIds: number[]) => void;
-  onStartDojo: (mode: 'quiz' | 'timeattack' | 'memory' | 'flashcard') => void;
+  onStartDojo: (mode: DojoMode) => void;
 }
 
 function buildDailyTrendData(daysCount: 7 | 14) {
@@ -106,7 +107,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
           item.meanings && item.meanings.length > 0
             ? item.meanings
             : parseMeaningEntries(item.meaning || '');
-        const shortMeaning = formatMeaningsPlain(entries) || item.meaning || '';
+        const shortMeaning = formatMeaningsPlain(entries) || stripMeaningMarkers(item.meaning || '');
         weakItems.push({
           item,
           missCount,

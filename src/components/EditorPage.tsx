@@ -59,6 +59,7 @@ import {
 import {
   parseMeaningEntries,
   formatMeaningsPlain,
+  stripMeaningMarkers,
 } from '../utils/meaning';
 import { AdminDebugPanel, WordOverridePatch } from './AdminDebugPanel';
 import { PosConjugationWizard } from './PosConjugationWizard';
@@ -86,8 +87,8 @@ interface EditorPageProps {
   rawCsvText: string;
   // Word mutations (already push to GAS/Sheet)
   wordOverrides: WordOverrideMap;
-  onAddWord: (word: Omit<WordItem, 'isCustomAdded'>) => Promise<void> | void;
-  onSaveWordOverride: (id: number, patch: WordOverridePatch) => Promise<void> | void;
+  onAddWord: (word: Omit<WordItem, 'isCustomAdded'>) => Promise<{ ok: boolean; gasSynced: boolean; error?: string } | void> | void;
+  onSaveWordOverride: (id: number, patch: WordOverridePatch) => Promise<{ ok: boolean; gasSynced: boolean; error?: string } | void> | void;
   onDeleteWord: (id: number) => Promise<void> | void;
   onClearAllWordOverrides: () => void;
   onForceSyncWithCsv: () => Promise<void>;
@@ -274,7 +275,7 @@ export const EditorPage: React.FC<EditorPageProps> = ({
     setIsSavingWord(true);
     try {
       if (editingMode === 'new' && !existing) {
-        await onAddWord({
+        const res = await onAddWord({
           id: formId,
           word: formWord.trim(),
           kanji: formKanji.trim(),
@@ -287,13 +288,15 @@ export const EditorPage: React.FC<EditorPageProps> = ({
           reading: formWord.trim(),
         });
         setEditingMode('edit');
-        showToast(
-          isValidGasWebAppUrl(gasUrl)
-            ? `No.${formId}「${formWord.trim()}」を保存し、スプレッドシートへリアルタイム反映しました。`
-            : `No.${formId}「${formWord.trim()}」を保存しました。`
-        );
+        if (!res || res.gasSynced) {
+          showToast(
+            isValidGasWebAppUrl(gasUrl)
+              ? `No.${formId}「${formWord.trim()}」を保存し、スプレッドシートへリアルタイム反映しました。`
+              : `No.${formId}「${formWord.trim()}」を保存しました。`
+          );
+        }
       } else {
-        await onSaveWordOverride(formId, {
+        const res = await onSaveWordOverride(formId, {
           word: formWord.trim(),
           kanji: formKanji.trim(),
           partOfSpeech: formPos.trim(),
@@ -303,11 +306,13 @@ export const EditorPage: React.FC<EditorPageProps> = ({
           notes: formNotes.trim(),
           relatedForms: cleanedRelated,
         });
-        showToast(
-          isValidGasWebAppUrl(gasUrl)
-            ? `No.${formId}「${formWord.trim()}」を更新し、スプレッドシートへリアルタイム反映しました。`
-            : `No.${formId}「${formWord.trim()}」を更新しました。`
-        );
+        if (!res || res.gasSynced) {
+          showToast(
+            isValidGasWebAppUrl(gasUrl)
+              ? `No.${formId}「${formWord.trim()}」を更新し、スプレッドシートへリアルタイム反映しました。`
+              : `No.${formId}「${formWord.trim()}」を更新しました。`
+          );
+        }
       }
     } finally {
       setIsSavingWord(false);
@@ -623,7 +628,7 @@ export const EditorPage: React.FC<EditorPageProps> = ({
                             )}
                           </div>
                           <div className="text-[11px] text-[#5C544B] truncate mt-0.5">
-                            {w.meaning}
+                            {stripMeaningMarkers(w.meaning)}
                           </div>
                         </div>
                         {(w.partOfSpeech || w.conjugation) && (
@@ -996,11 +1001,13 @@ export const EditorPage: React.FC<EditorPageProps> = ({
                   <span>サイトロゴ・ホームアイコン設定</span>
                 </h3>
                 <div className="flex items-center gap-3">
-                  <img
-                    src={logoSrc || DEFAULT_LOGO_PATH}
-                    alt="サイトロゴ"
-                    className="w-14 h-14 rounded-xl object-cover border border-[#D4CBB8]"
-                  />
+                  <div className="w-16 h-16 rounded-xl bg-[#F5F0E6] border border-dashed border-[#D4CBB8] flex items-center justify-center p-1 shrink-0">
+                    <img
+                      src={logoSrc || DEFAULT_LOGO_PATH}
+                      alt="サイトロゴ"
+                      className="w-full h-full object-contain bg-transparent"
+                    />
+                  </div>
                   <div className="flex flex-wrap gap-2">
                     <input
                       ref={logoFileInputRef}

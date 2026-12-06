@@ -34,12 +34,12 @@ import {
   recordWordMiss,
   recordWordHit,
 } from '../utils/gamification';
-import { formatMeaningsPlain, parseMeaningEntries } from '../utils/meaning';
+import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../utils/meaning';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
 import { UmeBlossomSvg } from './JapaneseDecorations';
 
-export type DojoMode = 'quiz' | 'timeattack' | 'memory' | 'flashcard';
+export type DojoMode = 'select' | 'quiz' | 'timeattack' | 'memory' | 'flashcard';
 
 interface PracticeDojoScreenProps {
   words: WordItem[];
@@ -71,7 +71,7 @@ function getPlainMeaning(w: WordItem): string {
   const entries =
     w.meanings && w.meanings.length > 0 ? w.meanings : parseMeaningEntries(w.meaning || '');
   const plain = formatMeaningsPlain(entries);
-  return plain || w.meaning || '（意味未入力）';
+  return plain || stripMeaningMarkers(w.meaning || '') || '（意味未入力）';
 }
 
 function buildQuizDeck(pool: WordItem[], allWords: WordItem[], count = 10): QuizQuestion[] {
@@ -166,6 +166,13 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
   const [bestMemoryRecord, setBestMemoryRecord] = useState<number | null>(
     () => getGamificationStats().bestMemorySeconds
   );
+  const [bestKarutaComboRecord, setBestKarutaComboRecord] = useState<number>(
+    () => getGamificationStats().bestKarutaCombo
+  );
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
 
   const sessionStartRef = useRef<number>(Date.now());
   const savedRef = useRef(false);
@@ -283,7 +290,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       persistSession(rushAnsweredCount, rushPhase === 'finished');
     } else if (mode === 'memory') {
       persistSession(matchedWordIds.size, memoryFinished, memoryElapsedSec);
-    } else {
+    } else if (mode === 'flashcard') {
       persistSession(flashIndex, flashFinished);
     }
     onExit();
@@ -310,6 +317,44 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     sessionStartRef.current = Date.now();
     savedRef.current = false;
     setMode(nextMode);
+    if (nextMode === 'quiz') {
+      setQuizDeck(buildQuizDeck(words, allWords, 10));
+      setQuizIndex(0);
+      setSelectedChoiceIdx(null);
+      setCorrectCount(0);
+      setCombo(0);
+      setBestCombo(0);
+      setMissedWords([]);
+      setQuizFinished(false);
+    } else if (nextMode === 'timeattack') {
+      setRushPhase('ready');
+      setRushRemainingSec(60.0);
+      setRushScore(0);
+      setRushCombo(0);
+      setRushBestCombo(0);
+      setRushCorrectCount(0);
+      setRushAnsweredCount(0);
+      setRushFeedback(null);
+      setRushMissedWords([]);
+      setIsNewRushHighScore(false);
+    } else if (nextMode === 'memory') {
+      setMemoryCards(buildMemoryDeck(words, allWords, 6));
+      setFlippedIndices([]);
+      setMatchedWordIds(new Set());
+      setMemoryMoves(0);
+      setMemoryElapsedSec(0);
+      setMemoryLocked(false);
+      setMemoryStarted(false);
+      setMemoryFinished(false);
+      setIsNewMemoryBest(false);
+    } else if (nextMode === 'flashcard') {
+      setFlashDeck([...words]);
+      setFlashIndex(0);
+      setIsFlipped(false);
+      setFlashReviewIds([]);
+      setFlashMasteredSessionCount(0);
+      setFlashFinished(false);
+    }
   };
 
   const handleToggleBookmark = (id: number) => {
@@ -377,7 +422,8 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       setSelectedChoiceIdx(null);
     } else {
       setQuizFinished(true);
-      recordKarutaResult(correctCount, bestCombo);
+      const updated = recordKarutaResult(correctCount, bestCombo);
+      setBestKarutaComboRecord(updated.bestKarutaCombo);
       persistSession(quizDeck.length, true);
       if (correctCount >= Math.ceil(quizDeck.length * 0.7)) {
         fireConfetti(true);
@@ -649,40 +695,60 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     <div className="fixed inset-0 h-[100dvh] washi-canvas text-[#1F1B18] flex flex-col justify-between overflow-hidden select-none z-40">
       {/* Compact Header */}
       <header className="shrink-0 bg-[#FCF9F2]/95 backdrop-blur-md border-b border-[#D4CBB8] px-2.5 sm:px-6 py-2.5 flex items-center justify-between gap-2 z-20">
-        <button
-          type="button"
-          onClick={handleExit}
-          className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold text-[#1F1B18] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span className="hidden sm:inline">ホーム</span>
-        </button>
-
-        {/* 4-Mode Switcher */}
-        <div className="inline-flex p-1 rounded-xl bg-[#EFE8D8] border border-[#DDD4C0] overflow-x-auto max-w-full">
-          {modeTabs.map(tab => {
-            const Icon = tab.icon;
-            const active = mode === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => switchMode(tab.id)}
-                className={`min-h-[34px] px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? `${tab.activeBg} text-[#FCF9F2] shadow-xs`
-                    : 'text-[#5C544B] hover:text-[#1F1B18]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">{tab.label}</span>
-                <span className="sm:hidden">{tab.shortLabel}</span>
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={handleExit}
+            className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold text-[#1F1B18] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span className="hidden sm:inline">ホーム</span>
+          </button>
+          {mode !== 'select' && (
+            <button
+              type="button"
+              onClick={() => switchMode('select')}
+              className="min-h-[40px] px-2 sm:px-2.5 py-1.5 rounded-lg border border-[#D4CBB8] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs font-semibold text-[#8C2A1C] cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center"
+            >
+              <span className="sm:hidden">道場</span>
+              <span className="hidden sm:inline">4種選択</span>
+            </button>
+          )}
         </div>
 
+        {/* 4-Mode Switcher or Hub Title */}
+        {mode === 'select' ? (
+          <div className="flex items-center gap-2 font-mincho font-bold text-sm sm:text-base text-[#1F1B18]">
+            <UmeBlossomSvg className="w-5 h-5 animate-wa-ume" petalColor="#B83B2A" />
+            <span>ゲーム道場（四つの稽古）</span>
+          </div>
+        ) : (
+          <div className="inline-flex p-1 rounded-xl bg-[#EFE8D8] border border-[#DDD4C0] overflow-x-auto max-w-full">
+            {modeTabs.map(tab => {
+              const Icon = tab.icon;
+              const active = mode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => switchMode(tab.id)}
+                  className={`min-h-[34px] px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                    active
+                      ? `${tab.activeBg} text-[#FCF9F2] shadow-xs`
+                      : 'text-[#5C544B] hover:text-[#1F1B18]'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">{tab.label}</span>
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="text-xs font-mono tabular-nums text-[#5C544B] shrink-0 hidden sm:block min-w-[46px] text-right">
+          {mode === 'select' && <span>{words.length}語</span>}
           {mode === 'quiz' && !quizFinished && quizDeck.length > 0 && (
             <span>
               {quizIndex + 1}/{quizDeck.length}
@@ -708,7 +774,125 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
       {/* Main Content */}
       <main className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-        {emptyState ? (
+        {mode === 'select' ? (
+          /* ================= 0. 4-CHOICE GAME DOJO HUB ================= */
+          <div className="w-full max-w-4xl space-y-5 sm:space-y-6 animate-wa-rise my-auto py-2">
+            <div className="text-center space-y-2 px-2">
+              <div className="inline-flex items-center gap-1.5 text-xs font-mincho font-bold tracking-[0.22em] text-[#B83B2A]">
+                <UmeBlossomSvg className="w-4 h-4 animate-wa-ume" petalColor="#B83B2A" />
+                <span>道場の演目を選ぶ</span>
+                <UmeBlossomSvg className="w-4 h-4 animate-wa-ume" petalColor="#B83B2A" />
+              </div>
+              <h1 className="font-mincho text-2xl sm:text-3xl font-bold text-[#1F1B18]">
+                どの道場で稽古しますか？
+              </h1>
+              <p className="text-xs sm:text-sm text-[#5C544B]">
+                現在の選択範囲（No.{settings.rangeStart}〜{settings.rangeEnd}・{words.length}語）をもとに4種類のゲームで学習できます。
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-5">
+              {[
+                {
+                  id: 'quiz' as DojoMode,
+                  title: 'かるた',
+                  subtitle: '四択・10問勝負',
+                  desc: '古語に合う現代語訳を4択から選ぶ王道稽古。音声読み上げと連勝コンボに対応しています。',
+                  recordLabel: `最高連勝：${bestKarutaComboRecord}連勝`,
+                  icon: Sparkles,
+                  accentBorder: 'border-[#B83B2A]/40 hover:border-[#B83B2A]',
+                  iconBg: 'bg-[#B83B2A] text-[#FCF9F2]',
+                  actionText: 'かるたを始める →',
+                  actionColor: 'text-[#B83B2A]',
+                  disabled: quizDeck.length === 0,
+                },
+                {
+                  id: 'timeattack' as DojoMode,
+                  title: '60秒疾風',
+                  subtitle: 'タイムアタック',
+                  desc: '60秒間で何語答えられるか挑戦！連勝でスコア倍率が上がり、5連勝ごとに+2秒延長されます。',
+                  recordLabel: `歴代最高：${bestTimeAttackRecord}点`,
+                  icon: Zap,
+                  accentBorder: 'border-[#B46914]/40 hover:border-[#B46914]',
+                  iconBg: 'bg-[#B46914] text-[#FCF9F2]',
+                  actionText: '60秒疾風へ →',
+                  actionColor: 'text-[#B46914]',
+                  disabled: validAllForRush.length < 4,
+                },
+                {
+                  id: 'memory' as DojoMode,
+                  title: '神経衰弱',
+                  subtitle: '古語 × 意味 札合わせ',
+                  desc: '裏返った12枚の札から「古文単語」と「現代語訳」のペアを揃える記憶パズルです。',
+                  recordLabel:
+                    bestMemoryRecord !== null ? `最速記録：${bestMemoryRecord}秒` : '最速記録：未挑戦',
+                  icon: Grid2x2,
+                  accentBorder: 'border-[#2F5D46]/40 hover:border-[#2F5D46]',
+                  iconBg: 'bg-[#2F5D46] text-[#FCF9F2]',
+                  actionText: '神経衰弱を始める →',
+                  actionColor: 'text-[#2F5D46]',
+                  disabled: memoryCards.length < 4,
+                },
+                {
+                  id: 'flashcard' as DojoMode,
+                  title: 'めくり札',
+                  subtitle: '両面カード暗記',
+                  desc: '札をタップして意味と備考・派生語を確認し、「覚えた」「要復習」に仕分けます。',
+                  recordLabel: `対象札：${words.length}枚`,
+                  icon: Layers,
+                  accentBorder: 'border-[#1E3F5A]/40 hover:border-[#1E3F5A]',
+                  iconBg: 'bg-[#1E3F5A] text-[#FCF9F2]',
+                  actionText: 'めくり札を始める →',
+                  actionColor: 'text-[#1E3F5A]',
+                  disabled: words.length === 0,
+                },
+              ].map(card => {
+                const Icon = card.icon;
+                return (
+                  <button
+                    key={card.id}
+                    type="button"
+                    disabled={card.disabled}
+                    onClick={() => switchMode(card.id)}
+                    className={`wa-card rounded-2xl p-5 sm:p-6 text-left border transition-all flex flex-col justify-between gap-4 cursor-pointer hover:-translate-y-0.5 active:scale-[0.99] disabled:opacity-45 disabled:pointer-events-none ${card.accentBorder}`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-xs shrink-0 ${card.iconBg}`}
+                          >
+                            <Icon className="w-6 h-6" />
+                          </div>
+                          <div>
+                            <div className="text-[11px] font-medium text-[#6B635B]">
+                              {card.subtitle}
+                            </div>
+                            <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">
+                              {card.title}
+                            </h2>
+                          </div>
+                        </div>
+                        <span className="px-2 py-1 rounded-md bg-[#F5F0E6] border border-[#E5DEC9] text-[11px] font-mono tabular-nums text-[#5C544B] shrink-0">
+                          {card.recordLabel}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-[#5C544B] leading-relaxed">
+                        {card.desc}
+                      </p>
+                    </div>
+
+                    <div
+                      className={`pt-2.5 border-t border-[#E5DEC9]/80 flex items-center justify-end text-xs sm:text-sm font-bold ${card.actionColor}`}
+                    >
+                      <span>{card.actionText}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : emptyState ? (
           <div className="w-full max-w-md wa-card rounded-2xl p-7 text-center space-y-4 animate-wa-rise">
             <BookOpen className="w-10 h-10 text-[#9E9382] mx-auto" />
             <h2 className="font-mincho text-lg font-bold text-[#1F1B18]">単語が不足しています</h2>

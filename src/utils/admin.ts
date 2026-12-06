@@ -5,6 +5,7 @@ import {
   formatMeaningsPlain,
   saveLocalBoldFlags,
   mergeLocalBoldFlags,
+  stripMeaningMarkers,
 } from './meaning';
 
 export const ADMIN_PASSWORD = 'admin10406';
@@ -125,7 +126,7 @@ export function saveWordOverride(
     patch.meanings && patch.meanings.length > 0
       ? formatMeaningsPlain(patch.meanings)
       : patch.meaning !== undefined
-      ? patch.meaning.replace(/\*\*/g, '').trim()
+      ? stripMeaningMarkers(patch.meaning)
       : existing.meaning;
 
   const updated: WordOverrideMap = {
@@ -204,7 +205,7 @@ export function saveAddedWord(newWord: Omit<WordItem, 'isCustomAdded'>): WordIte
   const plainMeaning =
     normalizedMeanings.length > 0
       ? formatMeaningsPlain(normalizedMeanings)
-      : newWord.meaning.replace(/\*\*/g, '').trim();
+      : stripMeaningMarkers(newWord.meaning);
 
   const item: WordItem = {
     ...newWord,
@@ -266,7 +267,7 @@ export function applyWordOverrides(
         : parseMeaningEntries(item.meaning);
     const meanings = mergeLocalBoldFlags(item.id, rawMeanings);
     const cleanMeaning =
-      formatMeaningsPlain(meanings) || (item.meaning || '').replace(/\*\*/g, '').trim();
+      formatMeaningsPlain(meanings) || stripMeaningMarkers(item.meaning || '');
     map.set(item.id, {
       ...item,
       kanji: item.kanji || '',
@@ -287,7 +288,7 @@ export function applyWordOverrides(
         : parseMeaningEntries(added.meaning);
     const meanings = mergeLocalBoldFlags(added.id, rawMeanings);
     const cleanMeaning =
-      formatMeaningsPlain(meanings) || (added.meaning || '').replace(/\*\*/g, '').trim();
+      formatMeaningsPlain(meanings) || stripMeaningMarkers(added.meaning || '');
     map.set(added.id, {
       ...added,
       kanji: added.kanji || '',
@@ -323,7 +324,7 @@ export function applyWordOverrides(
     const nextMeaning =
       nextMeanings.length > 0
         ? formatMeaningsPlain(nextMeanings)
-        : (ov.meaning !== undefined ? ov.meaning : item.meaning).replace(/\*\*/g, '').trim();
+        : stripMeaningMarkers(ov.meaning !== undefined ? ov.meaning : item.meaning);
 
     return {
       ...item,

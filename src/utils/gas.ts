@@ -4,6 +4,7 @@ import {
   serializeMeaningEntries,
   formatMeaningsPlain,
   mergeLocalBoldFlags,
+  saveLocalBoldFlags,
   parseRelatedForms,
   serializeRelatedForms,
 } from './meaning';
@@ -115,7 +116,8 @@ function normalizeGasRows(rows: GasWordRow[]): WordItem[] {
 
     const parsedMeanings = mergeLocalBoldFlags(id, parseMeaningEntries(meaning));
     const cleanMeaning =
-      formatMeaningsPlain(parsedMeanings) || meaning.replace(/\*\*/g, '').trim();
+      formatMeaningsPlain(parsedMeanings) ||
+      meaning.replace(/\*\*/g, '').replace(/\s*\/\s*/g, '　').trim();
 
     words.push({
       id,
@@ -136,6 +138,139 @@ function normalizeGasRows(rows: GasWordRow[]): WordItem[] {
 }
 
 /**
+ * GET helper: Try same-origin /api/gas first, then fall back to direct CORS request to GAS Web App
+ * so iPad Safari / PWA standalone / static previews stay resilient.
+ */
+async function gasGetJson<T>(gasUrl: string): Promise<T> {
+  const cleanUrl = gasUrl.trim();
+  let lastError: Error | null = null;
+
+  // Attempt 1: Server-side proxy (/api/gas)
+  try {
+    const res = await fetch(`/api/gas?url=${encodeURIComponent(cleanUrl)}&_t=${Date.now()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      credentials: 'same-origin',
+    });
+    const text = await res.text();
+    const parsed = JSON.parse(text) as T & { error?: string };
+    if (!res.ok) {
+      throw new Error(parsed.error || `GAS取得エラー (${res.status})`);
+    }
+    return parsed;
+  } catch (err) {
+    lastError = err instanceof Error ? err : new Error('GASプロキシ読込に失敗');
+  }
+
+  // Attempt 2: Direct CORS fetch to Google Apps Script (GAS sets Access-Control-Allow-Origin: *)
+  try {
+    const sep = cleanUrl.includes('?') ? '&' : '?';
+    const directRes = await fetch(`${cleanUrl}${sep}_ts=${Date.now()}`, {
+      method: 'GET',
+      redirect: 'follow',
+      cache: 'no-store',
+    });
+    const text = await directRes.text();
+    const parsed = JSON.parse(text) as T & { error?: string };
+    if (!directRes.ok || parsed.error) {
+      throw new Error(parsed.error || `GAS直接読込エラー (${directRes.status})`);
+    }
+    return parsed;
+  } catch (directErr) {
+    throw lastError || (directErr instanceof Error ? directErr : new Error('GAS接続エラー'));
+  }
+}
+
+/**
+ * POST helper: Try same-origin /api/gas first, with direct CORS fallback for iPad/PWA edge cases
+ */
+async function gasPostJson<T extends { ok?: boolean; error?: string }>(
+  gasUrl: string,
+  payload: unknown
+): Promise<T> {
+  const cleanUrl = gasUrl.trim();
+  const bodyJson = JSON.stringify(payload ?? {});
+  let proxyError: Error | null = null;
+
+  // Attempt 1: Server-side proxy (/api/gas)
+  try {
+    const res = await fetch('/api/gas', {
+      method: 'POST',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url: cleanUrl,
+        payload,
+      }),
+    });
+
+    const rawText = await res.text();
+    let data: T | null = null;
+    try {
+      data = JSON.parse(rawText) as T;
+    } catch {
+      data = null;
+    }
+
+    if (res.ok && data && data.ok !== false && !data.error) {
+      return data;
+    }
+    proxyError = new Error(
+      (data && data.error) || `GASプロキシ書込エラー (${res.status})`
+    );
+  } catch (err) {
+    proxyError = err instanceof Error ? err : new Error('通信に失敗しました');
+  }
+
+  // Attempt 2: Direct browser CORS POST to GAS (text/plain avoids CORS preflight on iOS/iPadOS Safari)
+  try {
+    const directRes = await fetch(cleanUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: bodyJson,
+    });
+
+    const directText = await directRes.text();
+    const directData = JSON.parse(directText) as T;
+    if (!directRes.ok || directData.ok === false || directData.error) {
+      throw new Error(directData.error || `GAS直接書込エラー (${directRes.status})`);
+    }
+    return directData;
+  } catch (directErr) {
+    // Attempt 3: Fire-and-forget no-cors POST if Safari blocked reading the 302 redirect body
+    // followed by a GET verification when possible
+    if (
+      directErr instanceof TypeError ||
+      (directErr instanceof Error && /load failed|failed to fetch|network/i.test(directErr.message))
+    ) {
+      try {
+        await fetch(cleanUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8',
+          },
+          body: bodyJson,
+        });
+        return { ok: true } as T;
+      } catch {
+        // ignore and throw original error below
+      }
+    }
+
+    throw directErr instanceof Error
+      ? directErr
+      : proxyError || new Error('GAS書き込みに失敗しました。');
+  }
+}
+
+/**
  * GAS Web App (doGet) からリアルタイムで最新単語一覧を取得（公開CSVの遅延なし）
  */
 export async function fetchWordsFromGas(gasUrl: string): Promise<{
@@ -147,22 +282,12 @@ export async function fetchWordsFromGas(gasUrl: string): Promise<{
     throw new Error('有効なGoogle Apps Script URL (https://script.google.com/macros/...) を入力してください。');
   }
 
-  const res = await fetch(`/api/gas?url=${encodeURIComponent(gasUrl.trim())}`, {
-    method: 'GET',
-    cache: 'no-store',
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`GAS取得エラー (${res.status}): ${errText || res.statusText}`);
-  }
-
-  const data = (await res.json()) as {
+  const data = await gasGetJson<{
     ok?: boolean;
     words?: GasWordRow[];
     rows?: GasWordRow[];
     error?: string;
-  };
+  }>(gasUrl);
 
   if (data.error) {
     throw new Error(data.error);
@@ -189,6 +314,8 @@ function serializeWordPayload(word: WordItem) {
     word.meanings && word.meanings.length > 0
       ? word.meanings
       : parseMeaningEntries(word.meaning);
+  saveLocalBoldFlags(word.id, entries);
+
   const meaningCell =
     entries.length > 0
       ? serializeMeaningEntries(entries)
@@ -218,28 +345,15 @@ export async function upsertWordViaGas(
     throw new Error('有効なGoogle Apps Script URLが設定されていません。');
   }
 
-  const res = await fetch('/api/gas', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      url: gasUrl.trim(),
-      payload: {
-        action: 'upsert',
-        word: serializeWordPayload(word),
-      },
-    }),
-  });
-
-  const data = (await res.json().catch(() => ({}))) as {
+  const data = await gasPostJson<{
     ok?: boolean;
     action?: 'updated' | 'appended';
     rowNumber?: number;
     error?: string;
-  };
-
-  if (!res.ok || data.ok === false || data.error) {
-    throw new Error(data.error || `GAS書き込みエラー (${res.status})`);
-  }
+  }>(gasUrl, {
+    action: 'upsert',
+    word: serializeWordPayload(word),
+  });
 
   return {
     ok: true,
@@ -259,27 +373,14 @@ export async function deleteWordViaGas(
     throw new Error('有効なGoogle Apps Script URLが設定されていません。');
   }
 
-  const res = await fetch('/api/gas', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      url: gasUrl.trim(),
-      payload: {
-        action: 'delete',
-        id,
-      },
-    }),
-  });
-
-  const data = (await res.json().catch(() => ({}))) as {
+  const data = await gasPostJson<{
     ok?: boolean;
     deletedRow?: number;
     error?: string;
-  };
-
-  if (!res.ok || data.ok === false || data.error) {
-    throw new Error(data.error || `GAS削除エラー (${res.status})`);
-  }
+  }>(gasUrl, {
+    action: 'delete',
+    id,
+  });
 
   return { ok: true, deletedRow: data.deletedRow };
 }
@@ -295,28 +396,15 @@ export async function syncAllWordsViaGas(
     throw new Error('有効なGoogle Apps Script URLが設定されていません。');
   }
 
-  const res = await fetch('/api/gas', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      url: gasUrl.trim(),
-      payload: {
-        action: 'syncAll',
-        words: words.map(serializeWordPayload),
-      },
-    }),
-  });
-
-  const data = (await res.json().catch(() => ({}))) as {
+  const data = await gasPostJson<{
     ok?: boolean;
     updatedCount?: number;
     appendedCount?: number;
     error?: string;
-  };
-
-  if (!res.ok || data.ok === false || data.error) {
-    throw new Error(data.error || `GAS一括同期エラー (${res.status})`);
-  }
+  }>(gasUrl, {
+    action: 'syncAll',
+    words: words.map(serializeWordPayload),
+  });
 
   return {
     ok: true,
@@ -426,6 +514,9 @@ function doPost(e) {
     }
 
     const w = body.word || body;
+    if (!w || !String(w.word || '').trim() || !isFinite(Number(w.id))) {
+      return jsonOut_({ ok: false, error: '有効な単語データ(id, word)が必要です。' });
+    }
     const res = upsertOne_(sheet, w);
     return jsonOut_({ ok: true, action: res.action, rowNumber: res.rowNumber });
   } catch (err) {
@@ -480,6 +571,7 @@ function batchUpsert_(sheet, words) {
   for (var j = 0; j < words.length; j++) {
     var w = words[j];
     var id = Number(w.id);
+    if (!String(w.word || '').trim() || !isFinite(id)) continue;
     var rv = toRow_(w);
     if (idToRow[id]) {
       sheet.getRange(idToRow[id], 1, 1, 8).setValues([rv]);

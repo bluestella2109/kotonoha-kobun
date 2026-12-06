@@ -124,7 +124,7 @@ export default function App() {
   });
 
   const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'analytics' | 'editor'>('home');
-  const [dojoMode, setDojoMode] = useState<DojoMode>('quiz');
+  const [dojoMode, setDojoMode] = useState<DojoMode>('select');
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTabId>('display');
@@ -470,32 +470,63 @@ export default function App() {
   );
 
   const pushWordToSheet = useCallback(
-    async (word: WordItem, action: 'add' | 'edit') => {
+    async (word: WordItem, action: 'add' | 'edit'): Promise<{ gasSynced: boolean; error?: string }> => {
       // Priority 1: Direct real-time Google Apps Script write
       if (isValidGasWebAppUrl(gasUrl)) {
         try {
           await upsertWordViaGas(gasUrl, word);
+        } catch (err) {
+          console.warn('GAS upsert error:', err);
+          const msg = err instanceof Error ? err.message : '通信エラー';
+          setSyncFeedback(`GAS書込に失敗したため端末内に一時保存しました（${msg}）`);
+          setTimeout(() => setSyncFeedback(null), 5000);
+          return { gasSynced: false, error: msg };
+        }
+
+        // Write succeeded! Optimistically update sheetWords & clear local override immediately
+        const cleanEntries =
+          word.meanings && word.meanings.length > 0
+            ? word.meanings
+            : parseMeaningEntries(word.meaning || '');
+        const cleanWord: WordItem = {
+          ...word,
+          meaning: formatMeaningsPlain(cleanEntries) || word.meaning,
+          meanings: cleanEntries,
+          isCustomAdded: false,
+          isCustomEdited: false,
+        };
+        setSheetWords(prev => {
+          const exists = prev.some(w => w.id === cleanWord.id);
+          const updated = exists
+            ? prev.map(w => (w.id === cleanWord.id ? cleanWord : w))
+            : [...prev, cleanWord].sort((a, b) => a.id - b.id);
+          const nextCsv = generateCsvString(updated);
+          lastSyncedCsvRef.current = nextCsv;
+          lastSyncedCountRef.current = updated.length;
+          setRawCsvText(nextCsv);
+          setLatestRawCsvText(nextCsv);
+          setCachedKobunWords(updated);
+          return updated;
+        });
+        const nextOv = removeWordOverride(word.id);
+        const nextAdd = removeAddedWord(word.id);
+        setWordOverrides({ ...nextOv });
+        setAddedWords([...nextAdd]);
+        setLastSyncedTime(Date.now());
+
+        // Best-effort background refresh (do not treat a transient refresh error as write failure)
+        try {
           const fresh = await fetchWordsFromGas(gasUrl);
           lastSyncedCsvRef.current = fresh.csvText;
           lastSyncedCountRef.current = fresh.words.length;
           setSheetWords(fresh.words);
           setRawCsvText(fresh.csvText);
           setLastSyncedTime(fresh.timestamp);
-          const nextOv = removeWordOverride(word.id);
-          const nextAdd = removeAddedWord(word.id);
-          setWordOverrides({ ...nextOv });
-          setAddedWords([...nextAdd]);
-          return;
-        } catch (err) {
-          console.warn('GAS upsert error:', err);
-          setSyncFeedback(
-            `GAS書込に失敗したため端末内に一時保存しました（${
-              err instanceof Error ? err.message : '通信エラー'
-            }）`
-          );
-          setTimeout(() => setSyncFeedback(null), 5000);
-          return;
+        } catch (refreshErr) {
+          console.warn('Background GAS refresh skipped after successful write:', refreshErr);
         }
+
+        return { gasSynced: true };
       }
 
       // Priority 2: OAuth SheetWriteConfirmModal fallback (if edit sheet URL or signed in)
@@ -503,12 +534,15 @@ export default function App() {
         setSheetWriteError(null);
         setPendingSheetWrite({ word, action });
       }
+      return { gasSynced: false };
     },
     [gasUrl, isGoogleAuthenticated, editSheetUrl]
   );
 
   const handleAddWord = useCallback(
-    async (newWord: Omit<WordItem, 'isCustomAdded'>) => {
+    async (
+      newWord: Omit<WordItem, 'isCustomAdded'>
+    ): Promise<{ ok: boolean; gasSynced: boolean; error?: string }> => {
       const updated = saveAddedWord(newWord);
       setAddedWords([...updated]);
       propagateWordChanges(wordOverrides, updated, newWord.id);
@@ -517,13 +551,17 @@ export default function App() {
         ...newWord,
         isCustomAdded: true,
       };
-      await pushWordToSheet(savedItem, 'add');
+      const res = await pushWordToSheet(savedItem, 'add');
+      return { ok: true, gasSynced: res.gasSynced, error: res.error };
     },
     [wordOverrides, propagateWordChanges, pushWordToSheet]
   );
 
   const handleSaveWordOverride = useCallback(
-    async (id: number, patch: WordOverridePatch) => {
+    async (
+      id: number,
+      patch: WordOverridePatch
+    ): Promise<{ ok: boolean; gasSynced: boolean; error?: string }> => {
       const updated = saveWordOverride(id, patch);
       setWordOverrides({ ...updated });
       propagateWordChanges(updated, addedWords);
@@ -531,13 +569,14 @@ export default function App() {
       const base = getCurrentBaseWords();
       const merged = applyWordOverrides(base, updated, addedWords).find(w => w.id === id);
       if (merged) {
-        await pushWordToSheet(merged, 'edit');
+        const res = await pushWordToSheet(merged, 'edit');
+        return { ok: true, gasSynced: res.gasSynced, error: res.error };
       } else {
         const meanings =
           patch.meanings && patch.meanings.length > 0
             ? patch.meanings
             : parseMeaningEntries(patch.meaning || '');
-        await pushWordToSheet(
+        const res = await pushWordToSheet(
           {
             id,
             word: patch.word || '',
@@ -551,6 +590,7 @@ export default function App() {
           },
           'edit'
         );
+        return { ok: true, gasSynced: res.gasSynced, error: res.error };
       }
     },
     [addedWords, propagateWordChanges, getCurrentBaseWords, pushWordToSheet]

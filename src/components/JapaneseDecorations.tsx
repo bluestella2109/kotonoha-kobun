@@ -214,6 +214,9 @@ export const WaTouchRippleLayer: React.FC = () => {
  */
 export const WaAmbientBackdrop: React.FC = () => {
   const [scrollY, setScrollY] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState<number>(() =>
+    typeof window !== 'undefined' ? Math.max(768, window.innerHeight || 1024) : 1024
+  );
 
   useEffect(() => {
     let ticking = false;
@@ -226,39 +229,56 @@ export const WaAmbientBackdrop: React.FC = () => {
         });
       }
     };
+    const updateHeight = () => {
+      const h = window.innerHeight || document.documentElement?.clientHeight || 1024;
+      setViewportHeight(Math.max(640, h));
+    };
+    updateHeight();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', updateHeight, { passive: true });
+    window.addEventListener('orientationchange', updateHeight, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', updateHeight);
+      window.removeEventListener('orientationchange', updateHeight);
+    };
   }, []);
 
   const cloudShift = Math.min(48, scrollY * 0.08);
   const petalShift = Math.min(64, scrollY * 0.12);
   const rotateDeg = Math.min(35, scrollY * 0.05);
+  const fallDistancePx = viewportHeight + 140;
 
   return (
     <div
       className="pointer-events-none fixed inset-0 z-[90] overflow-hidden select-none"
+      style={{
+        height: '100dvh',
+        ['--ume-fall-distance' as string]: `${fallDistancePx}px`,
+      }}
       aria-hidden="true"
     >
-      {/* 梅吹雪：すべての画面の前面で優雅に舞い落ちる梅花と花びら */}
+      {/* 梅吹雪：すべての画面の前面で優雅に舞い落ちる梅花と花びら（iPad WebKit対応） */}
       {FALLING_UME_SPECS.map(spec => (
         <div
           key={spec.id}
           style={{
             left: `${spec.leftPct}%`,
-            top: 0,
-            opacity: Math.min(0.75, spec.opacity + 0.16),
+            top: '-48px',
             animationDuration: `${spec.durationSec}s`,
             animationDelay: `${spec.delaySec}s`,
           }}
-          className={`fixed ${
+          className={`absolute ${
             spec.variant === 'a' ? 'animate-ume-fall-a' : 'animate-ume-fall-b'
-          } ${spec.id % 3 === 0 ? 'hidden sm:block' : ''}`}
+          } ${spec.id % 3 === 0 ? 'hidden md:block' : ''}`}
         >
-          {spec.kind === 'blossom' ? (
-            <UmeBlossomSvg className={spec.sizeClass} petalColor={spec.color} />
-          ) : (
-            <UmePetalSvg className={spec.sizeClass} petalColor={spec.color} />
-          )}
+          <div style={{ opacity: Math.min(0.75, spec.opacity + 0.16) }}>
+            {spec.kind === 'blossom' ? (
+              <UmeBlossomSvg className={spec.sizeClass} petalColor={spec.color} />
+            ) : (
+              <UmePetalSvg className={spec.sizeClass} petalColor={spec.color} />
+            )}
+          </div>
         </div>
       ))}
 

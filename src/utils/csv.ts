@@ -7,6 +7,7 @@ import {
   mergeLocalBoldFlags,
   parseRelatedForms,
   serializeRelatedForms,
+  stripMeaningMarkers,
 } from './meaning';
 
 /**
@@ -136,7 +137,7 @@ export function parseCsv(csvText: string): WordItem[] {
 
     const parsedMeanings = mergeLocalBoldFlags(id, parseMeaningEntries(meaning));
     const cleanMeaning =
-      formatMeaningsPlain(parsedMeanings) || meaning.replace(/\*\*/g, '').trim();
+      formatMeaningsPlain(parsedMeanings) || stripMeaningMarkers(meaning);
     const relatedForms = parseRelatedForms(relatedRaw);
 
     items.push({

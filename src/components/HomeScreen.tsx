@@ -146,7 +146,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 src={logoSrc || DEFAULT_LOGO_PATH}
                 alt="ことのは時計ロゴ"
                 onError={() => setLogoError(true)}
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-md object-cover border border-[#D4CBB8] shadow-xs bg-[#F5F0E6]"
+                className="w-9 h-9 sm:w-10 sm:h-10 object-contain bg-transparent shrink-0 drop-shadow-xs"
               />
             ) : (
               <span
@@ -217,6 +217,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {[
                   { label: 'タイマー稽古台へ', icon: Clock, onClick: onOpenConsole },
                   { label: '古文単語帳一覧', icon: BookOpen, onClick: onOpenWordbook },
+                  { label: 'ゲーム道場（4種から選ぶ）', icon: Trophy, onClick: () => onStartDojo('select') },
                   { label: 'かるた四択道場', icon: Sparkles, onClick: () => onStartDojo('quiz') },
                   { label: '60秒疾風アタック', icon: Zap, onClick: () => onStartDojo('timeattack') },
                   { label: '古文神経衰弱（札合）', icon: Grid2x2, onClick: () => onStartDojo('memory') },
@@ -432,7 +433,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <button
                 type="button"
-                onClick={() => onStartDojo('quiz')}
+                onClick={() => onStartDojo('select')}
                 className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <Zap className="w-4 h-4 text-[#B46914]" />
@@ -629,16 +630,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {
                 num: '弐',
                 title: '四種の和風単語ゲーム',
-                desc: 'かるた四択・60秒疾風タイムアタック・古文神経衰弱（札合）・めくり札暗記で連続正解を狙います。',
+                desc: 'かるた・60秒疾風・神経衰弱・めくり札の4つから選んで楽しく連続正解を狙います。',
                 action: 'ゲーム道場を開く',
                 accent: 'border-[#B46914]/35 hover:border-[#B46914]',
                 badge: 'bg-[#B46914] text-[#FCF9F2]',
-                onClick: () => onStartDojo('quiz'),
+                onClick: () => onStartDojo('select'),
               },
               {
                 num: '参',
                 title: '情報量を選べる単語帳',
-                desc: '標準・簡潔・帳面一望の3段階表示切替、第1〜7章絞り込み、品詞色分け、赤シート暗記に対応。',
+                desc: '詳細・標準・一覧の3段階表示切替、第1〜7章絞り込み、品詞色分け、赤シート暗記に対応。',
                 action: '単語帳ページへ',
                 accent: 'border-[#1E3F5A]/35 hover:border-[#1E3F5A]',
                 badge: 'bg-[#1E3F5A] text-[#FCF9F2]',

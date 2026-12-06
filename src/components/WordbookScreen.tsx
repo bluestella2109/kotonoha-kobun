@@ -31,7 +31,7 @@ import { POS_LEGEND_ITEMS, PosCategory, getPartOfSpeechInfo } from '../utils/pos
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
-import { formatMeaningsPlain, parseMeaningEntries } from '../utils/meaning';
+import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../utils/meaning';
 
 type WordbookDensityMode = 'detailed' | 'compact' | 'list';
 const DENSITY_STORAGE_KEY = 'kobuntimer_wordbook_density_v1';
@@ -53,7 +53,7 @@ function getPrimaryMeaningSummary(item: WordItem): string {
       ? item.meanings
       : parseMeaningEntries(item.meaning || '');
   const plain = formatMeaningsPlain(entries);
-  return plain || item.meaning || '（意味未入力）';
+  return plain || stripMeaningMarkers(item.meaning || '') || '（意味未入力）';
 }
 
 export const WordbookScreen: React.FC<WordbookScreenProps> = ({
@@ -236,9 +236,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     hint: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: 'detailed', label: '標準(詳細)', hint: '漢字・備考・派生語まで表示', icon: LayoutGrid },
-    { id: 'compact', label: '多語(簡潔)', hint: '単語・品詞・主意味のみ', icon: Grid3x3 },
-    { id: 'list', label: '一望(帳面)', hint: '1行形式で一覧表示', icon: List },
+    { id: 'detailed', label: '詳細', hint: '漢字・備考・派生語まで表示', icon: LayoutGrid },
+    { id: 'compact', label: '標準', hint: '単語・品詞・主意味のみ', icon: Grid3x3 },
+    { id: 'list', label: '一覧', hint: '1行形式で一覧表示', icon: List },
   ];
 
   return (
@@ -257,7 +257,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             <img
               src={logoSrc || DEFAULT_LOGO_PATH}
               alt="ことのは時計ロゴ"
-              className="w-7 h-7 rounded-md object-cover border border-[#D4CBB8] hidden md:block shrink-0"
+              className="w-8 h-8 object-contain bg-transparent hidden md:block shrink-0 drop-shadow-xs"
             />
             <div className="flex items-baseline gap-2 min-w-0">
               <h1 className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] truncate">
@@ -542,7 +542,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           /* ================= 3. LIST LEDGER VIEW (帳面一望: 25〜40語/画面) ================= */
           <div className="bg-[#FCF9F2] border border-[#D4CBB8] rounded-2xl overflow-hidden shadow-xs">
             <div className="px-4 py-2 bg-[#F5F0E6] border-b border-[#E5DEC9] text-[11px] font-mincho text-[#6B635B] flex items-center justify-between">
-              <span>帳面一望モード（単語をタップすると漢字・備考・派生語などの詳細が開きます）</span>
+              <span>一覧モード（単語をタップすると漢字・備考・派生語などの詳細が開きます）</span>
               <span className="font-mono">{filteredWords.length}語</span>
             </div>
             <div className="divide-y divide-[#EFE8D8]">
@@ -610,7 +610,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             : 'text-[#4A423A]'
                         }`}
                       >
-                        {isHidden ? 'タップで意味表示' : summary}
+                        {isHidden ? (
+                          'タップで意味表示'
+                        ) : item.meanings?.length || item.meaning ? (
+                          <MeaningDisplay meaning={item.meaning} meanings={item.meanings} inline compact />
+                        ) : (
+                          summary
+                        )}
                       </div>
                     </div>
 
@@ -749,7 +755,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     {isHidden ? (
                       <span>タップで表示</span>
                     ) : (
-                      <span className="line-clamp-2">{summary}</span>
+                      <span className="line-clamp-2">
+                        {item.meanings?.length || item.meaning ? (
+                          <MeaningDisplay meaning={item.meaning} meanings={item.meanings} inline compact />
+                        ) : (
+                          summary
+                        )}
+                      </span>
                     )}
                   </div>
                 </div>
