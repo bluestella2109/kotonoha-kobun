@@ -1,0 +1,8 @@
+{
+  "name": "Kobun Timer",
+  "description": "和の佇まいでリズムよく学べる古文単語タイマー。単語・読み・意味の表示、日本語音声読み上げ、CSV・Googleスプレッドシート読み込み、管理者からの単語追加に対応。",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

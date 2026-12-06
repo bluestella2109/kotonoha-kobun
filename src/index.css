@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: 'DSEG7-Classic';
+  src: url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.woff') format('woff'),
+       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-Bold.ttf') format('truetype');
+  font-weight: bold;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DSEG7-Classic';
+  src: url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-BoldItalic.woff2') format('woff2'),
+       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-BoldItalic.woff') format('woff'),
+       url('https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-BoldItalic.ttf') format('truetype');
+  font-weight: bold;
+  font-style: italic;
+  font-display: swap;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    background-color: #F5F0E6;
+    color: #1F1B18;
+    font-family: 'Noto Sans JP', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+}
+
+.font-mincho {
+  font-family: 'Shippori Mincho', serif;
+}
+
+.font-7seg {
+  font-family: 'DSEG7-Classic', 'JetBrains Mono', monospace;
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.font-timer {
+  font-family: 'DSEG7-Classic', 'JetBrains Mono', monospace;
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Warm Torinoko Washi paper with subtle traditional Asanoha (麻の葉) geometric pattern */
+.washi-canvas {
+  background-color: #F5F0E6;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%238C7B65' stroke-width='0.6' stroke-opacity='0.14'%3E%3Cpath d='M30 0L60 15L60 45L30 60L0 45L0 15Z'/%3E%3Cpath d='M30 0L30 60M0 15L60 45M60 15L0 45'/%3E%3Cpath d='M30 0L15 22.5L0 15M30 0L45 22.5L60 15M30 60L15 37.5L0 45M30 60L45 37.5L60 45M15 22.5L15 37.5M45 22.5L45 37.5M15 22.5L30 30L45 22.5M15 37.5L30 30L45 37.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 60px 60px;
+}
+
+/* Traditional Japanese subtle Seigaiha (青海波) wave accent for dark Urushi panels */
+.urushi-surface {
+  background-color: #1A1614;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24' viewBox='0 0 48 24'%3E%3Cg fill='none' stroke='%23D4CBB8' stroke-width='0.6' stroke-opacity='0.08'%3E%3Ccircle cx='24' cy='24' r='22'/%3E%3Ccircle cx='24' cy='24' r='16'/%3E%3Ccircle cx='24' cy='24' r='10'/%3E%3Ccircle cx='0' cy='24' r='22'/%3E%3Ccircle cx='0' cy='24' r='16'/%3E%3Ccircle cx='48' cy='24' r='22'/%3E%3Ccircle cx='48' cy='24' r='16'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 48px 24px;
+}
+
+/* Delicate Washi card framing (double inner hairline feel) */
+.wa-card {
+  background-color: #FCF9F2;
+  border: 1px solid #DDD4C0;
+  box-shadow: 0 2px 10px -4px rgba(31, 27, 24, 0.06), inset 0 0 0 3px #FCF9F2, inset 0 0 0 4px rgba(212, 203, 184, 0.45);
+}
+
+/* Vertical Japanese writing utility for subtle decorative chapter markers */
+.writing-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+
+/* Digital 7-segment LED glow inside Urushi dark timepiece bezel */
+.digital-glow-white {
+  text-shadow: 0 0 10px rgba(252, 249, 242, 0.38), 0 0 22px rgba(252, 249, 242, 0.16);
+}
+
+.digital-glow-amber {
+  text-shadow: 0 0 10px rgba(245, 158, 11, 0.5), 0 0 22px rgba(217, 119, 6, 0.25);
+}
+
+.digital-glow-red {
+  text-shadow: 0 0 10px rgba(239, 68, 68, 0.55), 0 0 22px rgba(184, 59, 42, 0.32);
+}
+
+/* Custom scrollbars for warm washi theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #EFE8D8;
+}
+::-webkit-scrollbar-thumb {
+  background: #CFC5B0;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9E9382;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
