@@ -36,6 +36,29 @@ export const UmeBlossomSvg: React.FC<{
 );
 
 /**
+ * 舞い散る「梅の花びら（一弁）」SVGモチーフ
+ */
+export const UmePetalSvg: React.FC<{
+  className?: string;
+  petalColor?: string;
+}> = ({ className = 'w-4 h-4', petalColor = '#E38D98' }) => (
+  <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+    <path
+      d="M16 3 C23 6, 27 14, 24 22 C21 28, 13 30, 9 25 C5 20, 7 10, 16 3 Z"
+      fill={petalColor}
+    />
+    <path
+      d="M16 7 C17 13, 16 19, 13 24"
+      stroke="#FCF9F2"
+      strokeOpacity="0.45"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+      fill="none"
+    />
+  </svg>
+);
+
+/**
  * 伝統的な「和雲・瑞雲（雲文様）」SVGモチーフ
  */
 export const KumoCloudSvg: React.FC<{
@@ -68,6 +91,36 @@ export const KumoCloudSvg: React.FC<{
     />
   </svg>
 );
+
+interface FallingPetalSpec {
+  id: number;
+  leftPct: number;
+  sizeClass: string;
+  durationSec: number;
+  delaySec: number;
+  opacity: number;
+  color: string;
+  kind: 'blossom' | 'petal';
+  variant: 'a' | 'b';
+}
+
+const FALLING_UME_SPECS: FallingPetalSpec[] = [
+  { id: 1, leftPct: 4, sizeClass: 'w-4 h-4', durationSec: 13, delaySec: -2, opacity: 0.45, color: '#D96B78', kind: 'petal', variant: 'a' },
+  { id: 2, leftPct: 11, sizeClass: 'w-5 h-5', durationSec: 17, delaySec: -9, opacity: 0.35, color: '#E38D98', kind: 'blossom', variant: 'b' },
+  { id: 3, leftPct: 18, sizeClass: 'w-3.5 h-3.5', durationSec: 12, delaySec: -5, opacity: 0.5, color: '#C84B5C', kind: 'petal', variant: 'a' },
+  { id: 4, leftPct: 26, sizeClass: 'w-4 h-4', durationSec: 16, delaySec: -12, opacity: 0.38, color: '#ECA8B0', kind: 'petal', variant: 'b' },
+  { id: 5, leftPct: 33, sizeClass: 'w-6 h-6', durationSec: 19, delaySec: -7, opacity: 0.28, color: '#D97683', kind: 'blossom', variant: 'a' },
+  { id: 6, leftPct: 42, sizeClass: 'w-3.5 h-3.5', durationSec: 14, delaySec: -11, opacity: 0.46, color: '#E38D98', kind: 'petal', variant: 'b' },
+  { id: 7, leftPct: 50, sizeClass: 'w-4 h-4', durationSec: 15, delaySec: -3, opacity: 0.4, color: '#B83B2A', kind: 'petal', variant: 'a' },
+  { id: 8, leftPct: 58, sizeClass: 'w-5 h-5', durationSec: 20, delaySec: -14, opacity: 0.3, color: '#E699A3', kind: 'blossom', variant: 'b' },
+  { id: 9, leftPct: 65, sizeClass: 'w-3.5 h-3.5', durationSec: 12.5, delaySec: -6, opacity: 0.48, color: '#D96B78', kind: 'petal', variant: 'a' },
+  { id: 10, leftPct: 73, sizeClass: 'w-4.5 h-4.5', durationSec: 16.5, delaySec: -1, opacity: 0.36, color: '#C85564', kind: 'petal', variant: 'b' },
+  { id: 11, leftPct: 81, sizeClass: 'w-6 h-6', durationSec: 18.5, delaySec: -10, opacity: 0.32, color: '#D96B78', kind: 'blossom', variant: 'a' },
+  { id: 12, leftPct: 88, sizeClass: 'w-4 h-4', durationSec: 13.5, delaySec: -8, opacity: 0.48, color: '#E38D98', kind: 'petal', variant: 'b' },
+  { id: 13, leftPct: 94, sizeClass: 'w-3.5 h-3.5', durationSec: 15, delaySec: -4, opacity: 0.42, color: '#C84B5C', kind: 'petal', variant: 'a' },
+  { id: 14, leftPct: 22, sizeClass: 'w-4 h-4', durationSec: 21, delaySec: -16, opacity: 0.28, color: '#F0B7BE', kind: 'petal', variant: 'b' },
+  { id: 15, leftPct: 77, sizeClass: 'w-3.5 h-3.5', durationSec: 14.5, delaySec: -13, opacity: 0.44, color: '#ECA8B0', kind: 'petal', variant: 'a' },
+];
 
 interface TapBurst {
   id: number;
@@ -156,7 +209,7 @@ export const WaTouchRippleLayer: React.FC = () => {
 };
 
 /**
- * スクロール連動＆オープニング「瑞雲・梅花」背景装飾レイヤー
+ * 梅の花が舞い散る「梅吹雪」＆スクロール連動「瑞雲」背景装飾レイヤー
  * テキスト操作やクリックを邪魔しない背面専用レイヤー（pointer-events-none）
  */
 export const WaAmbientBackdrop: React.FC = () => {
@@ -186,6 +239,29 @@ export const WaAmbientBackdrop: React.FC = () => {
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       aria-hidden="true"
     >
+      {/* 梅吹雪：画面全体を優雅に舞い落ちる梅花と花びら */}
+      {FALLING_UME_SPECS.map(spec => (
+        <div
+          key={spec.id}
+          style={{
+            left: `${spec.leftPct}%`,
+            top: 0,
+            opacity: spec.opacity,
+            animationDuration: `${spec.durationSec}s`,
+            animationDelay: `${spec.delaySec}s`,
+          }}
+          className={`fixed ${
+            spec.variant === 'a' ? 'animate-ume-fall-a' : 'animate-ume-fall-b'
+          } ${spec.id % 3 === 0 ? 'hidden sm:block' : ''}`}
+        >
+          {spec.kind === 'blossom' ? (
+            <UmeBlossomSvg className={spec.sizeClass} petalColor={spec.color} />
+          ) : (
+            <UmePetalSvg className={spec.sizeClass} petalColor={spec.color} />
+          )}
+        </div>
+      ))}
+
       {/* 左上の瑞雲＋梅 */}
       <div
         className="absolute top-14 -left-4 opacity-80 animate-wa-cloud"

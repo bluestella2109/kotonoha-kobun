@@ -821,6 +821,7 @@ export default function App() {
           words={masterWords}
           onStart={handleStart}
           onStartDojo={handleStartDojo}
+          onStartSelectedWords={handleStartSelectedWords}
           onOpenSettings={handleOpenSettings}
           onOpenHistory={handleOpenHistory}
           onOpenNickname={handleOpenNickname}

@@ -80,6 +80,8 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
         sessionsCount: sessions.length,
         bestKarutaCombo: gameStats.bestKarutaCombo,
         totalFlashcardsReviewed: gameStats.totalFlashcardsReviewed,
+        bestTimeAttackScore: gameStats.bestTimeAttackScore,
+        memoryClears: gameStats.memoryClears,
       }),
     [masteredCount, profile.totalStudySeconds, profile.streakDays, sessions.length, gameStats]
   );
@@ -244,7 +246,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                   {masteredCount}語
                 </div>
                 <div className="text-[10px] text-[#6B635B] mt-0.5">
-                  かるた最高 {gameStats.bestKarutaCombo}連勝
+                  連勝 {gameStats.bestKarutaCombo} ｜ 疾風 {gameStats.bestTimeAttackScore}点
                 </div>
               </div>
             </div>
@@ -278,7 +280,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               {stamps.map(stamp => (
                 <div
                   key={stamp.id}

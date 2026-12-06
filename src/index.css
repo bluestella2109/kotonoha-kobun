@@ -224,6 +224,64 @@
   }
 }
 
+/* Falling Ume Blossoms & Petals (梅吹雪) — strictly transform & opacity for 60fps */
+@keyframes waUmeDriftLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(0px, -10vh, 0) rotate(0deg);
+  }
+  8% {
+    opacity: 1;
+  }
+  30% {
+    transform: translate3d(-34px, 28vh, 0) rotate(95deg);
+  }
+  60% {
+    transform: translate3d(26px, 64vh, 0) rotate(195deg);
+  }
+  90% {
+    opacity: 0.85;
+    transform: translate3d(-20px, 98vh, 0) rotate(280deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(18px, 114vh, 0) rotate(330deg);
+  }
+}
+
+@keyframes waUmeDriftRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(0px, -10vh, 0) rotate(0deg);
+  }
+  10% {
+    opacity: 1;
+  }
+  35% {
+    transform: translate3d(38px, 32vh, 0) rotate(-110deg);
+  }
+  68% {
+    transform: translate3d(-28px, 70vh, 0) rotate(-220deg);
+  }
+  92% {
+    opacity: 0.8;
+    transform: translate3d(24px, 100vh, 0) rotate(-300deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-12px, 114vh, 0) rotate(-350deg);
+  }
+}
+
+@keyframes waTreeSway {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-0.8deg);
+  }
+  50% {
+    transform: translate3d(4px, 2px, 0) rotate(0.9deg);
+  }
+}
+
 .animate-wa-rise {
   animation: waRiseIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -250,6 +308,21 @@
 
 .animate-wa-stamp {
   animation: waStampSlam 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-ume-fall-a {
+  animation: waUmeDriftLeft linear infinite;
+  will-change: transform, opacity;
+}
+
+.animate-ume-fall-b {
+  animation: waUmeDriftRight linear infinite;
+  will-change: transform, opacity;
+}
+
+.animate-ume-tree-sway {
+  animation: waTreeSway 8s ease-in-out infinite;
+  transform-origin: bottom right;
 }
 
 /* Custom scrollbars for warm washi theme */

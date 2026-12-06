@@ -19,6 +19,10 @@ import {
   History,
   Shield,
   Award,
+  Zap,
+  Grid2x2,
+  BarChart3,
+  ChevronRight,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, KOBUN_CHAPTERS } from '../types';
 import { getUserProfile, formatDurationShort } from '../utils/history';
@@ -34,13 +38,17 @@ import { speakWord } from '../utils/audio';
 import { PWAInstallButton } from './PWAInstallButton';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
-import { UmeBlossomSvg } from './JapaneseDecorations';
+import { UmeBlossomSvg, KumoCloudSvg } from './JapaneseDecorations';
+import { LearningDashboard } from './LearningDashboard';
+import { DojoMode } from './PracticeDojoScreen';
+import heroUmeTreeImg from '../assets/images/hero_ume_tree_1796548776759.jpg';
 
 interface HomeScreenProps {
   settings: TimerSettings;
   words: WordItem[];
   onStart: () => void;
-  onStartDojo: (mode: 'quiz' | 'flashcard') => void;
+  onStartDojo: (mode: DojoMode) => void;
+  onStartSelectedWords: (wordIds: number[]) => void;
   onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
   onOpenHistory: () => void;
   onOpenNickname: () => void;
@@ -60,6 +68,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   words,
   onStart,
   onStartDojo,
+  onStartSelectedWords,
   onOpenSettings,
   onOpenHistory,
   onOpenNickname,
@@ -75,6 +84,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 }) => {
   const [logoSrc, setLogoSrc] = useState<string>(() => getSiteLogoSrc());
   const [logoError, setLogoError] = useState(false);
+  const [heroImgError, setHeroImgError] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [omikujiRevealed, setOmikujiRevealed] = useState(false);
 
@@ -267,14 +277,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     onQuickRangeChange(s, e);
   };
 
+  const scrollToSection = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const canStartStudy = rangeValidation.isValid && matchedWordsInRange > 0;
 
   return (
     <div className="min-h-screen washi-canvas text-[#1F1B18] flex flex-col justify-between select-none relative z-10">
-      {/* Top Navigation Bar — Compact Icon Toolbar + Hamburger Drawer on Mobile/iPad */}
+      {/* Top Navigation Bar */}
       <header className="sticky top-0 z-30 w-full border-b border-[#D4CBB8] bg-[#FCF9F2]/92 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
-          {/* Zone 1: Site Logo & Wordmark */}
+          {/* Zone 1: Logo & Wordmark */}
           <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
             {!logoError ? (
               <img
@@ -297,10 +314,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
 
           {/* Zone 2: Desktop Navigation (lg+) */}
-          <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-[#5C544B]">
+          <nav className="hidden lg:flex items-center gap-4 text-sm font-medium text-[#5C544B]">
+            <button
+              onClick={() => scrollToSection('study-console')}
+              className="hover:text-[#1F1B18] hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1"
+            >
+              <Clock className="w-3.5 h-3.5 text-[#1E3F5A]" />
+              <span>稽古台</span>
+            </button>
             <button
               onClick={onOpenWordbook}
-              className="hover:text-[#1F1B18] hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
+              className="hover:text-[#1F1B18] hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1"
               title="古文単語帳一覧・単語選択 (W)"
             >
               <BookOpen className="w-3.5 h-3.5" />
@@ -308,31 +332,38 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </button>
             <button
               onClick={() => onStartDojo('quiz')}
-              className="hover:text-[#1F1B18] hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
-              title="かるた四択道場"
+              className="hover:text-[#1F1B18] hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1"
+              title="4種の単語ゲーム道場"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#B83B2A]" />
-              <span>かるた道場</span>
+              <span>ゲーム道場</span>
+            </button>
+            <button
+              onClick={() => scrollToSection('learning-dashboard')}
+              className="hover:text-[#1F1B18] hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-[#2F5D46]" />
+              <span>学習分析</span>
             </button>
             <button
               onClick={onOpenHistory}
-              className="hover:text-[#1F1B18] hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
+              className="hover:text-[#1F1B18] hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1"
               title="学習履歴・朱印帳 (H)"
             >
               <History className="w-3.5 h-3.5" />
-              <span>履歴・朱印帳</span>
+              <span>朱印帳</span>
             </button>
             <button
               onClick={() => onOpenSettings('display')}
-              className="hover:text-[#1F1B18] hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5"
+              className="hover:text-[#1F1B18] hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1"
               title="詳細設定 (S)"
             >
               <Settings className="w-3.5 h-3.5" />
-              <span>詳細設定</span>
+              <span>設定</span>
             </button>
             <button
               onClick={onOpenAdmin}
-              className={`hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1.5 ${
+              className={`hover:underline underline-offset-4 decoration-[#B83B2A] transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-1 ${
                 adminUnlocked ? 'text-[#B83B2A] font-semibold' : 'hover:text-[#1F1B18]'
               }`}
               title="編集者ページ (A)"
@@ -342,7 +373,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </button>
           </nav>
 
-          {/* Zone 3: Tidy Icon Toolbar + Hamburger Trigger */}
+          {/* Zone 3: Compact Mobile Icons + Hamburger */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div className="hidden sm:block">
               <PWAInstallButton />
@@ -392,13 +423,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {/* Mobile / iPad Slide-Over Hamburger Menu Drawer */}
       {isMobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex justify-end bg-[#1A1614]/55 backdrop-blur-xs">
-          <div
-            className="flex-1"
-            onClick={() => setIsMobileMenuOpen(false)}
-            aria-hidden="true"
-          />
+          <div className="flex-1" onClick={() => setIsMobileMenuOpen(false)} aria-hidden="true" />
           <nav
-            className="w-72 max-w-[85vw] h-full bg-[#FCF9F2] border-l border-[#D4CBB8] shadow-2xl flex flex-col justify-between p-5 animate-wa-rise"
+            className="w-72 max-w-[85vw] h-full bg-[#FCF9F2] border-l border-[#D4CBB8] shadow-2xl flex flex-col justify-between p-5 animate-wa-rise overflow-y-auto"
             aria-label="モバイルメニュー"
           >
             <div className="space-y-4">
@@ -419,36 +446,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <div className="space-y-1.5">
                 {[
-                  {
-                    label: '古文単語帳一覧',
-                    icon: BookOpen,
-                    onClick: onOpenWordbook,
-                  },
-                  {
-                    label: 'かるた四択道場',
-                    icon: Sparkles,
-                    onClick: () => onStartDojo('quiz'),
-                  },
-                  {
-                    label: 'めくり札暗記',
-                    icon: Layers,
-                    onClick: () => onStartDojo('flashcard'),
-                  },
-                  {
-                    label: '学習履歴・朱印帳',
-                    icon: Award,
-                    onClick: onOpenHistory,
-                  },
-                  {
-                    label: '詳細設定（時間・表示・音声）',
-                    icon: Settings,
-                    onClick: () => onOpenSettings('display'),
-                  },
-                  {
-                    label: '雅号（ユーザー名）変更',
-                    icon: User,
-                    onClick: onOpenNickname,
-                  },
+                  { label: 'タイマー稽古台へ', icon: Clock, onClick: () => scrollToSection('study-console') },
+                  { label: '古文単語帳一覧', icon: BookOpen, onClick: onOpenWordbook },
+                  { label: 'かるた四択道場', icon: Sparkles, onClick: () => onStartDojo('quiz') },
+                  { label: '60秒疾風アタック', icon: Zap, onClick: () => onStartDojo('timeattack') },
+                  { label: '古文神経衰弱（札合）', icon: Grid2x2, onClick: () => onStartDojo('memory') },
+                  { label: 'めくり札暗記', icon: Layers, onClick: () => onStartDojo('flashcard') },
+                  { label: '学習分析ダッシュボード', icon: BarChart3, onClick: () => scrollToSection('learning-dashboard') },
+                  { label: '学習履歴・朱印帳', icon: Award, onClick: onOpenHistory },
+                  { label: '詳細設定（時間・表示・音声）', icon: Settings, onClick: () => onOpenSettings('display') },
+                  { label: '雅号（ユーザー名）変更', icon: User, onClick: onOpenNickname },
                   {
                     label: adminUnlocked ? '編集者専用ページを開く' : '管理者・編集者ログイン',
                     icon: Shield,
@@ -465,7 +472,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         setIsMobileMenuOpen(false);
                         item.onClick();
                       }}
-                      className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-3 cursor-pointer border transition-colors ${
+                      className={`w-full min-h-[44px] px-3.5 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-3 cursor-pointer border transition-colors ${
                         item.highlight
                           ? 'bg-[#FDF2F0] border-[#B83B2A]/40 text-[#B83B2A]'
                           : 'bg-[#F5F0E6] border-[#E5DEC9] text-[#1F1B18] hover:bg-[#EFE8D8]'
@@ -483,81 +490,267 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[#E5DEC9] text-[11px] text-[#6B635B] font-mincho text-center">
+            <div className="pt-3 mt-4 border-t border-[#E5DEC9] text-[11px] text-[#6B635B] font-mincho text-center">
               段位：{rankInfo.title}
             </div>
           </nav>
         </div>
       )}
 
-      {/* Main Content Container */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-7 flex flex-col justify-center gap-4 sm:gap-5 animate-wa-rise">
+      {/* Main Editorial Content */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-7 flex flex-col gap-6 sm:gap-8">
         {/* Optional System Notice Banner */}
         {settings.systemNotice && (
-          <div className="w-full bg-[#FCF9F2] border border-[#B83B2A]/35 rounded-xl px-4 py-2.5 flex items-center justify-center gap-2 text-xs text-[#8C2A1C]">
+          <div className="w-full bg-[#FCF9F2] border border-[#B83B2A]/35 rounded-xl px-4 py-2.5 flex items-center justify-center gap-2 text-xs text-[#8C2A1C] animate-wa-rise">
             <Sparkles className="w-3.5 h-3.5 text-[#B83B2A] shrink-0" />
             <span className="font-medium">{settings.systemNotice}</span>
           </div>
         )}
 
-        {/* Quiet Inline Study Metadata Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b-2 border-double border-[#D4CBB8] text-xs text-[#5C544B]">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <button
-              onClick={onOpenHistory}
-              className="inline-flex items-center gap-1.5 font-mincho font-bold text-[#8C2A1C] hover:underline cursor-pointer"
-              title="段位・朱印帳を見る"
+        {/* ==================== 1. LUXURIOUS GIANT UME TREE HERO ==================== */}
+        <section
+          aria-label="ことのは時計のご案内"
+          className="relative rounded-3xl overflow-hidden border border-[#C6A463]/55 bg-gradient-to-br from-[#FCF9F2] via-[#F7EFE0] to-[#EFE2CA] shadow-[0_14px_40px_-14px_rgba(31,27,24,0.16)] animate-wa-rise"
+        >
+          {/* Giant Ume Tree Artwork Backdrop */}
+          {!heroImgError && (
+            <img
+              src={heroUmeTreeImg}
+              alt="満開の紅梅の大木と金箔の雲が描かれた和風背景"
+              referrerPolicy="no-referrer"
+              onError={() => setHeroImgError(true)}
+              className="absolute inset-0 w-full h-full object-cover object-right opacity-95 select-none pointer-events-none"
+            />
+          )}
+
+          {/* Readability Scrim (Left opaque Ivory fading gently so giant Ume tree glows cleanly on right) */}
+          <div
+            className="absolute inset-0 bg-gradient-to-r from-[#FCF9F2]/96 via-[#FCF9F2]/86 sm:via-[#FCF9F2]/78 to-[#FCF9F2]/18 pointer-events-none"
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-0 bg-gradient-to-t from-[#FCF9F2]/85 via-transparent to-transparent sm:hidden pointer-events-none"
+            aria-hidden="true"
+          />
+
+          {/* Animated Swaying Ume Blossoms & Gold Clouds Overlay on the Tree Side */}
+          <div
+            className="pointer-events-none absolute inset-0 overflow-hidden"
+            aria-hidden="true"
+          >
+            <div className="animate-ume-tree-sway absolute top-5 right-6 sm:top-8 sm:right-14 opacity-90">
+              <UmeBlossomSvg className="w-9 h-9 sm:w-12 sm:h-12" petalColor="#B83B2A" centerColor="#FDE68A" />
+            </div>
+            <div
+              className="animate-ume-tree-sway absolute top-24 right-20 sm:top-28 sm:right-36 opacity-80"
+              style={{ animationDelay: '1.2s' }}
             >
-              <span className="w-5 h-5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] flex items-center justify-center">
-                {rankInfo.sealText}
-              </span>
-              <span>{rankInfo.title}</span>
-            </button>
-            <span aria-hidden="true" className="text-[#B8AFA0]">｜</span>
-            <span>
-              収録 <strong className="text-[#1F1B18] font-mono tabular-nums">{totalWords}</strong>語
-            </span>
-            <span aria-hidden="true" className="text-[#B8AFA0]">｜</span>
-            <button onClick={onOpenHistory} className="hover:text-[#1F1B18] transition-colors cursor-pointer">
-              連続 <strong className="text-[#B83B2A] font-mono tabular-nums">{profile.streakDays}</strong>日
-            </button>
-            <span aria-hidden="true" className="hidden sm:inline text-[#B8AFA0]">｜</span>
-            <button onClick={onOpenHistory} className="hidden sm:inline hover:text-[#1F1B18] transition-colors cursor-pointer">
-              本日 <strong className="text-[#1F1B18] font-mono tabular-nums">{formatDurationShort(profile.todayStudySeconds)}</strong>
-            </button>
+              <UmeBlossomSvg className="w-6 h-6 sm:w-8 sm:h-8" petalColor="#D96B78" centerColor="#FEF3C7" />
+            </div>
+            <div
+              className="hidden sm:block animate-ume-tree-sway absolute bottom-10 right-12 opacity-85"
+              style={{ animationDelay: '2.4s' }}
+            >
+              <UmeBlossomSvg className="w-10 h-10" petalColor="#E38D98" centerColor="#FDE68A" />
+            </div>
+            <div className="hidden md:block absolute bottom-4 right-32 opacity-65 animate-wa-cloud">
+              <KumoCloudSvg className="w-44 h-16" color="#B46914" />
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <button
-              onClick={onToggleSpeech}
-              className="flex items-center gap-1.5 text-xs font-medium text-[#1E3F5A] hover:text-[#1F1B18] transition-colors cursor-pointer whitespace-nowrap"
-              title="日本語読み上げ音声の切り替え"
-            >
-              {settings.speechEnabled ? (
-                <Volume2 className="w-3.5 h-3.5 text-[#1E3F5A]" />
-              ) : (
-                <VolumeX className="w-3.5 h-3.5 text-[#8C8378]" />
-              )}
-              <span>音声: {settings.speechEnabled ? '入' : '切'}</span>
-            </button>
+          {/* Editorial Inner Gold Hairline Frame */}
+          <div
+            className="pointer-events-none absolute inset-2.5 sm:inset-3.5 rounded-2xl border border-[#C6A463]/35"
+            aria-hidden="true"
+          />
 
-            {hasCustomSheetUrl && onSyncSheet && (
+          {/* Hero Foreground Copy & Actions */}
+          <div className="relative z-10 px-6 py-8 sm:px-10 sm:py-12 lg:px-12 lg:py-14 max-w-2xl space-y-5">
+            <div className="flex items-center gap-2 text-xs font-mincho font-bold tracking-[0.22em] text-[#8C2A1C]">
+              <UmeBlossomSvg className="w-5 h-5 animate-wa-ume" petalColor="#B83B2A" />
+              <span>古文単語三百八十語 ｜ 韻律と遊学の庭園</span>
+            </div>
+
+            <h1 className="font-mincho text-[clamp(1.9rem,3.8vw,3.1rem)] font-bold text-[#1F1B18] leading-[1.18] tracking-tight [text-wrap:balance]">
+              梅香る、
+              <br className="sm:hidden" />
+              古文単語の稽古場。
+            </h1>
+
+            <p className="text-xs sm:text-sm lg:text-[15px] text-[#3F3831] leading-relaxed font-medium max-w-xl">
+              「ことのは時計」は、1/100秒単位のリズムタイマーと4種の和風ゲームで古文単語全380語を楽しく極める学習サイトです。スプレッドシートと常時連動する単語帳や、学習推移と苦手傾向を映す分析ボードから今すぐ稽古を始められます。
+            </p>
+
+            {/* Primary + Quick Destination Actions */}
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
-                onClick={onSyncSheet}
-                disabled={isSyncingSheet}
-                className="flex items-center gap-1.5 text-xs font-medium text-[#2F5D46] hover:text-[#1F1B18] transition-colors cursor-pointer whitespace-nowrap"
-                title="スプレッドシート最新読込"
+                type="button"
+                onClick={() => scrollToSection('study-console')}
+                className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-sm font-bold flex items-center gap-2 shadow-md cursor-pointer transition-transform active:scale-[0.98]"
               >
-                <RotateCw className={`w-3.5 h-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
-                <span>{isSyncingSheet ? '同期中' : '同期'}</span>
+                <Play className="w-4 h-4 fill-current" />
+                <span className="font-mincho tracking-wider">稽古を始める</span>
               </button>
-            )}
-          </div>
-        </div>
 
-        {/* Two-Zone Stage */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch">
-          {/* Left Zone: Urushi & Washi Timepiece */}
+              <button
+                type="button"
+                onClick={onOpenWordbook}
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <BookOpen className="w-4 h-4 text-[#1E3F5A]" />
+                <span>単語帳を見る</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onStartDojo('timeattack')}
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Zap className="w-4 h-4 text-[#B46914]" />
+                <span>ゲーム道場</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => scrollToSection('learning-dashboard')}
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <BarChart3 className="w-4 h-4 text-[#2F5D46]" />
+                <span>学習分析</span>
+              </button>
+            </div>
+
+            {/* Quiet Status Summary Line inside Hero */}
+            <div className="pt-2 border-t border-[#D4CBB8]/80 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#5C544B]">
+              <button
+                type="button"
+                onClick={onOpenHistory}
+                className="inline-flex items-center gap-1.5 font-mincho font-bold text-[#8C2A1C] hover:underline cursor-pointer"
+              >
+                <span className="w-5 h-5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] flex items-center justify-center">
+                  {rankInfo.sealText}
+                </span>
+                <span>{rankInfo.title}</span>
+              </button>
+              <span aria-hidden="true" className="text-[#B8AFA0]">｜</span>
+              <span>
+                収録 <strong className="font-mono text-[#1F1B18] tabular-nums">{totalWords}</strong>語
+              </span>
+              <span aria-hidden="true" className="text-[#B8AFA0]">｜</span>
+              <span>
+                習得 <strong className="font-mono text-[#2F5D46] tabular-nums">{masteredCount}</strong>語
+              </span>
+              <span aria-hidden="true" className="text-[#B8AFA0]">｜</span>
+              <span>
+                連続 <strong className="font-mono text-[#B83B2A] tabular-nums">{profile.streakDays}</strong>日
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* ==================== 2. SITE FEATURES EXPLANATION BENTO ==================== */}
+        <section id="site-features" className="space-y-3 animate-wa-rise" style={{ animationDelay: '70ms' }}>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2">
+              <span className="w-1.5 h-5 rounded-full bg-[#B83B2A]" aria-hidden="true" />
+              <h2 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
+                このサイトでできること（四つの柱）
+              </h2>
+            </div>
+            <div className="flex items-center gap-3 text-xs">
+              <button
+                onClick={onToggleSpeech}
+                className="flex items-center gap-1 text-[#1E3F5A] hover:underline cursor-pointer"
+              >
+                {settings.speechEnabled ? (
+                  <Volume2 className="w-3.5 h-3.5" />
+                ) : (
+                  <VolumeX className="w-3.5 h-3.5 text-[#8C8378]" />
+                )}
+                <span>音声: {settings.speechEnabled ? '入' : '切'}</span>
+              </button>
+              {hasCustomSheetUrl && onSyncSheet && (
+                <button
+                  onClick={onSyncSheet}
+                  disabled={isSyncingSheet}
+                  className="flex items-center gap-1 text-[#2F5D46] hover:underline cursor-pointer"
+                >
+                  <RotateCw className={`w-3.5 h-3.5 ${isSyncingSheet ? 'animate-spin' : ''}`} />
+                  <span>{isSyncingSheet ? '同期中' : '最新同期'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              {
+                num: '壱',
+                title: '1/100秒 韻律タイマー',
+                desc: '制限時間バーと自動音声でテンポ良く暗記。単語付き・番号のみの切替にも対応。',
+                action: '稽古台へ',
+                accent: 'border-[#B83B2A]/35 hover:border-[#B83B2A]',
+                badge: 'bg-[#B83B2A] text-[#FCF9F2]',
+                onClick: () => scrollToSection('study-console'),
+              },
+              {
+                num: '弐',
+                title: '四種の和風単語ゲーム',
+                desc: 'かるた四択・60秒疾風タイムアタック・古文神経衰弱・めくり札で楽しく定着。',
+                action: '道場を開く',
+                accent: 'border-[#B46914]/35 hover:border-[#B46914]',
+                badge: 'bg-[#B46914] text-[#FCF9F2]',
+                onClick: () => onStartDojo('quiz'),
+              },
+              {
+                num: '参',
+                title: '情報量を選べる単語帳',
+                desc: '詳細・簡潔・帳面一望の3段階表示切替。品詞色分けと赤シートで自在に復習。',
+                action: '単語帳へ',
+                accent: 'border-[#1E3F5A]/35 hover:border-[#1E3F5A]',
+                badge: 'bg-[#1E3F5A] text-[#FCF9F2]',
+                onClick: onOpenWordbook,
+              },
+              {
+                num: '肆',
+                title: '自動同期＆学習分析',
+                desc: 'Googleシートとリアルタイム連動。学習語数の推移や苦手語をグラフで即把握。',
+                action: '分析を見る',
+                accent: 'border-[#2F5D46]/35 hover:border-[#2F5D46]',
+                badge: 'bg-[#2F5D46] text-[#FCF9F2]',
+                onClick: () => scrollToSection('learning-dashboard'),
+              },
+            ].map(card => (
+              <button
+                key={card.num}
+                type="button"
+                onClick={card.onClick}
+                className={`wa-card rounded-2xl p-4 text-left flex flex-col justify-between gap-3 border transition-all hover:-translate-y-0.5 cursor-pointer ${card.accent}`}
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-6 h-6 rounded-md font-mincho text-xs font-bold flex items-center justify-center shrink-0 ${card.badge}`}>
+                      {card.num}
+                    </span>
+                    <h3 className="font-mincho font-bold text-sm text-[#1F1B18]">{card.title}</h3>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-[#5C544B] leading-relaxed">{card.desc}</p>
+                </div>
+                <div className="flex items-center justify-end text-[11px] font-bold text-[#8C2A1C] gap-0.5">
+                  <span>{card.action}</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* ==================== 3. INTERACTIVE STUDY CONSOLE ==================== */}
+        <div
+          id="study-console"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch scroll-mt-20"
+        >
+          {/* Left Zone: Urushi & Washi Timepiece + 4 Game Modes */}
           <section className="lg:col-span-7 wa-card rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -565,11 +758,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <UmeBlossomSvg className="w-4 h-4 animate-wa-ume" />
                   <span>古典の響きと韻律を刻む</span>
                 </div>
-                <h1 className="font-mincho text-xl sm:text-3xl font-bold text-[#1F1B18] tracking-tight text-balance">
+                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18] tracking-tight">
                   古文単語 韻律時計
-                </h1>
+                </h2>
                 <p className="text-xs sm:text-sm text-[#5C544B] mt-1 leading-relaxed">
-                  タイマー学習・かるた四択・めくり札で古文単語を楽しく習得。
+                  持ち時間と表示形式を整えてタイマー稽古、または4種の道場へ。
                 </p>
               </div>
               <div
@@ -660,9 +853,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </div>
 
-            {/* Fun Learning Launchers (Karuta Quiz + 3D Flashcards + Daily Omikuji) */}
+            {/* 4 Interactive Game Launchers + Daily Omikuji */}
             <div className="pt-3 border-t border-[#E5DEC9] space-y-2.5">
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => onStartDojo('quiz')}
@@ -674,7 +867,37 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[#1F1B18] truncate">かるた四択道場</div>
-                    <div className="text-[10px] text-[#8C2A1C] truncate">連勝を狙って早押し</div>
+                    <div className="text-[10px] text-[#8C2A1C] truncate">連勝を狙って10問勝負</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onStartDojo('timeattack')}
+                  disabled={words.length < 4}
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#FEF8EC] hover:bg-[#FDEFD2] disabled:opacity-45 border border-[#B46914]/35 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-[#B46914] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                    <Zap className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#1F1B18] truncate">60秒疾風アタック</div>
+                    <div className="text-[10px] text-[#92400E] truncate">連続ボーナスで高得点</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onStartDojo('memory')}
+                  disabled={words.length < 2}
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#EEF6F1] hover:bg-[#DFEEE5] disabled:opacity-45 border border-[#2F5D46]/35 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-[#2F5D46] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                    <Grid2x2 className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#1F1B18] truncate">古文神経衰弱（札合）</div>
+                    <div className="text-[10px] text-[#2F5D46] truncate">古語と現代語訳を揃える</div>
                   </div>
                 </button>
 
@@ -689,7 +912,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </div>
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[#1F1B18] truncate">めくり札暗記</div>
-                    <div className="text-[10px] text-[#1E3F5A] truncate">札を裏返して仕分け</div>
+                    <div className="text-[10px] text-[#1E3F5A] truncate">札を裏返して記憶仕分け</div>
                   </div>
                 </button>
               </div>
@@ -991,10 +1214,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
           </section>
         </div>
+
+        {/* ==================== 4. RECHARTS LEARNING ANALYTICS DASHBOARD ==================== */}
+        <LearningDashboard
+          words={words}
+          onStartFocusWords={onStartSelectedWords}
+          onStartDojo={onStartDojo}
+        />
       </main>
 
       {/* Quiet Footer */}
-      <footer className="w-full border-t border-[#D4CBB8] bg-[#FCF9F2]/80">
+      <footer className="w-full border-t border-[#D4CBB8] bg-[#FCF9F2]/80 mt-4">
         <div className="w-full wagara-divider" aria-hidden="true" />
         <div className="max-w-6xl mx-auto px-4 sm:px-8 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#6B635B]">
           <div className="hidden sm:flex flex-wrap items-center gap-3">
@@ -1015,7 +1245,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <span>設定</span>
             </span>
           </div>
-          <span className="text-[11px]">第1〜7章（No.1〜380）｜ 古文単語学習</span>
+          <span className="text-[11px]">第1〜7章（No.1〜380）｜ ことのは時計 古文単語学習</span>
         </div>
       </footer>
     </div>

@@ -70,6 +70,8 @@ app.get('/api/sheet', async (req, res) => {
 });
 
 const GAS_CONFIG_PATH = path.join(DATA_DIR, 'gas_config.json');
+const DEFAULT_GAS_WEBAPP_URL =
+  'https://script.google.com/macros/s/AKfycbyp5wIpqC5YEfiXlfVGI4jECYfAGf1HtLa5cA-ExXu4jYs_l2bQvkeucOwFyGfqJj1A/exec';
 
 function isValidGasUrl(url: string): boolean {
   const t = (url || '').trim();
@@ -92,7 +94,7 @@ function readStoredGasUrl(): string {
   } catch {
     // ignore
   }
-  return '';
+  return DEFAULT_GAS_WEBAPP_URL;
 }
 
 app.get('/api/gas/config', (_req, res) => {

@@ -8,6 +8,10 @@ export interface GamificationStats {
   totalKarutaCorrect: number;
   karutaSessionsPlayed: number;
   totalFlashcardsReviewed: number;
+  bestTimeAttackScore: number;
+  bestMemorySeconds: number | null;
+  memoryClears: number;
+  wordMissCounts: Record<number, number>;
 }
 
 export function getGamificationStats(): GamificationStats {
@@ -15,11 +19,29 @@ export function getGamificationStats(): GamificationStats {
     const raw = localStorage.getItem(GAMIFICATION_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const rawMiss = parsed.wordMissCounts && typeof parsed.wordMissCounts === 'object'
+        ? parsed.wordMissCounts
+        : {};
+      const cleanMiss: Record<number, number> = {};
+      for (const [k, v] of Object.entries(rawMiss)) {
+        const id = Number(k);
+        const count = Number(v);
+        if (Number.isInteger(id) && id > 0 && Number.isFinite(count) && count > 0) {
+          cleanMiss[id] = count;
+        }
+      }
       return {
         bestKarutaCombo: Number(parsed.bestKarutaCombo) || 0,
         totalKarutaCorrect: Number(parsed.totalKarutaCorrect) || 0,
         karutaSessionsPlayed: Number(parsed.karutaSessionsPlayed) || 0,
         totalFlashcardsReviewed: Number(parsed.totalFlashcardsReviewed) || 0,
+        bestTimeAttackScore: Number(parsed.bestTimeAttackScore) || 0,
+        bestMemorySeconds:
+          parsed.bestMemorySeconds !== null && parsed.bestMemorySeconds !== undefined && Number.isFinite(Number(parsed.bestMemorySeconds))
+            ? Number(parsed.bestMemorySeconds)
+            : null,
+        memoryClears: Number(parsed.memoryClears) || 0,
+        wordMissCounts: cleanMiss,
       };
     }
   } catch {
@@ -30,6 +52,10 @@ export function getGamificationStats(): GamificationStats {
     totalKarutaCorrect: 0,
     karutaSessionsPlayed: 0,
     totalFlashcardsReviewed: 0,
+    bestTimeAttackScore: 0,
+    bestMemorySeconds: null,
+    memoryClears: 0,
+    wordMissCounts: {},
   };
 }
 
@@ -41,6 +67,35 @@ function saveGamificationStats(stats: GamificationStats): void {
   }
 }
 
+export function recordWordMiss(wordId: number): GamificationStats {
+  const prev = getGamificationStats();
+  const nextMiss = { ...prev.wordMissCounts };
+  nextMiss[wordId] = (nextMiss[wordId] || 0) + 1;
+  const next: GamificationStats = {
+    ...prev,
+    wordMissCounts: nextMiss,
+  };
+  saveGamificationStats(next);
+  return next;
+}
+
+export function recordWordHit(wordId: number): GamificationStats {
+  const prev = getGamificationStats();
+  if (!prev.wordMissCounts[wordId]) return prev;
+  const nextMiss = { ...prev.wordMissCounts };
+  if (nextMiss[wordId] <= 1) {
+    delete nextMiss[wordId];
+  } else {
+    nextMiss[wordId] = nextMiss[wordId] - 1;
+  }
+  const next: GamificationStats = {
+    ...prev,
+    wordMissCounts: nextMiss,
+  };
+  saveGamificationStats(next);
+  return next;
+}
+
 export function recordKarutaResult(correctCount: number, maxCombo: number): GamificationStats {
   const prev = getGamificationStats();
   const next: GamificationStats = {
@@ -48,6 +103,32 @@ export function recordKarutaResult(correctCount: number, maxCombo: number): Gami
     bestKarutaCombo: Math.max(prev.bestKarutaCombo, maxCombo),
     totalKarutaCorrect: prev.totalKarutaCorrect + Math.max(0, correctCount),
     karutaSessionsPlayed: prev.karutaSessionsPlayed + 1,
+  };
+  saveGamificationStats(next);
+  return next;
+}
+
+export function recordTimeAttackScore(score: number, bestCombo: number, correctCount: number): GamificationStats {
+  const prev = getGamificationStats();
+  const next: GamificationStats = {
+    ...prev,
+    bestTimeAttackScore: Math.max(prev.bestTimeAttackScore, score),
+    bestKarutaCombo: Math.max(prev.bestKarutaCombo, bestCombo),
+    totalKarutaCorrect: prev.totalKarutaCorrect + Math.max(0, correctCount),
+    karutaSessionsPlayed: prev.karutaSessionsPlayed + 1,
+  };
+  saveGamificationStats(next);
+  return next;
+}
+
+export function recordMemoryClear(seconds: number): GamificationStats {
+  const prev = getGamificationStats();
+  const validSec = Math.max(1, Math.round(seconds));
+  const next: GamificationStats = {
+    ...prev,
+    memoryClears: prev.memoryClears + 1,
+    bestMemorySeconds:
+      prev.bestMemorySeconds === null ? validSec : Math.min(prev.bestMemorySeconds, validSec),
   };
   saveGamificationStats(next);
   return next;
@@ -140,6 +221,8 @@ export function getStampCollection(params: {
   sessionsCount: number;
   bestKarutaCombo: number;
   totalFlashcardsReviewed: number;
+  bestTimeAttackScore?: number;
+  memoryClears?: number;
 }): StampBadge[] {
   const {
     masteredCount,
@@ -148,6 +231,8 @@ export function getStampCollection(params: {
     sessionsCount,
     bestKarutaCombo,
     totalFlashcardsReviewed,
+    bestTimeAttackScore = 0,
+    memoryClears = 0,
   } = params;
 
   return [
@@ -206,6 +291,20 @@ export function getStampCollection(params: {
       title: 'めくり三十札',
       condition: 'めくり稽古で30枚復習する',
       unlocked: totalFlashcardsReviewed >= 30,
+    },
+    {
+      id: 'timeattack_100',
+      seal: '疾',
+      title: '疾風百点',
+      condition: '60秒タイムアタックで100点以上',
+      unlocked: bestTimeAttackScore >= 100,
+    },
+    {
+      id: 'memory_3',
+      seal: '合',
+      title: '札合達人',
+      condition: '古文神経衰弱を3回制覇する',
+      unlocked: memoryClears >= 3,
     },
   ];
 }

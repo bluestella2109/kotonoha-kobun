@@ -8,6 +8,8 @@ import {
 import { setCachedKobunWords, generateCsvString, setLatestRawCsvText } from './csv';
 
 const GAS_URL_STORAGE_KEY = 'kobuntimer_gas_webapp_url_v1';
+export const DEFAULT_GAS_WEBAPP_URL =
+  'https://script.google.com/macros/s/AKfycbyp5wIpqC5YEfiXlfVGI4jECYfAGf1HtLa5cA-ExXu4jYs_l2bQvkeucOwFyGfqJj1A/exec';
 
 export function isValidGasWebAppUrl(url: string): boolean {
   const trimmed = (url || '').trim();
@@ -20,13 +22,16 @@ export function isValidGasWebAppUrl(url: string): boolean {
 export function getGasWebAppUrl(): string {
   try {
     const saved = localStorage.getItem(GAS_URL_STORAGE_KEY);
-    if (saved && isValidGasWebAppUrl(saved)) {
-      return saved.trim();
+    if (saved !== null) {
+      if (saved === '') return DEFAULT_GAS_WEBAPP_URL;
+      if (isValidGasWebAppUrl(saved)) {
+        return saved.trim();
+      }
     }
   } catch {
     // ignore
   }
-  return '';
+  return DEFAULT_GAS_WEBAPP_URL;
 }
 
 export function saveGasWebAppUrl(url: string): void {
@@ -45,7 +50,7 @@ export function saveGasWebAppUrl(url: string): void {
 export async function fetchServerGasUrl(): Promise<string> {
   try {
     const res = await fetch('/api/gas/config', { cache: 'no-store' });
-    if (!res.ok) return '';
+    if (!res.ok) return DEFAULT_GAS_WEBAPP_URL;
     const data = (await res.json()) as { gasUrl?: string };
     const url = (data.gasUrl || '').trim();
     if (url && isValidGasWebAppUrl(url)) {
@@ -55,7 +60,7 @@ export async function fetchServerGasUrl(): Promise<string> {
   } catch {
     // ignore when offline
   }
-  return '';
+  return DEFAULT_GAS_WEBAPP_URL;
 }
 
 export async function saveServerGasUrl(gasUrl: string, adminPass: string): Promise<boolean> {
