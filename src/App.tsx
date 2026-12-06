@@ -40,7 +40,10 @@ import {
   upsertWordViaGas,
   deleteWordViaGas,
 } from './utils/gas';
-import { formatMeaningsPlain, parseMeaningEntries } from './utils/meaning';
+import { formatMeaningsPlain, parseMeaningEntries, hasBoldMeaning } from './utils/meaning';
+import { getForgettingCurveSummary } from './utils/forgettingCurve';
+import { getWordBookmarks, getMasteredWords } from './utils/wordbook';
+import { getGamificationStats } from './utils/gamification';
 import { HomeScreen } from './components/HomeScreen';
 import { StudyConsolePage } from './components/StudyConsolePage';
 import { AnalyticsPage } from './components/AnalyticsPage';
@@ -126,6 +129,7 @@ export default function App() {
   const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'analytics' | 'editor'>('home');
   const [dojoMode, setDojoMode] = useState<DojoMode>('select');
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
+  const [timerBoldOnly, setTimerBoldOnly] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTabId>('display');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -393,12 +397,15 @@ export default function App() {
   }, []);
 
   const handleStartDojo = useCallback((mode: DojoMode) => {
+    setCustomSessionWordIds(null);
+    setTimerBoldOnly(false);
     setDojoMode(mode);
     setView('dojo');
   }, []);
 
   const handleStartWithRange = useCallback((start: number, end: number) => {
     setCustomSessionWordIds(null);
+    setTimerBoldOnly(false);
     setSettings(prev => ({
       ...prev,
       rangeStart: start,
@@ -409,6 +416,7 @@ export default function App() {
 
   const handleStartSelectedWords = useCallback((wordIds: number[]) => {
     if (wordIds.length === 0) return;
+    setTimerBoldOnly(false);
     setCustomSessionWordIds(wordIds);
     setView('timer');
   }, []);
@@ -740,11 +748,16 @@ export default function App() {
   }, [masterWords, customSessionWordIds, settings.rangeStart, settings.rangeEnd, settings.shuffle]);
 
   const dojoWords: WordItem[] = useMemo(() => {
+    if (customSessionWordIds && customSessionWordIds.length > 0) {
+      const idSet = new Set(customSessionWordIds);
+      const focused = masterWords.filter(w => idSet.has(w.id));
+      if (focused.length > 0) return focused;
+    }
     const ranged = masterWords.filter(
       w => w.id >= settings.rangeStart && w.id <= settings.rangeEnd
     );
     return ranged.length >= 4 ? ranged : masterWords;
-  }, [masterWords, settings.rangeStart, settings.rangeEnd]);
+  }, [masterWords, customSessionWordIds, settings.rangeStart, settings.rangeEnd]);
 
   const handleStart = useCallback(() => {
     const matched = masterWords.filter(
@@ -752,11 +765,52 @@ export default function App() {
     );
     if (matched.length === 0) return;
     setCustomSessionWordIds(null);
+    setTimerBoldOnly(false);
     setView('timer');
   }, [masterWords, settings.rangeStart, settings.rangeEnd]);
 
+  const handleStartExamTimer = useCallback(() => {
+    const rangedBold = masterWords.filter(
+      w => w.id >= settings.rangeStart && w.id <= settings.rangeEnd && hasBoldMeaning(w)
+    );
+    const boldPool =
+      rangedBold.length > 0 ? rangedBold : masterWords.filter(w => hasBoldMeaning(w));
+    if (boldPool.length === 0) {
+      setSyncFeedback('太字（**）に設定された意味を持つ単語がまだありません。');
+      setTimeout(() => setSyncFeedback(null), 3500);
+      return;
+    }
+    setCustomSessionWordIds(boldPool.map(w => w.id));
+    setTimerBoldOnly(true);
+    setView('timer');
+  }, [masterWords, settings.rangeStart, settings.rangeEnd]);
+
+  const handleStartTodayReview10 = useCallback(
+    (target: 'timer' | DojoMode = 'timer') => {
+      if (masterWords.length === 0) return;
+      const summary = getForgettingCurveSummary({
+        words: masterWords,
+        bookmarks: getWordBookmarks(),
+        mastered: getMasteredWords(),
+        missCounts: getGamificationStats().wordMissCounts,
+      });
+      const picks = summary.todayReview10;
+      if (picks.length === 0) return;
+      setCustomSessionWordIds(picks.map(w => w.id));
+      setTimerBoldOnly(false);
+      if (target === 'timer') {
+        setView('timer');
+      } else {
+        setDojoMode(target);
+        setView('dojo');
+      }
+    },
+    [masterWords]
+  );
+
   const handleExit = useCallback(() => {
     setCustomSessionWordIds(null);
+    setTimerBoldOnly(false);
     setView('home');
   }, []);
 
@@ -864,6 +918,8 @@ export default function App() {
           onOpenConsole={() => setView('console')}
           onOpenAnalytics={() => setView('analytics')}
           onStartDojo={handleStartDojo}
+          onStartExamTimer={handleStartExamTimer}
+          onStartTodayReview10={handleStartTodayReview10}
           onOpenSettings={handleOpenSettings}
           onOpenHistory={handleOpenHistory}
           onOpenNickname={handleOpenNickname}
@@ -881,6 +937,8 @@ export default function App() {
           words={masterWords}
           onBackToHome={() => setView('home')}
           onStart={handleStart}
+          onStartExamTimer={handleStartExamTimer}
+          onStartTodayReview10={handleStartTodayReview10}
           onStartDojo={handleStartDojo}
           onOpenSettings={handleOpenSettings}
           onOpenWordbook={handleOpenWordbook}
@@ -899,6 +957,7 @@ export default function App() {
           words={masterWords}
           onBackToHome={() => setView('home')}
           onStartFocusWords={handleStartSelectedWords}
+          onStartTodayReview10={handleStartTodayReview10}
           onStartDojo={handleStartDojo}
           onOpenConsole={() => setView('console')}
           onOpenHistory={handleOpenHistory}
@@ -912,6 +971,7 @@ export default function App() {
           totalMasterWords={masterWords.length}
           settings={settings}
           isCustomSelection={Boolean(customSessionWordIds && customSessionWordIds.length > 0)}
+          boldOnly={timerBoldOnly}
           onExit={handleExit}
           onOpenHistory={handleOpenHistory}
         />
@@ -924,6 +984,7 @@ export default function App() {
           onBackToHome={() => setView('home')}
           onStartWithRange={handleStartWithRange}
           onStartSelectedWords={handleStartSelectedWords}
+          onStartTodayReview10={() => handleStartTodayReview10('timer')}
           isSyncingSheet={isSyncingSheet}
           hasCustomSheetUrl={Boolean(sheetUrl || isValidGasWebAppUrl(gasUrl))}
           onSyncSheet={() => handleSyncSheet(true)}
@@ -936,7 +997,8 @@ export default function App() {
           allWords={masterWords}
           settings={settings}
           initialMode={dojoMode}
-          onExit={() => setView('home')}
+          isCustomFocus={Boolean(customSessionWordIds && customSessionWordIds.length > 0)}
+          onExit={handleExit}
         />
       )}
 

@@ -15,6 +15,9 @@ import {
   Zap,
   Grid2x2,
   Timer as TimerIcon,
+  Highlighter,
+  ArrowRightLeft,
+  ListChecks,
 } from 'lucide-react';
 import { WordItem, TimerSettings, getKobunPart } from '../types';
 import { speakWord, playAlertSound } from '../utils/audio';
@@ -34,19 +37,35 @@ import {
   recordWordMiss,
   recordWordHit,
 } from '../utils/gamification';
-import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../utils/meaning';
+import {
+  formatMeaningsPlain,
+  parseMeaningEntries,
+  stripMeaningMarkers,
+  getResolvedMeanings,
+  hasBoldMeaning,
+  getBoldOnlyPlainMeaning,
+} from '../utils/meaning';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
 import { UmeBlossomSvg } from './JapaneseDecorations';
 import { SiteLogo } from './SiteLogo';
 
-export type DojoMode = 'select' | 'quiz' | 'timeattack' | 'memory' | 'flashcard';
+export type DojoMode =
+  | 'select'
+  | 'quiz'
+  | 'bold_quiz'
+  | 'reverse_quiz'
+  | 'polysemy_quiz'
+  | 'timeattack'
+  | 'memory'
+  | 'flashcard';
 
 interface PracticeDojoScreenProps {
   words: WordItem[];
   allWords: WordItem[];
   settings: TimerSettings;
   initialMode: DojoMode;
+  isCustomFocus?: boolean;
   onExit: () => void;
 }
 
@@ -57,6 +76,28 @@ interface QuizQuestion {
     meaningText: string;
     isCorrect: boolean;
   }>;
+}
+
+interface ReverseQuizQuestion {
+  target: WordItem;
+  choices: Array<{
+    wordId: number;
+    wordText: string;
+    kanjiText: string;
+    isCorrect: boolean;
+  }>;
+}
+
+interface PolysemyOption {
+  uid: string;
+  text: string;
+  isTrue: boolean;
+}
+
+interface PolysemyQuestion {
+  target: WordItem;
+  trueCount: number;
+  options: PolysemyOption[];
 }
 
 interface MemoryCard {
@@ -104,6 +145,142 @@ function buildSingleQuestion(target: WordItem, distractorSource: WordItem[]): Qu
   ].sort(() => Math.random() - 0.5);
 
   return { target, choices };
+}
+
+function buildBoldQuizDeck(pool: WordItem[], allWords: WordItem[], count = 10): QuizQuestion[] {
+  const rangeBold = pool.filter(w => w.word && hasBoldMeaning(w));
+  const allBold = allWords.filter(w => w.word && hasBoldMeaning(w));
+  const validPool = rangeBold.length > 0 ? rangeBold : allBold;
+  const allWithMeaning = allWords.filter(w => w.word && getPlainMeaning(w) !== '（意味未入力）');
+  if (validPool.length === 0 || allWithMeaning.length < 4) return [];
+
+  const shuffled = [...validPool]
+    .sort(() => Math.random() - 0.5)
+    .slice(0, Math.min(count, validPool.length));
+
+  return shuffled.map(target => {
+    const targetBoldMeaning = getBoldOnlyPlainMeaning(target);
+    const boldDistractors = allBold
+      .filter(w => w.id !== target.id && getBoldOnlyPlainMeaning(w) !== targetBoldMeaning)
+      .sort(() => Math.random() - 0.5);
+
+    const extraDistractors = allWithMeaning
+      .filter(
+        w =>
+          w.id !== target.id &&
+          !boldDistractors.some(b => b.id === w.id) &&
+          getPlainMeaning(w) !== targetBoldMeaning
+      )
+      .sort(() => Math.random() - 0.5);
+
+    const combinedOthers = [...boldDistractors, ...extraDistractors].slice(0, 3);
+    const choices = [
+      { wordId: target.id, meaningText: targetBoldMeaning, isCorrect: true },
+      ...combinedOthers.map(o => ({
+        wordId: o.id,
+        meaningText: hasBoldMeaning(o) ? getBoldOnlyPlainMeaning(o) : getPlainMeaning(o),
+        isCorrect: false,
+      })),
+    ].sort(() => Math.random() - 0.5);
+
+    return { target, choices };
+  });
+}
+
+function buildReverseQuizDeck(
+  pool: WordItem[],
+  allWords: WordItem[],
+  count = 10
+): ReverseQuizQuestion[] {
+  const validPool = pool.filter(w => w.word && getPlainMeaning(w) !== '（意味未入力）');
+  const distractorSource = allWords.filter(w => w.word && getPlainMeaning(w) !== '（意味未入力）');
+  if (validPool.length === 0 || distractorSource.length < 4) return [];
+
+  const shuffled = [...validPool]
+    .sort(() => Math.random() - 0.5)
+    .slice(0, Math.min(count, validPool.length));
+
+  return shuffled.map(target => {
+    const others = distractorSource
+      .filter(w => w.id !== target.id && w.word !== target.word)
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 3);
+
+    const choices = [
+      { wordId: target.id, wordText: target.word, kanjiText: target.kanji || '', isCorrect: true },
+      ...others.map(o => ({
+        wordId: o.id,
+        wordText: o.word,
+        kanjiText: o.kanji || '',
+        isCorrect: false,
+      })),
+    ].sort(() => Math.random() - 0.5);
+
+    return { target, choices };
+  });
+}
+
+function buildPolysemyQuizDeck(
+  pool: WordItem[],
+  allWords: WordItem[],
+  count = 8
+): PolysemyQuestion[] {
+  const rangePoly = pool.filter(w => w.word && getResolvedMeanings(w).length >= 2);
+  const allPoly = allWords.filter(w => w.word && getResolvedMeanings(w).length >= 2);
+  const validPool = rangePoly.length > 0 ? rangePoly : allPoly;
+  if (validPool.length === 0) return [];
+
+  const shuffled = [...validPool]
+    .sort(() => Math.random() - 0.5)
+    .slice(0, Math.min(count, validPool.length));
+
+  return shuffled
+    .map(target => {
+      const trueEntries = getResolvedMeanings(target).slice(0, 4);
+      const trueSet = new Set(trueEntries.map(e => e.text));
+
+      const distractorTexts: string[] = [];
+      const shuffledOthers = allWords
+        .filter(w => w.id !== target.id)
+        .sort(() => Math.random() - 0.5);
+
+      for (const other of shuffledOthers) {
+        const otherEntries = getResolvedMeanings(other);
+        for (const oe of otherEntries) {
+          if (
+            oe.text &&
+            !trueSet.has(oe.text) &&
+            !distractorTexts.includes(oe.text)
+          ) {
+            distractorTexts.push(oe.text);
+          }
+          if (distractorTexts.length >= Math.max(2, 6 - trueEntries.length)) break;
+        }
+        if (distractorTexts.length >= Math.max(2, 6 - trueEntries.length)) break;
+      }
+
+      if (distractorTexts.length === 0) return null;
+
+      const options: PolysemyOption[] = [
+        ...trueEntries.map((e, i) => ({
+          uid: `t_${target.id}_${i}`,
+          text: e.text,
+          isTrue: true,
+        })),
+        ...distractorTexts.map((txt, i) => ({
+          uid: `d_${target.id}_${i}`,
+          text: txt,
+          isTrue: false,
+        })),
+      ].sort(() => Math.random() - 0.5);
+
+      return {
+        target,
+        trueCount: trueEntries.length,
+        options,
+      };
+    })
+    .filter((q): q is PolysemyQuestion => q !== null);
 }
 
 function buildMemoryDeck(pool: WordItem[], allWords: WordItem[], pairCount = 6): MemoryCard[] {
@@ -156,6 +333,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
   allWords,
   settings,
   initialMode,
+  isCustomFocus = false,
   onExit,
 }) => {
   const [mode, setMode] = useState<DojoMode>(initialMode);
@@ -187,6 +365,43 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
   const [bestCombo, setBestCombo] = useState(0);
   const [missedWords, setMissedWords] = useState<WordItem[]>([]);
   const [quizFinished, setQuizFinished] = useState(false);
+
+  // --- 1B. BOLD-ONLY KARUTA STATE ---
+  const [boldQuizDeck, setBoldQuizDeck] = useState<QuizQuestion[]>(() =>
+    buildBoldQuizDeck(words, allWords, 10)
+  );
+  const [boldQuizIndex, setBoldQuizIndex] = useState(0);
+  const [boldSelectedIdx, setBoldSelectedIdx] = useState<number | null>(null);
+  const [boldCorrectCount, setBoldCorrectCount] = useState(0);
+  const [boldCombo, setBoldCombo] = useState(0);
+  const [boldBestCombo, setBoldBestCombo] = useState(0);
+  const [boldMissedWords, setBoldMissedWords] = useState<WordItem[]>([]);
+  const [boldQuizFinished, setBoldQuizFinished] = useState(false);
+
+  // --- 1C. REVERSE QUIZ (現代語→古語) STATE ---
+  const [reverseDeck, setReverseDeck] = useState<ReverseQuizQuestion[]>(() =>
+    buildReverseQuizDeck(words, allWords, 10)
+  );
+  const [reverseIndex, setReverseIndex] = useState(0);
+  const [reverseSelectedIdx, setReverseSelectedIdx] = useState<number | null>(null);
+  const [reverseCorrectCount, setReverseCorrectCount] = useState(0);
+  const [reverseCombo, setReverseCombo] = useState(0);
+  const [reverseBestCombo, setReverseBestCombo] = useState(0);
+  const [reverseMissedWords, setReverseMissedWords] = useState<WordItem[]>([]);
+  const [reverseFinished, setReverseFinished] = useState(false);
+
+  // --- 1D. POLYSEMY ALL-MEANING QUIZ (多義語 全意味当て切り) STATE ---
+  const [polyDeck, setPolyDeck] = useState<PolysemyQuestion[]>(() =>
+    buildPolysemyQuizDeck(words, allWords, 8)
+  );
+  const [polyIndex, setPolyIndex] = useState(0);
+  const [polySelectedUids, setPolySelectedUids] = useState<Set<string>>(new Set());
+  const [polySubmitted, setPolySubmitted] = useState(false);
+  const [polyCorrectCount, setPolyCorrectCount] = useState(0);
+  const [polyCombo, setPolyCombo] = useState(0);
+  const [polyBestCombo, setPolyBestCombo] = useState(0);
+  const [polyMissedWords, setPolyMissedWords] = useState<WordItem[]>([]);
+  const [polyFinished, setPolyFinished] = useState(false);
 
   // --- 2. TIME ATTACK (60s RUSH) STATE ---
   const validPoolForRush = useMemo(
@@ -287,6 +502,12 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     }
     if (mode === 'quiz') {
       persistSession(quizIndex + (quizFinished ? 0 : 1), quizFinished);
+    } else if (mode === 'bold_quiz') {
+      persistSession(boldQuizIndex + (boldQuizFinished ? 0 : 1), boldQuizFinished);
+    } else if (mode === 'reverse_quiz') {
+      persistSession(reverseIndex + (reverseFinished ? 0 : 1), reverseFinished);
+    } else if (mode === 'polysemy_quiz') {
+      persistSession(polyIndex + (polyFinished ? 0 : 1), polyFinished);
     } else if (mode === 'timeattack') {
       persistSession(rushAnsweredCount, rushPhase === 'finished');
     } else if (mode === 'memory') {
@@ -299,6 +520,12 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     mode,
     quizIndex,
     quizFinished,
+    boldQuizIndex,
+    boldQuizFinished,
+    reverseIndex,
+    reverseFinished,
+    polyIndex,
+    polyFinished,
     rushAnsweredCount,
     rushPhase,
     matchedWordIds.size,
@@ -327,6 +554,34 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       setBestCombo(0);
       setMissedWords([]);
       setQuizFinished(false);
+    } else if (nextMode === 'bold_quiz') {
+      setBoldQuizDeck(buildBoldQuizDeck(words, allWords, 10));
+      setBoldQuizIndex(0);
+      setBoldSelectedIdx(null);
+      setBoldCorrectCount(0);
+      setBoldCombo(0);
+      setBoldBestCombo(0);
+      setBoldMissedWords([]);
+      setBoldQuizFinished(false);
+    } else if (nextMode === 'reverse_quiz') {
+      setReverseDeck(buildReverseQuizDeck(words, allWords, 10));
+      setReverseIndex(0);
+      setReverseSelectedIdx(null);
+      setReverseCorrectCount(0);
+      setReverseCombo(0);
+      setReverseBestCombo(0);
+      setReverseMissedWords([]);
+      setReverseFinished(false);
+    } else if (nextMode === 'polysemy_quiz') {
+      setPolyDeck(buildPolysemyQuizDeck(words, allWords, 8));
+      setPolyIndex(0);
+      setPolySelectedUids(new Set());
+      setPolySubmitted(false);
+      setPolyCorrectCount(0);
+      setPolyCombo(0);
+      setPolyBestCombo(0);
+      setPolyMissedWords([]);
+      setPolyFinished(false);
     } else if (nextMode === 'timeattack') {
       setRushPhase('ready');
       setRushRemainingSec(60.0);
@@ -427,6 +682,215 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       setBestKarutaComboRecord(updated.bestKarutaCombo);
       persistSession(quizDeck.length, true);
       if (correctCount >= Math.ceil(quizDeck.length * 0.7)) {
+        fireConfetti(true);
+      }
+    }
+  };
+
+  // ================= 1B. BOLD-ONLY KARUTA LOGIC =================
+  const restartBoldQuiz = (customPool?: WordItem[]) => {
+    const source = customPool && customPool.length > 0 ? customPool : words;
+    setBoldQuizDeck(buildBoldQuizDeck(source, allWords, 10));
+    setBoldQuizIndex(0);
+    setBoldSelectedIdx(null);
+    setBoldCorrectCount(0);
+    setBoldCombo(0);
+    setBoldBestCombo(0);
+    setBoldMissedWords([]);
+    setBoldQuizFinished(false);
+    sessionStartRef.current = Date.now();
+    savedRef.current = false;
+  };
+
+  const currentBoldQuestion = boldQuizDeck[boldQuizIndex] || null;
+
+  useEffect(() => {
+    if (mode === 'bold_quiz' && !boldQuizFinished && currentBoldQuestion && settings.speechEnabled) {
+      speakWord(
+        currentBoldQuestion.target.word,
+        currentBoldQuestion.target.reading || currentBoldQuestion.target.word
+      );
+    }
+  }, [mode, boldQuizIndex, boldQuizFinished, currentBoldQuestion, settings.speechEnabled]);
+
+  const handleSelectBoldChoice = (idx: number) => {
+    if (!currentBoldQuestion || boldSelectedIdx !== null) return;
+    setBoldSelectedIdx(idx);
+    const picked = currentBoldQuestion.choices[idx];
+    if (picked.isCorrect) {
+      recordWordHit(currentBoldQuestion.target.id);
+      const nextCombo = boldCombo + 1;
+      setBoldCorrectCount(c => c + 1);
+      setBoldCombo(nextCombo);
+      setBoldBestCombo(b => Math.max(b, nextCombo));
+      if (settings.soundEnabled) playAlertSound('ping', settings.soundVolume * 0.5);
+      if (nextCombo === 5 || nextCombo === 10) fireConfetti(false);
+    } else {
+      recordWordMiss(currentBoldQuestion.target.id);
+      setBoldCombo(0);
+      setBoldMissedWords(prev =>
+        prev.some(w => w.id === currentBoldQuestion.target.id)
+          ? prev
+          : [...prev, currentBoldQuestion.target]
+      );
+    }
+  };
+
+  const handleNextBoldQuestion = () => {
+    if (boldQuizIndex + 1 < boldQuizDeck.length) {
+      setBoldQuizIndex(i => i + 1);
+      setBoldSelectedIdx(null);
+    } else {
+      setBoldQuizFinished(true);
+      const updated = recordKarutaResult(boldCorrectCount, boldBestCombo);
+      setBestKarutaComboRecord(updated.bestKarutaCombo);
+      persistSession(boldQuizDeck.length, true);
+      if (boldCorrectCount >= Math.ceil(boldQuizDeck.length * 0.7)) {
+        fireConfetti(true);
+      }
+    }
+  };
+
+  // ================= 1C. REVERSE QUIZ LOGIC (現代語→古語) =================
+  const restartReverseQuiz = (customPool?: WordItem[]) => {
+    const source = customPool && customPool.length > 0 ? customPool : words;
+    setReverseDeck(buildReverseQuizDeck(source, allWords, 10));
+    setReverseIndex(0);
+    setReverseSelectedIdx(null);
+    setReverseCorrectCount(0);
+    setReverseCombo(0);
+    setReverseBestCombo(0);
+    setReverseMissedWords([]);
+    setReverseFinished(false);
+    sessionStartRef.current = Date.now();
+    savedRef.current = false;
+  };
+
+  const currentReverseQuestion = reverseDeck[reverseIndex] || null;
+
+  const handleSelectReverseChoice = (idx: number) => {
+    if (!currentReverseQuestion || reverseSelectedIdx !== null) return;
+    setReverseSelectedIdx(idx);
+    const picked = currentReverseQuestion.choices[idx];
+    if (settings.speechEnabled) {
+      speakWord(
+        currentReverseQuestion.target.word,
+        currentReverseQuestion.target.reading || currentReverseQuestion.target.word
+      );
+    }
+    if (picked.isCorrect) {
+      recordWordHit(currentReverseQuestion.target.id);
+      const nextCombo = reverseCombo + 1;
+      setReverseCorrectCount(c => c + 1);
+      setReverseCombo(nextCombo);
+      setReverseBestCombo(b => Math.max(b, nextCombo));
+      if (settings.soundEnabled) playAlertSound('ping', settings.soundVolume * 0.5);
+      if (nextCombo === 5 || nextCombo === 10) fireConfetti(false);
+    } else {
+      recordWordMiss(currentReverseQuestion.target.id);
+      setReverseCombo(0);
+      setReverseMissedWords(prev =>
+        prev.some(w => w.id === currentReverseQuestion.target.id)
+          ? prev
+          : [...prev, currentReverseQuestion.target]
+      );
+    }
+  };
+
+  const handleNextReverseQuestion = () => {
+    if (reverseIndex + 1 < reverseDeck.length) {
+      setReverseIndex(i => i + 1);
+      setReverseSelectedIdx(null);
+    } else {
+      setReverseFinished(true);
+      const updated = recordKarutaResult(reverseCorrectCount, reverseBestCombo);
+      setBestKarutaComboRecord(updated.bestKarutaCombo);
+      persistSession(reverseDeck.length, true);
+      if (reverseCorrectCount >= Math.ceil(reverseDeck.length * 0.7)) {
+        fireConfetti(true);
+      }
+    }
+  };
+
+  // ================= 1D. POLYSEMY ALL-MEANING LOGIC (多義語 全意味当て切り) =================
+  const restartPolyQuiz = (customPool?: WordItem[]) => {
+    const source = customPool && customPool.length > 0 ? customPool : words;
+    setPolyDeck(buildPolysemyQuizDeck(source, allWords, 8));
+    setPolyIndex(0);
+    setPolySelectedUids(new Set());
+    setPolySubmitted(false);
+    setPolyCorrectCount(0);
+    setPolyCombo(0);
+    setPolyBestCombo(0);
+    setPolyMissedWords([]);
+    setPolyFinished(false);
+    sessionStartRef.current = Date.now();
+    savedRef.current = false;
+  };
+
+  const currentPolyQuestion = polyDeck[polyIndex] || null;
+
+  useEffect(() => {
+    if (mode === 'polysemy_quiz' && !polyFinished && currentPolyQuestion && settings.speechEnabled) {
+      speakWord(
+        currentPolyQuestion.target.word,
+        currentPolyQuestion.target.reading || currentPolyQuestion.target.word
+      );
+    }
+  }, [mode, polyIndex, polyFinished, currentPolyQuestion, settings.speechEnabled]);
+
+  const handleTogglePolyOption = (uid: string) => {
+    if (polySubmitted) return;
+    setPolySelectedUids(prev => {
+      const next = new Set(prev);
+      if (next.has(uid)) next.delete(uid);
+      else next.add(uid);
+      return next;
+    });
+  };
+
+  const polyCurrentExactMatch = useMemo(() => {
+    if (!currentPolyQuestion) return false;
+    const trueUids = currentPolyQuestion.options.filter(o => o.isTrue).map(o => o.uid);
+    return (
+      polySelectedUids.size === trueUids.length &&
+      trueUids.every(uid => polySelectedUids.has(uid))
+    );
+  }, [currentPolyQuestion, polySelectedUids]);
+
+  const handleSubmitPoly = () => {
+    if (!currentPolyQuestion || polySubmitted || polySelectedUids.size === 0) return;
+    setPolySubmitted(true);
+    if (polyCurrentExactMatch) {
+      recordWordHit(currentPolyQuestion.target.id);
+      const nextCombo = polyCombo + 1;
+      setPolyCorrectCount(c => c + 1);
+      setPolyCombo(nextCombo);
+      setPolyBestCombo(b => Math.max(b, nextCombo));
+      if (settings.soundEnabled) playAlertSound('ping', settings.soundVolume * 0.5);
+      if (nextCombo === 5) fireConfetti(false);
+    } else {
+      recordWordMiss(currentPolyQuestion.target.id);
+      setPolyCombo(0);
+      setPolyMissedWords(prev =>
+        prev.some(w => w.id === currentPolyQuestion.target.id)
+          ? prev
+          : [...prev, currentPolyQuestion.target]
+      );
+    }
+  };
+
+  const handleNextPolyQuestion = () => {
+    if (polyIndex + 1 < polyDeck.length) {
+      setPolyIndex(i => i + 1);
+      setPolySelectedUids(new Set());
+      setPolySubmitted(false);
+    } else {
+      setPolyFinished(true);
+      const updated = recordKarutaResult(polyCorrectCount, polyBestCombo);
+      setBestKarutaComboRecord(updated.bestKarutaCombo);
+      persistSession(polyDeck.length, true);
+      if (polyCorrectCount >= Math.ceil(polyDeck.length * 0.7)) {
         fireConfetti(true);
       }
     }
@@ -663,9 +1127,27 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     }
   };
 
+  const boldWordsAvailableCount = useMemo(
+    () => allWords.filter(w => w.word && hasBoldMeaning(w)).length,
+    [allWords]
+  );
+  const polyWordsAvailableCount = useMemo(
+    () => allWords.filter(w => w.word && getResolvedMeanings(w).length >= 2).length,
+    [allWords]
+  );
+
   const emptyState = useMemo(() => {
     if (mode === 'quiz' && quizDeck.length === 0) {
       return 'かるた四択を出題するには、意味が入力された単語が全体で4語以上必要です。';
+    }
+    if (mode === 'bold_quiz' && boldQuizDeck.length === 0) {
+      return '太字意味限定かるたを出題するには、編集画面またはスプレッドシートで **太字** に設定された単語が必要です。';
+    }
+    if (mode === 'reverse_quiz' && reverseDeck.length === 0) {
+      return '現代語→古語 逆引きクイズを出題するには、意味が入力された単語が全体で4語以上必要です。';
+    }
+    if (mode === 'polysemy_quiz' && polyDeck.length === 0) {
+      return '多義語全意味当て切りモードには、意味が2つ以上登録された単語が1語以上必要です。';
     }
     if (mode === 'timeattack' && validAllForRush.length < 4) {
       return '60秒タイムアタックを始めるには、意味が入力された単語が全体で4語以上必要です。';
@@ -677,7 +1159,16 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       return 'めくり稽古を行う単語がありません。ホーム画面で範囲を確認してください。';
     }
     return null;
-  }, [mode, quizDeck.length, validAllForRush.length, memoryCards.length, flashDeck.length]);
+  }, [
+    mode,
+    quizDeck.length,
+    boldQuizDeck.length,
+    reverseDeck.length,
+    polyDeck.length,
+    validAllForRush.length,
+    memoryCards.length,
+    flashDeck.length,
+  ]);
 
   const modeTabs: Array<{
     id: DojoMode;
@@ -687,6 +1178,9 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     activeBg: string;
   }> = [
     { id: 'quiz', label: 'かるた四択', shortLabel: 'かるた', icon: Sparkles, activeBg: 'bg-[#B83B2A]' },
+    { id: 'bold_quiz', label: '太字限定かるた', shortLabel: '太字', icon: Highlighter, activeBg: 'bg-[#8C2A1C]' },
+    { id: 'reverse_quiz', label: '逆引き古語', shortLabel: '逆引き', icon: ArrowRightLeft, activeBg: 'bg-[#4C327A]' },
+    { id: 'polysemy_quiz', label: '多義語全当て', shortLabel: '多義語', icon: ListChecks, activeBg: 'bg-[#0F766E]' },
     { id: 'timeattack', label: '60秒疾風', shortLabel: '60秒', icon: Zap, activeBg: 'bg-[#B46914]' },
     { id: 'memory', label: '神経衰弱', shortLabel: '札合', icon: Grid2x2, activeBg: 'bg-[#2F5D46]' },
     { id: 'flashcard', label: 'めくり札', shortLabel: 'めくり', icon: Layers, activeBg: 'bg-[#1E3F5A]' },
@@ -713,15 +1207,20 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               className="min-h-[40px] px-2 sm:px-2.5 py-1.5 rounded-lg border border-[#D4CBB8] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs font-semibold text-[#8C2A1C] cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center"
             >
               <span className="sm:hidden">道場</span>
-              <span className="hidden sm:inline">4種選択</span>
+              <span className="hidden sm:inline">道場選択</span>
             </button>
           )}
         </div>
 
-        {/* 4-Mode Switcher or Hub Title */}
+        {/* Mode Switcher or Hub Title */}
         {mode === 'select' ? (
           <div className="flex items-center gap-2 font-mincho font-bold text-sm sm:text-base text-[#1F1B18]">
-            <span>ゲーム道場（四つの稽古）</span>
+            <span>ゲーム道場</span>
+            {isCustomFocus && (
+              <span className="px-2 py-0.5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] font-sans font-bold">
+                今日の復習10語
+              </span>
+            )}
           </div>
         ) : (
           <div className="inline-flex p-1 rounded-xl bg-[#EFE8D8] border border-[#DDD4C0] overflow-x-auto max-w-full">
@@ -733,15 +1232,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => switchMode(tab.id)}
-                  className={`min-h-[34px] px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                  className={`min-h-[34px] px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                     active
                       ? `${tab.activeBg} text-[#FCF9F2] shadow-xs`
                       : 'text-[#5C544B] hover:text-[#1F1B18]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">{tab.label}</span>
-                  <span className="sm:hidden">{tab.shortLabel}</span>
+                  <span className="hidden md:inline">{tab.label}</span>
+                  <span className="md:hidden">{tab.shortLabel}</span>
                 </button>
               );
             })}
@@ -753,6 +1252,21 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
           {mode === 'quiz' && !quizFinished && quizDeck.length > 0 && (
             <span>
               {quizIndex + 1}/{quizDeck.length}
+            </span>
+          )}
+          {mode === 'bold_quiz' && !boldQuizFinished && boldQuizDeck.length > 0 && (
+            <span>
+              {boldQuizIndex + 1}/{boldQuizDeck.length}
+            </span>
+          )}
+          {mode === 'reverse_quiz' && !reverseFinished && reverseDeck.length > 0 && (
+            <span>
+              {reverseIndex + 1}/{reverseDeck.length}
+            </span>
+          )}
+          {mode === 'polysemy_quiz' && !polyFinished && polyDeck.length > 0 && (
+            <span>
+              {polyIndex + 1}/{polyDeck.length}
             </span>
           )}
           {mode === 'timeattack' && (
@@ -776,22 +1290,25 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       {/* Main Content */}
       <main className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
         {mode === 'select' ? (
-          /* ================= 0. 4-CHOICE GAME DOJO HUB ================= */
+          /* ================= 0. GAME DOJO HUB (4 CORE + 3 SPECIALTY) ================= */
           <div className="w-full max-w-4xl space-y-5 sm:space-y-6 animate-wa-rise my-auto py-2">
             <div className="text-center space-y-2 px-2">
               <div className="inline-flex items-center gap-1.5 text-xs font-mincho font-bold tracking-[0.22em] text-[#B83B2A]">
                 <UmeBlossomSvg className="w-4 h-4 animate-wa-ume" petalColor="#B83B2A" />
-                <span>道場の演目を選ぶ</span>
+                <span>{isCustomFocus ? '今日の復習10語から道場を選ぶ' : '道場の演目を選ぶ'}</span>
                 <UmeBlossomSvg className="w-4 h-4 animate-wa-ume" petalColor="#B83B2A" />
               </div>
               <h1 className="font-mincho text-2xl sm:text-3xl font-bold text-[#1F1B18]">
                 どの道場で稽古しますか？
               </h1>
               <p className="text-xs sm:text-sm text-[#5C544B]">
-                現在の選択範囲（No.{settings.rangeStart}〜{settings.rangeEnd}・{words.length}語）をもとに4種類のゲームで学習できます。
+                {isCustomFocus
+                  ? `忘却曲線で選ばれた優先復習 ${words.length} 語を対象に稽古します。`
+                  : `現在の選択範囲（No.${settings.rangeStart}〜${settings.rangeEnd}・${words.length}語）をもとに道場を選べます。`}
               </p>
             </div>
 
+            {/* 4 Core Games */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-5">
               {[
                 {
@@ -891,6 +1408,87 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   </button>
                 );
               })}
+            </div>
+
+            {/* 3 Specialty Focus Modes: Bold-only Karuta, Reverse Quiz, Polysemy All-Select */}
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center gap-2 px-1">
+                <span className="w-1.5 h-4 rounded-full bg-[#8C2A1C]" aria-hidden="true" />
+                <h2 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18]">
+                  集中特訓モード（重要太字・逆引き・多義語完全制覇）
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {[
+                  {
+                    id: 'bold_quiz' as DojoMode,
+                    title: '太字意味限定かるた',
+                    badge: `重要語 ${boldWordsAvailableCount}語`,
+                    desc: '太字設定した最頻出の現代語訳だけで勝負する試験直前向け4択です。',
+                    icon: Highlighter,
+                    border: 'border-[#8C2A1C]/35 hover:border-[#8C2A1C]',
+                    iconBg: 'bg-[#8C2A1C] text-[#FCF9F2]',
+                    actionColor: 'text-[#8C2A1C]',
+                    disabled: boldQuizDeck.length === 0,
+                  },
+                  {
+                    id: 'reverse_quiz' as DojoMode,
+                    title: '現代語→古語 逆引き',
+                    badge: '逆引き4択',
+                    desc: '現代語訳のヒントから元の古文単語を当てます。想起力と実戦力を鍛えます。',
+                    icon: ArrowRightLeft,
+                    border: 'border-[#4C327A]/35 hover:border-[#4C327A]',
+                    iconBg: 'bg-[#4C327A] text-[#FCF9F2]',
+                    actionColor: 'text-[#4C327A]',
+                    disabled: reverseDeck.length === 0,
+                  },
+                  {
+                    id: 'polysemy_quiz' as DojoMode,
+                    title: '多義語 全意味当て切り',
+                    badge: `多義語 ${polyWordsAvailableCount}語`,
+                    desc: '1語に複数ある意味をすべて選び切って判定する、記憶定着の総仕上げです。',
+                    icon: ListChecks,
+                    border: 'border-[#0F766E]/35 hover:border-[#0F766E]',
+                    iconBg: 'bg-[#0F766E] text-[#FCF9F2]',
+                    actionColor: 'text-[#0F766E]',
+                    disabled: polyDeck.length === 0,
+                  },
+                ].map(spec => {
+                  const Icon = spec.icon;
+                  return (
+                    <button
+                      key={spec.id}
+                      type="button"
+                      disabled={spec.disabled}
+                      onClick={() => switchMode(spec.id)}
+                      className={`wa-card rounded-2xl p-4 text-left border transition-all flex flex-col justify-between gap-3 cursor-pointer hover:-translate-y-0.5 disabled:opacity-45 disabled:pointer-events-none ${spec.border}`}
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${spec.iconBg}`}
+                            >
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <h3 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18] truncate">
+                              {spec.title}
+                            </h3>
+                          </div>
+                          <span className="px-1.5 py-0.5 rounded bg-[#F5F0E6] border border-[#E5DEC9] text-[10px] font-mono text-[#5C544B] shrink-0">
+                            {spec.badge}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#5C544B] leading-relaxed">{spec.desc}</p>
+                      </div>
+                      <div className={`text-xs font-bold text-right ${spec.actionColor}`}>
+                        特訓を始める →
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         ) : emptyState ? (
@@ -1119,6 +1717,737 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       className="min-h-[42px] px-5 py-2 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold cursor-pointer"
                     >
                       {quizIndex + 1 < quizDeck.length ? '次の問題へ →' : '結果を見る →'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          )
+        ) : mode === 'bold_quiz' ? (
+          /* ================= 1B. BOLD-ONLY KARUTA QUIZ ================= */
+          boldQuizFinished ? (
+            <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
+              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#8C2A1C] text-[#FCF9F2] shadow-sm">
+                <Highlighter className="w-8 h-8" />
+                <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
+              </div>
+
+              <div>
+                <div className="inline-block px-2 py-0.5 rounded bg-[#FDF2F0] border border-[#8C2A1C]/30 text-[10px] font-bold text-[#8C2A1C] mb-1">
+                  試験直前｜太字意味限定
+                </div>
+                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
+                  太字意味限定かるた 完了
+                </h2>
+                <p className="text-xs text-[#5C544B] mt-1">
+                  正答率 {Math.round((boldCorrectCount / Math.max(1, boldQuizDeck.length)) * 100)}%
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
+                  <div className="text-[11px] text-[#5C544B]">正解数</div>
+                  <div className="font-mono text-2xl font-bold text-[#2F5D46] mt-0.5 tabular-nums">
+                    {boldCorrectCount}{' '}
+                    <span className="text-xs font-normal">/ {boldQuizDeck.length}</span>
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
+                  <div className="text-[11px] text-[#5C544B]">最高連勝</div>
+                  <div className="font-mono text-2xl font-bold text-[#8C2A1C] mt-0.5 tabular-nums">
+                    {boldBestCombo} <span className="text-xs font-normal">連勝</span>
+                  </div>
+                </div>
+              </div>
+
+              {boldMissedWords.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-[#FDF2F0] border border-[#B83B2A]/30 text-left space-y-2">
+                  <div className="text-xs font-bold text-[#8C2A1C]">
+                    間違えた重要語（{boldMissedWords.length}語）
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                    {boldMissedWords.map(mw => (
+                      <button
+                        key={mw.id}
+                        type="button"
+                        onClick={() => handleToggleBookmark(mw.id)}
+                        className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer flex items-center gap-1 ${
+                          bookmarks.has(mw.id)
+                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E] font-semibold'
+                            : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#1F1B18]'
+                        }`}
+                      >
+                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-[#B46914]' : ''}`} />
+                        <span>{mw.word}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => restartBoldQuiz(boldMissedWords)}
+                    className="w-full min-h-[38px] rounded-lg bg-[#8C2A1C] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                  >
+                    間違えた重要語だけ再挑戦
+                  </button>
+                </div>
+              )}
+
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => restartBoldQuiz()}
+                  className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-bold text-[#1F1B18] flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>もう一勝負</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExit}
+                  className="flex-1 min-h-[44px] rounded-xl bg-[#1F1B18] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Home className="w-4 h-4" />
+                  <span>ホームへ</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            currentBoldQuestion && (
+              <div className="w-full max-w-2xl flex flex-col gap-3 sm:gap-4 animate-wa-rise">
+                <div className="flex items-center justify-between px-1 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-[#8C2A1C] text-[#FCF9F2] text-[10px] font-bold">
+                      太字意味限定
+                    </span>
+                    <span className="font-mono font-semibold text-[#5C544B]">
+                      正解 <strong className="text-[#2F5D46]">{boldCorrectCount}</strong>
+                    </span>
+                    {boldCombo >= 2 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FDF2F0] border border-[#B83B2A]/40 text-[#B83B2A] font-bold animate-wa-ume">
+                        <Flame className="w-3.5 h-3.5 fill-current" />
+                        <span>{boldCombo}連勝</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] font-mono text-[#6B635B]">
+                    No.{currentBoldQuestion.target.id} ｜{' '}
+                    {getKobunPart(currentBoldQuestion.target.id)?.shortName}
+                  </div>
+                </div>
+
+                <div className="wa-card rounded-2xl p-5 sm:p-7 text-center space-y-2.5 relative border-[#8C2A1C]/35">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speakWord(
+                        currentBoldQuestion.target.word,
+                        currentBoldQuestion.target.reading || currentBoldQuestion.target.word
+                      )
+                    }
+                    className="absolute top-3.5 right-3.5 min-h-[36px] min-w-[36px] p-2 rounded-lg bg-[#F5F0E6] border border-[#CFC5B0] text-[#1E3F5A] hover:bg-[#EFE8D8] cursor-pointer"
+                    title="音声再生"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
+
+                  <div className="text-[11px] font-mincho text-[#8C2A1C]">
+                    最頻出の太字意味を選んでください
+                  </div>
+
+                  <div className="font-mincho text-3xl sm:text-4xl font-bold text-[#1F1B18] tracking-wide">
+                    {currentBoldQuestion.target.word}
+                  </div>
+
+                  {currentBoldQuestion.target.kanji && (
+                    <div className="text-xs sm:text-sm font-mincho text-[#5C544B]">
+                      【{currentBoldQuestion.target.kanji}】
+                    </div>
+                  )}
+
+                  {(currentBoldQuestion.target.partOfSpeech ||
+                    currentBoldQuestion.target.conjugation) && (
+                    <div className="flex justify-center pt-0.5">
+                      <PartOfSpeechBadge
+                        partOfSpeech={currentBoldQuestion.target.partOfSpeech}
+                        conjugation={currentBoldQuestion.target.conjugation}
+                        size="sm"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {currentBoldQuestion.choices.map((choice, idx) => {
+                    const isAnswered = boldSelectedIdx !== null;
+                    const isPicked = boldSelectedIdx === idx;
+                    const labels = ['イ', 'ロ', 'ハ', 'ニ'];
+
+                    let cardStyle =
+                      'bg-[#FCF9F2] border-[#D4CBB8] hover:border-[#8C2A1C] hover:bg-[#F5F0E6] text-[#1F1B18]';
+                    if (isAnswered) {
+                      if (choice.isCorrect) {
+                        cardStyle = 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F] ring-2 ring-[#2F5D46]/30';
+                      } else if (isPicked && !choice.isCorrect) {
+                        cardStyle = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
+                      } else {
+                        cardStyle = 'bg-[#F5F0E6]/60 border-[#E5DEC9] text-[#8C8378] opacity-70';
+                      }
+                    }
+
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        disabled={isAnswered}
+                        onClick={() => handleSelectBoldChoice(idx)}
+                        className={`min-h-[60px] p-3.5 rounded-xl border text-left transition-all flex items-start gap-2.5 cursor-pointer disabled:cursor-default ${cardStyle}`}
+                      >
+                        <span className="w-6 h-6 rounded-md bg-[#EFE8D8] border border-[#CFC5B0] text-[11px] font-mincho font-bold text-[#1F1B18] flex items-center justify-center shrink-0 mt-0.5">
+                          {labels[idx]}
+                        </span>
+                        <span className="text-xs sm:text-sm font-bold leading-snug break-words">
+                          {choice.meaningText}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {boldSelectedIdx !== null && (
+                  <div className="p-3.5 rounded-xl bg-[#FCF9F2] border border-[#D4CBB8] flex flex-wrap items-center justify-between gap-2.5 animate-wa-rise">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`font-mincho font-bold text-sm ${
+                          currentBoldQuestion.choices[boldSelectedIdx].isCorrect
+                            ? 'text-[#2F5D46]'
+                            : 'text-[#B83B2A]'
+                        }`}
+                      >
+                        {currentBoldQuestion.choices[boldSelectedIdx].isCorrect
+                          ? '◎ 重要意味を即答！'
+                          : '✕ 惜しい！'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBookmark(currentBoldQuestion.target.id)}
+                        className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
+                          bookmarks.has(currentBoldQuestion.target.id)
+                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E]'
+                            : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
+                        }`}
+                      >
+                        <Star
+                          className={`w-3 h-3 ${
+                            bookmarks.has(currentBoldQuestion.target.id) ? 'fill-[#B46914]' : ''
+                          }`}
+                        />
+                        <span>要復習</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNextBoldQuestion}
+                      className="min-h-[42px] px-5 py-2 rounded-xl bg-[#8C2A1C] hover:bg-[#701F14] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                    >
+                      {boldQuizIndex + 1 < boldQuizDeck.length ? '次の問題へ →' : '結果を見る →'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          )
+        ) : mode === 'reverse_quiz' ? (
+          /* ================= 1C. REVERSE QUIZ (現代語→古語 逆引き) ================= */
+          reverseFinished ? (
+            <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
+              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#4C327A] text-[#FCF9F2] shadow-sm">
+                <ArrowRightLeft className="w-8 h-8" />
+                <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
+              </div>
+
+              <div>
+                <div className="inline-block px-2 py-0.5 rounded bg-[#F3EFFA] border border-[#4C327A]/30 text-[10px] font-bold text-[#4C327A] mb-1">
+                  現代語 → 古文単語
+                </div>
+                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
+                  逆引きクイズ 稽古完了
+                </h2>
+                <p className="text-xs text-[#5C544B] mt-1">
+                  正答率 {Math.round((reverseCorrectCount / Math.max(1, reverseDeck.length)) * 100)}%
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
+                  <div className="text-[11px] text-[#5C544B]">正解数</div>
+                  <div className="font-mono text-2xl font-bold text-[#2F5D46] mt-0.5 tabular-nums">
+                    {reverseCorrectCount}{' '}
+                    <span className="text-xs font-normal">/ {reverseDeck.length}</span>
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
+                  <div className="text-[11px] text-[#5C544B]">最高連勝</div>
+                  <div className="font-mono text-2xl font-bold text-[#4C327A] mt-0.5 tabular-nums">
+                    {reverseBestCombo} <span className="text-xs font-normal">連勝</span>
+                  </div>
+                </div>
+              </div>
+
+              {reverseMissedWords.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-[#FDF2F0] border border-[#B83B2A]/30 text-left space-y-2">
+                  <div className="text-xs font-bold text-[#8C2A1C]">
+                    逆引きで間違えた単語（{reverseMissedWords.length}語）
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                    {reverseMissedWords.map(mw => (
+                      <button
+                        key={mw.id}
+                        type="button"
+                        onClick={() => handleToggleBookmark(mw.id)}
+                        className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer flex items-center gap-1 ${
+                          bookmarks.has(mw.id)
+                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E] font-semibold'
+                            : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#1F1B18]'
+                        }`}
+                      >
+                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-[#B46914]' : ''}`} />
+                        <span>{mw.word}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => restartReverseQuiz(reverseMissedWords)}
+                    className="w-full min-h-[38px] rounded-lg bg-[#4C327A] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                  >
+                    間違えた単語だけ再挑戦
+                  </button>
+                </div>
+              )}
+
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => restartReverseQuiz()}
+                  className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-bold text-[#1F1B18] flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>もう一勝負</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExit}
+                  className="flex-1 min-h-[44px] rounded-xl bg-[#1F1B18] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Home className="w-4 h-4" />
+                  <span>ホームへ</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            currentReverseQuestion && (
+              <div className="w-full max-w-2xl flex flex-col gap-3 sm:gap-4 animate-wa-rise">
+                <div className="flex items-center justify-between px-1 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-[#4C327A] text-[#FCF9F2] text-[10px] font-bold">
+                      現代語 → 古語
+                    </span>
+                    <span className="font-mono font-semibold text-[#5C544B]">
+                      正解 <strong className="text-[#2F5D46]">{reverseCorrectCount}</strong>
+                    </span>
+                    {reverseCombo >= 2 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F3EFFA] border border-[#4C327A]/40 text-[#4C327A] font-bold">
+                        <Flame className="w-3.5 h-3.5 fill-current" />
+                        <span>{reverseCombo}連勝</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] font-mono text-[#6B635B]">
+                    No.{currentReverseQuestion.target.id} ｜{' '}
+                    {getKobunPart(currentReverseQuestion.target.id)?.shortName}
+                  </div>
+                </div>
+
+                {/* Meaning Prompt Card */}
+                <div className="wa-card rounded-2xl p-5 sm:p-7 text-center space-y-3 border-[#4C327A]/35">
+                  <div className="text-[11px] font-mincho text-[#4C327A] font-bold">
+                    この意味にあたる古文単語はどれですか？
+                  </div>
+                  <div className="py-1 flex justify-center">
+                    <MeaningDisplay
+                      meaning={currentReverseQuestion.target.meaning}
+                      meanings={currentReverseQuestion.target.meanings}
+                      centered
+                    />
+                  </div>
+                  {(currentReverseQuestion.target.partOfSpeech ||
+                    currentReverseQuestion.target.conjugation) && (
+                    <div className="flex justify-center">
+                      <PartOfSpeechBadge
+                        partOfSpeech={currentReverseQuestion.target.partOfSpeech}
+                        conjugation={currentReverseQuestion.target.conjugation}
+                        size="sm"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* 4 Kobun Word Choices */}
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                  {currentReverseQuestion.choices.map((choice, idx) => {
+                    const isAnswered = reverseSelectedIdx !== null;
+                    const isPicked = reverseSelectedIdx === idx;
+                    const labels = ['イ', 'ロ', 'ハ', 'ニ'];
+
+                    let cardStyle =
+                      'bg-[#FCF9F2] border-[#D4CBB8] hover:border-[#4C327A] hover:bg-[#F5F0E6] text-[#1F1B18]';
+                    if (isAnswered) {
+                      if (choice.isCorrect) {
+                        cardStyle = 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F] ring-2 ring-[#2F5D46]/30';
+                      } else if (isPicked && !choice.isCorrect) {
+                        cardStyle = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
+                      } else {
+                        cardStyle = 'bg-[#F5F0E6]/60 border-[#E5DEC9] text-[#8C8378] opacity-70';
+                      }
+                    }
+
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        disabled={isAnswered}
+                        onClick={() => handleSelectReverseChoice(idx)}
+                        className={`min-h-[68px] p-3.5 rounded-xl border text-left transition-all flex items-center gap-2.5 cursor-pointer disabled:cursor-default ${cardStyle}`}
+                      >
+                        <span className="w-6 h-6 rounded-md bg-[#EFE8D8] border border-[#CFC5B0] text-[11px] font-mincho font-bold text-[#1F1B18] flex items-center justify-center shrink-0">
+                          {labels[idx]}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-mincho text-lg sm:text-xl font-bold leading-snug truncate">
+                            {choice.wordText}
+                          </div>
+                          {isAnswered && choice.kanjiText && (
+                            <div className="text-[11px] text-[#5C544B] truncate">
+                              【{choice.kanjiText}】
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {reverseSelectedIdx !== null && (
+                  <div className="p-3.5 rounded-xl bg-[#FCF9F2] border border-[#D4CBB8] flex flex-wrap items-center justify-between gap-2.5 animate-wa-rise">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`font-mincho font-bold text-sm ${
+                          currentReverseQuestion.choices[reverseSelectedIdx].isCorrect
+                            ? 'text-[#2F5D46]'
+                            : 'text-[#B83B2A]'
+                        }`}
+                      >
+                        {currentReverseQuestion.choices[reverseSelectedIdx].isCorrect
+                          ? `◎ 正解！「${currentReverseQuestion.target.word}」`
+                          : `✕ 正解は「${currentReverseQuestion.target.word}」`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          speakWord(
+                            currentReverseQuestion.target.word,
+                            currentReverseQuestion.target.reading ||
+                              currentReverseQuestion.target.word
+                          )
+                        }
+                        className="p-1.5 rounded-lg bg-[#F5F0E6] border border-[#CFC5B0] text-[#1E3F5A] cursor-pointer"
+                        title="音声再生"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBookmark(currentReverseQuestion.target.id)}
+                        className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
+                          bookmarks.has(currentReverseQuestion.target.id)
+                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E]'
+                            : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
+                        }`}
+                      >
+                        <Star
+                          className={`w-3 h-3 ${
+                            bookmarks.has(currentReverseQuestion.target.id) ? 'fill-[#B46914]' : ''
+                          }`}
+                        />
+                        <span>要復習</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNextReverseQuestion}
+                      className="min-h-[42px] px-5 py-2 rounded-xl bg-[#4C327A] hover:bg-[#3A2460] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                    >
+                      {reverseIndex + 1 < reverseDeck.length ? '次の問題へ →' : '結果を見る →'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          )
+        ) : mode === 'polysemy_quiz' ? (
+          /* ================= 1D. POLYSEMY ALL-MEANING QUIZ (多義語 全意味当て切り) ================= */
+          polyFinished ? (
+            <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
+              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#0F766E] text-[#FCF9F2] shadow-sm">
+                <ListChecks className="w-8 h-8" />
+                <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
+              </div>
+
+              <div>
+                <div className="inline-block px-2 py-0.5 rounded bg-[#CCFBF1] border border-[#0F766E]/30 text-[10px] font-bold text-[#0F766E] mb-1">
+                  多義語 全意味当て切り
+                </div>
+                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
+                  多義語道場 稽古完了
+                </h2>
+                <p className="text-xs text-[#5C544B] mt-1">
+                  完全制覇率 {Math.round((polyCorrectCount / Math.max(1, polyDeck.length)) * 100)}%
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
+                  <div className="text-[11px] text-[#5C544B]">全意味的中</div>
+                  <div className="font-mono text-2xl font-bold text-[#0F766E] mt-0.5 tabular-nums">
+                    {polyCorrectCount}{' '}
+                    <span className="text-xs font-normal">/ {polyDeck.length}</span>
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
+                  <div className="text-[11px] text-[#5C544B]">最高連勝</div>
+                  <div className="font-mono text-2xl font-bold text-[#B83B2A] mt-0.5 tabular-nums">
+                    {polyBestCombo} <span className="text-xs font-normal">連勝</span>
+                  </div>
+                </div>
+              </div>
+
+              {polyMissedWords.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-[#FDF2F0] border border-[#B83B2A]/30 text-left space-y-2">
+                  <div className="text-xs font-bold text-[#8C2A1C]">
+                    意味を取りこぼした多義語（{polyMissedWords.length}語）
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                    {polyMissedWords.map(mw => (
+                      <button
+                        key={mw.id}
+                        type="button"
+                        onClick={() => handleToggleBookmark(mw.id)}
+                        className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer flex items-center gap-1 ${
+                          bookmarks.has(mw.id)
+                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E] font-semibold'
+                            : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#1F1B18]'
+                        }`}
+                      >
+                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-[#B46914]' : ''}`} />
+                        <span>{mw.word}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => restartPolyQuiz(polyMissedWords)}
+                    className="w-full min-h-[38px] rounded-lg bg-[#0F766E] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                  >
+                    見落とした多義語だけ再挑戦
+                  </button>
+                </div>
+              )}
+
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => restartPolyQuiz()}
+                  className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-bold text-[#1F1B18] flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>もう一勝負</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExit}
+                  className="flex-1 min-h-[44px] rounded-xl bg-[#1F1B18] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Home className="w-4 h-4" />
+                  <span>ホームへ</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            currentPolyQuestion && (
+              <div className="w-full max-w-2xl flex flex-col gap-3 sm:gap-4 animate-wa-rise">
+                <div className="flex items-center justify-between px-1 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-[#0F766E] text-[#FCF9F2] text-[10px] font-bold">
+                      多義語全当て
+                    </span>
+                    <span className="font-mono font-semibold text-[#5C544B]">
+                      制覇 <strong className="text-[#0F766E]">{polyCorrectCount}</strong>
+                    </span>
+                    {polyCombo >= 2 && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#CCFBF1] border border-[#0F766E]/40 text-[#0F766E] font-bold">
+                        <Flame className="w-3.5 h-3.5 fill-current" />
+                        <span>{polyCombo}連勝</span>
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] font-mono text-[#6B635B]">
+                    No.{currentPolyQuestion.target.id} ｜{' '}
+                    {getKobunPart(currentPolyQuestion.target.id)?.shortName}
+                  </div>
+                </div>
+
+                {/* Target Word Card */}
+                <div className="wa-card rounded-2xl p-5 sm:p-6 text-center space-y-2 relative border-[#0F766E]/35">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speakWord(
+                        currentPolyQuestion.target.word,
+                        currentPolyQuestion.target.reading || currentPolyQuestion.target.word
+                      )
+                    }
+                    className="absolute top-3.5 right-3.5 min-h-[36px] min-w-[36px] p-2 rounded-lg bg-[#F5F0E6] border border-[#CFC5B0] text-[#1E3F5A] hover:bg-[#EFE8D8] cursor-pointer"
+                    title="音声再生"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                  </button>
+
+                  <div className="font-mincho text-3xl sm:text-4xl font-bold text-[#1F1B18] tracking-wide">
+                    {currentPolyQuestion.target.word}
+                  </div>
+
+                  {currentPolyQuestion.target.kanji && (
+                    <div className="text-xs sm:text-sm font-mincho text-[#5C544B]">
+                      【{currentPolyQuestion.target.kanji}】
+                    </div>
+                  )}
+
+                  {(currentPolyQuestion.target.partOfSpeech ||
+                    currentPolyQuestion.target.conjugation) && (
+                    <div className="flex justify-center">
+                      <PartOfSpeechBadge
+                        partOfSpeech={currentPolyQuestion.target.partOfSpeech}
+                        conjugation={currentPolyQuestion.target.conjugation}
+                        size="sm"
+                      />
+                    </div>
+                  )}
+
+                  <div className="pt-1 text-xs font-semibold text-[#0F766E]">
+                    この単語の意味が <strong>{currentPolyQuestion.trueCount}個</strong> あります。すべて選んで判定してください
+                  </div>
+                </div>
+
+                {/* Multi-select Meaning Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {currentPolyQuestion.options.map(opt => {
+                    const isSelected = polySelectedUids.has(opt.uid);
+                    let cardCls = isSelected
+                      ? 'bg-[#CCFBF1]/70 border-[#0F766E] text-[#0F3F3B] ring-2 ring-[#0F766E]/25'
+                      : 'bg-[#FCF9F2] border-[#D4CBB8] hover:border-[#0F766E] text-[#1F1B18]';
+                    let badgeText: string | null = isSelected ? '選択中' : null;
+                    let badgeCls = 'bg-[#0F766E] text-[#FCF9F2]';
+
+                    if (polySubmitted) {
+                      if (opt.isTrue && isSelected) {
+                        cardCls = 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F] ring-2 ring-[#2F5D46]/30';
+                        badgeText = '◎ 正解';
+                        badgeCls = 'bg-[#2F5D46] text-[#FCF9F2]';
+                      } else if (opt.isTrue && !isSelected) {
+                        cardCls = 'bg-[#FEF3C7] border-[#B46914] text-[#78350F]';
+                        badgeText = '△ 見落とし';
+                        badgeCls = 'bg-[#B46914] text-[#FCF9F2]';
+                      } else if (!opt.isTrue && isSelected) {
+                        cardCls = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
+                        badgeText = '✕ 誤選択';
+                        badgeCls = 'bg-[#B83B2A] text-[#FCF9F2]';
+                      } else {
+                        cardCls = 'bg-[#F5F0E6]/60 border-[#E5DEC9] text-[#8C8378] opacity-70';
+                        badgeText = null;
+                      }
+                    }
+
+                    return (
+                      <button
+                        key={opt.uid}
+                        type="button"
+                        disabled={polySubmitted}
+                        onClick={() => handleTogglePolyOption(opt.uid)}
+                        className={`min-h-[56px] p-3.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2.5 cursor-pointer disabled:cursor-default ${cardCls}`}
+                      >
+                        <span className="text-xs sm:text-sm font-medium leading-snug break-words">
+                          {opt.text}
+                        </span>
+                        {badgeText && (
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${badgeCls}`}
+                          >
+                            {badgeText}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Judge or Next Bar */}
+                {!polySubmitted ? (
+                  <button
+                    type="button"
+                    disabled={polySelectedUids.size === 0}
+                    onClick={handleSubmitPoly}
+                    className="w-full min-h-[48px] rounded-xl bg-[#0F766E] hover:bg-[#0D5E58] disabled:opacity-45 text-[#FCF9F2] text-sm font-bold cursor-pointer shadow-sm"
+                  >
+                    意味を判定する（{polySelectedUids.size} / {currentPolyQuestion.trueCount}個選択中）
+                  </button>
+                ) : (
+                  <div className="p-3.5 rounded-xl bg-[#FCF9F2] border border-[#D4CBB8] flex flex-wrap items-center justify-between gap-2.5 animate-wa-rise">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`font-mincho font-bold text-sm ${
+                          polyCurrentExactMatch ? 'text-[#2F5D46]' : 'text-[#B83B2A]'
+                        }`}
+                      >
+                        {polyCurrentExactMatch
+                          ? '◎ 完全制覇！すべての意味を当てました'
+                          : '✕ 一部見落とし・誤選択があります'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleBookmark(currentPolyQuestion.target.id)}
+                        className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
+                          bookmarks.has(currentPolyQuestion.target.id)
+                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E]'
+                            : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
+                        }`}
+                      >
+                        <Star
+                          className={`w-3 h-3 ${
+                            bookmarks.has(currentPolyQuestion.target.id) ? 'fill-[#B46914]' : ''
+                          }`}
+                        />
+                        <span>要復習</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleNextPolyQuestion}
+                      className="min-h-[42px] px-5 py-2 rounded-xl bg-[#0F766E] hover:bg-[#0D5E58] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                    >
+                      {polyIndex + 1 < polyDeck.length ? '次の多義語へ →' : '結果を見る →'}
                     </button>
                   </div>
                 )}

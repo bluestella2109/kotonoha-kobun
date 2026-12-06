@@ -16,10 +16,17 @@ import {
   BookOpen,
   Zap,
   Grid2x2,
+  CalendarCheck,
+  Target,
+  ArrowLeftRight,
+  ListChecks,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, KOBUN_CHAPTERS } from '../types';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
-import { getDailyOmikujiWord } from '../utils/gamification';
+import { getDailyOmikujiWord, getGamificationStats } from '../utils/gamification';
+import { getWordBookmarks, getMasteredWords } from '../utils/wordbook';
+import { getForgettingCurveSummary } from '../utils/forgettingCurve';
+import { hasBoldMeaning } from '../utils/meaning';
 import { speakWord } from '../utils/audio';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
@@ -31,6 +38,8 @@ interface StudyConsolePageProps {
   words: WordItem[];
   onBackToHome: () => void;
   onStart: () => void;
+  onStartExamTimer: () => void;
+  onStartTodayReview10: (target?: 'timer' | DojoMode) => void;
   onStartDojo: (mode: DojoMode) => void;
   onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
   onOpenWordbook: () => void;
@@ -48,6 +57,8 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   words,
   onBackToHome,
   onStart,
+  onStartExamTimer,
+  onStartTodayReview10,
   onStartDojo,
   onOpenSettings,
   onOpenWordbook,
@@ -157,6 +168,33 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   const estSec = Math.round(totalSec % 60);
 
   const dailyWord = useMemo(() => getDailyOmikujiWord(words), [words]);
+
+  const totalBoldWords = useMemo(() => words.filter(hasBoldMeaning).length, [words]);
+  const rangedBoldWords = useMemo(() => {
+    if (
+      !rangeValidation.isValid ||
+      rangeValidation.startNum === undefined ||
+      rangeValidation.endNum === undefined
+    ) {
+      return 0;
+    }
+    return words.filter(
+      w =>
+        w.id >= rangeValidation.startNum! &&
+        w.id <= rangeValidation.endNum! &&
+        hasBoldMeaning(w)
+    ).length;
+  }, [words, rangeValidation]);
+
+  const dueCount = useMemo(() => {
+    const summary = getForgettingCurveSummary({
+      words,
+      bookmarks: getWordBookmarks(),
+      mastered: getMasteredWords(),
+      missCounts: getGamificationStats().wordMissCounts,
+    });
+    return summary.dueWords.length;
+  }, [words]);
 
   const chapterCounts = useMemo(() => {
     return KOBUN_CHAPTERS.map(ch => ({
@@ -483,6 +521,48 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                 </button>
               </div>
 
+              {/* 3 Specialty Focus Game Launchers */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onStartDojo('bold_quiz')}
+                  disabled={totalBoldWords === 0 || words.length < 4}
+                  className="min-h-[42px] px-3 py-2 rounded-xl bg-[#FDF2F0] hover:bg-[#FCE6E2] disabled:opacity-45 border border-[#B83B2A]/35 text-left flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <Target className="w-4 h-4 text-[#B83B2A] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-[#1F1B18] truncate">太字意味限定かるた</div>
+                    <div className="text-[10px] text-[#8C2A1C] truncate">最頻出の太字意味だけ出題</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onStartDojo('reverse_quiz')}
+                  disabled={words.length < 4}
+                  className="min-h-[42px] px-3 py-2 rounded-xl bg-[#F0F4F8] hover:bg-[#E2EAF2] disabled:opacity-45 border border-[#1E3F5A]/30 text-left flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <ArrowLeftRight className="w-4 h-4 text-[#1E3F5A] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-[#1F1B18] truncate">現代語→古語 逆引き</div>
+                    <div className="text-[10px] text-[#1E3F5A] truncate">意味から元の古語を当てる</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onStartDojo('polysemy_quiz')}
+                  disabled={words.length < 4}
+                  className="min-h-[42px] px-3 py-2 rounded-xl bg-[#EEF6F1] hover:bg-[#DFEEE5] disabled:opacity-45 border border-[#2F5D46]/35 text-left flex items-center gap-2 cursor-pointer transition-colors"
+                >
+                  <ListChecks className="w-4 h-4 text-[#2F5D46] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold text-[#1F1B18] truncate">多義語 全意味当て切り</div>
+                    <div className="text-[10px] text-[#2F5D46] truncate">複数の意味をすべて見抜く</div>
+                  </div>
+                </button>
+              </div>
+
               {dailyWord && (
                 <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
@@ -759,6 +839,29 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     : 'タイマー稽古を始める'}
                 </span>
               </button>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={onStartExamTimer}
+                  disabled={totalBoldWords === 0}
+                  className="min-h-[44px] py-2 px-3 rounded-xl border border-[#B83B2A]/45 bg-[#FDF2F0] hover:bg-[#FCE6E2] disabled:opacity-45 text-[#8C2A1C] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Target className="w-4 h-4 text-[#B83B2A] shrink-0" />
+                  <span>
+                    試験直前（太字のみ{totalBoldWords > 0 ? ` ${rangedBoldWords > 0 ? rangedBoldWords : totalBoldWords}語` : ''}）
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onStartTodayReview10('timer')}
+                  disabled={words.length === 0}
+                  className="min-h-[44px] py-2 px-3 rounded-xl border border-[#1E3F5A]/40 bg-[#F0F4F8] hover:bg-[#E2EAF2] disabled:opacity-45 text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <CalendarCheck className="w-4 h-4 shrink-0" />
+                  <span>今日の復習10語{dueCount > 0 ? `（要復習${dueCount}）` : ''}</span>
+                </button>
+              </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <button

@@ -19,12 +19,16 @@ import {
   ChevronRight,
   Flame,
   Trophy,
+  CalendarCheck,
+  Target,
+  ArrowLeftRight,
+  ListChecks,
 } from 'lucide-react';
 import { TimerSettings, WordItem } from '../types';
 import { getUserProfile } from '../utils/history';
 import { isAdminAuthenticated } from '../utils/admin';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
-import { getMasteredWords } from '../utils/wordbook';
+import { getMasteredWords, getWordBookmarks } from '../utils/wordbook';
 import {
   RANKS,
   getGamificationStats,
@@ -32,6 +36,8 @@ import {
   getLastCelebratedRankLevel,
   setLastCelebratedRankLevel,
 } from '../utils/gamification';
+import { getForgettingCurveSummary } from '../utils/forgettingCurve';
+import { hasBoldMeaning } from '../utils/meaning';
 import { PWAInstallButton } from './PWAInstallButton';
 import { UmeBlossomSvg, KumoCloudSvg } from './JapaneseDecorations';
 import { DojoMode } from './PracticeDojoScreen';
@@ -44,6 +50,8 @@ interface HomeScreenProps {
   onOpenConsole: () => void;
   onOpenAnalytics: () => void;
   onStartDojo: (mode: DojoMode) => void;
+  onStartExamTimer: () => void;
+  onStartTodayReview10: (target?: 'timer' | DojoMode) => void;
   onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
   onOpenHistory: () => void;
   onOpenNickname: () => void;
@@ -60,6 +68,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenConsole,
   onOpenAnalytics,
   onStartDojo,
+  onStartExamTimer,
+  onStartTodayReview10,
   onOpenSettings,
   onOpenHistory,
   onOpenNickname,
@@ -87,8 +97,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const totalWords = words.length;
   const profile = useMemo(() => getUserProfile(), []);
-  const masteredCount = useMemo(() => getMasteredWords().size, []);
-  const gameStats = useMemo(() => getGamificationStats(), []);
+  const masteredSet = useMemo(() => getMasteredWords(), [words]);
+  const masteredCount = masteredSet.size;
+  const gameStats = useMemo(() => getGamificationStats(), [words]);
+  const boldWordsCount = useMemo(() => words.filter(hasBoldMeaning).length, [words]);
+  const memorySummary = useMemo(
+    () =>
+      getForgettingCurveSummary({
+        words,
+        bookmarks: getWordBookmarks(),
+        mastered: masteredSet,
+        missCounts: gameStats.wordMissCounts,
+      }),
+    [words, masteredSet, gameStats.wordMissCounts]
+  );
   const rankInfo = useMemo(
     () =>
       getJapaneseRank(
@@ -217,13 +239,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <div className="space-y-1.5">
                 {[
                   { label: 'タイマー稽古台へ', icon: Clock, onClick: onOpenConsole },
+                  {
+                    label: `今日の復習10語（要復習 ${memorySummary.dueWords.length}語）`,
+                    icon: CalendarCheck,
+                    onClick: () => onStartTodayReview10('timer'),
+                  },
+                  {
+                    label: `試験直前モード（太字限定 ${boldWordsCount}語）`,
+                    icon: Target,
+                    onClick: onStartExamTimer,
+                  },
                   { label: '古文単語帳一覧', icon: BookOpen, onClick: onOpenWordbook },
-                  { label: 'ゲーム道場（4種から選ぶ）', icon: Trophy, onClick: () => onStartDojo('select') },
+                  { label: 'ゲーム道場（種目を選ぶ）', icon: Trophy, onClick: () => onStartDojo('select') },
                   { label: 'かるた四択道場', icon: Sparkles, onClick: () => onStartDojo('quiz') },
+                  { label: '太字意味限定かるた', icon: Target, onClick: () => onStartDojo('bold_quiz') },
+                  { label: '現代語→古語 逆引き', icon: ArrowLeftRight, onClick: () => onStartDojo('reverse_quiz') },
+                  { label: '多義語 全意味当て切り', icon: ListChecks, onClick: () => onStartDojo('polysemy_quiz') },
                   { label: '60秒疾風アタック', icon: Zap, onClick: () => onStartDojo('timeattack') },
                   { label: '古文神経衰弱（札合）', icon: Grid2x2, onClick: () => onStartDojo('memory') },
                   { label: 'めくり札暗記', icon: Layers, onClick: () => onStartDojo('flashcard') },
-                  { label: '学習分析ダッシュボード', icon: BarChart3, onClick: onOpenAnalytics },
+                  { label: '学習分析・忘却曲線', icon: BarChart3, onClick: onOpenAnalytics },
                   { label: '学習履歴・朱印帳', icon: Award, onClick: onOpenHistory },
                   { label: '詳細設定（時間・表示・音声）', icon: Settings, onClick: () => onOpenSettings('display') },
                   { label: '雅号（ユーザー名）変更', icon: User, onClick: onOpenNickname },
@@ -421,6 +456,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span className="font-mincho tracking-wider">タイマー稽古台へ</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onStartTodayReview10('timer')}
+                disabled={totalWords === 0}
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#1E3F5A] hover:bg-[#173248] disabled:opacity-45 text-[#FCF9F2] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-sm transition-transform active:scale-[0.98]"
+              >
+                <CalendarCheck className="w-4 h-4 shrink-0" />
+                <span>今日の復習10語</span>
+                {memorySummary.dueWords.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#FCF9F2]/20 text-[10px] font-mono">
+                    要復習 {memorySummary.dueWords.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={onStartExamTimer}
+                disabled={boldWordsCount === 0}
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#FDF2F0] disabled:opacity-45 border border-[#B83B2A]/50 text-[#8C2A1C] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                title={boldWordsCount > 0 ? 'スプレッドシートで太字に設定された最重要意味だけを出題' : '太字（**）に設定された意味がまだありません'}
+              >
+                <Target className="w-4 h-4 text-[#B83B2A]" />
+                <span>試験直前（太字限定）</span>
               </button>
 
               <button

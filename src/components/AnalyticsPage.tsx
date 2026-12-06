@@ -9,6 +9,7 @@ interface AnalyticsPageProps {
   words: WordItem[];
   onBackToHome: () => void;
   onStartFocusWords: (wordIds: number[]) => void;
+  onStartTodayReview10: (target?: 'timer' | DojoMode) => void;
   onStartDojo: (mode: DojoMode) => void;
   onOpenConsole: () => void;
   onOpenHistory: () => void;
@@ -19,6 +20,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
   words,
   onBackToHome,
   onStartFocusWords,
+  onStartTodayReview10,
   onStartDojo,
   onOpenConsole,
   onOpenHistory,
@@ -89,6 +91,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         <LearningDashboard
           words={words}
           onStartFocusWords={onStartFocusWords}
+          onStartTodayReview10={onStartTodayReview10}
           onStartDojo={onStartDojo}
         />
       </main>

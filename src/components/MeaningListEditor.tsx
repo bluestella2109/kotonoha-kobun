@@ -18,7 +18,8 @@ export const MeaningListEditor: React.FC<MeaningListEditorProps> = ({
     meanings.length > 0 ? meanings : [{ text: '', isBold: false }];
 
   const handleTextChange = (idx: number, text: string) => {
-    const next = safeList.map((item, i) => (i === idx ? { ...item, text } : item));
+    const cleaned = text.replace(/[*＊]+/g, '');
+    const next = safeList.map((item, i) => (i === idx ? { ...item, text: cleaned } : item));
     onChange(next);
   };
 

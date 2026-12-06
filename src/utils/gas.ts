@@ -7,6 +7,7 @@ import {
   saveLocalBoldFlags,
   parseRelatedForms,
   serializeRelatedForms,
+  stripMeaningMarkers,
 } from './meaning';
 import { setCachedKobunWords, generateCsvString, setLatestRawCsvText } from './csv';
 
@@ -116,8 +117,7 @@ function normalizeGasRows(rows: GasWordRow[]): WordItem[] {
 
     const parsedMeanings = mergeLocalBoldFlags(id, parseMeaningEntries(meaning));
     const cleanMeaning =
-      formatMeaningsPlain(parsedMeanings) ||
-      meaning.replace(/\*\*/g, '').replace(/\s*\/\s*/g, '　').trim();
+      formatMeaningsPlain(parsedMeanings) || stripMeaningMarkers(meaning);
 
     words.push({
       id,
@@ -319,7 +319,7 @@ function serializeWordPayload(word: WordItem) {
   const meaningCell =
     entries.length > 0
       ? serializeMeaningEntries(entries)
-      : (word.meaning || '').replace(/\*\*/g, '').trim();
+      : stripMeaningMarkers(word.meaning || '');
   const relatedCell = serializeRelatedForms(word.relatedForms || []);
 
   return {

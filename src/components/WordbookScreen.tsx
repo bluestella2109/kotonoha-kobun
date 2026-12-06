@@ -18,6 +18,7 @@ import {
   LayoutGrid,
   Grid3x3,
   List,
+  CalendarCheck,
 } from 'lucide-react';
 import { WordItem, TimerSettings, KOBUN_CHAPTERS, getKobunPart } from '../types';
 import { speakWord } from '../utils/audio';
@@ -27,11 +28,13 @@ import {
   getMasteredWords,
   toggleWordMastered,
 } from '../utils/wordbook';
+import { getGamificationStats } from '../utils/gamification';
+import { getForgettingCurveSummary } from '../utils/forgettingCurve';
 import { POS_LEGEND_ITEMS, PosCategory, getPartOfSpeechInfo } from '../utils/pos';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
-import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../utils/meaning';
+import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers, hasBoldMeaning } from '../utils/meaning';
 
 type WordbookDensityMode = 'detailed' | 'compact' | 'list';
 const DENSITY_STORAGE_KEY = 'kobuntimer_wordbook_density_v1';
@@ -42,6 +45,7 @@ interface WordbookScreenProps {
   onBackToHome: () => void;
   onStartWithRange: (start: number, end: number) => void;
   onStartSelectedWords: (wordIds: number[]) => void;
+  onStartTodayReview10?: () => void;
   isSyncingSheet?: boolean;
   hasCustomSheetUrl?: boolean;
   onSyncSheet?: () => void;
@@ -61,6 +65,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   onBackToHome,
   onStartWithRange,
   onStartSelectedWords,
+  onStartTodayReview10,
   isSyncingSheet,
   hasCustomSheetUrl,
   onSyncSheet,
@@ -97,6 +102,18 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [logoSrc, setLogoSrc] = useState<string>(() => getSiteLogoSrc());
+
+  const memorySummary = useMemo(
+    () =>
+      getForgettingCurveSummary({
+        words,
+        bookmarks,
+        mastered,
+        missCounts: getGamificationStats().wordMissCounts,
+      }),
+    [words, bookmarks, mastered]
+  );
+  const boldWordCount = useMemo(() => words.filter(hasBoldMeaning).length, [words]);
 
   useEffect(() => {
     const updateLogo = () => setLogoSrc(getSiteLogoSrc());
@@ -142,6 +159,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       if (matchedChapter && (item.id < matchedChapter.start || item.id > matchedChapter.end)) {
         return false;
       }
+      if (selectedPart === 'due' && !memorySummary.prioritiesById[item.id]?.isDue) return false;
+      if (selectedPart === 'bold' && !hasBoldMeaning(item)) return false;
       if (selectedPart === 'bookmarked' && !bookmarks.has(item.id)) return false;
       if (selectedPart === 'mastered' && !mastered.has(item.id)) return false;
       if (selectedPart === 'selected' && !selectedIds.has(item.id)) return false;
@@ -181,7 +200,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
       return true;
     });
-  }, [words, selectedPart, selectedPos, searchQuery, bookmarks, mastered, selectedIds]);
+  }, [words, selectedPart, selectedPos, searchQuery, bookmarks, mastered, selectedIds, memorySummary]);
 
   const masteredPercentage = words.length > 0 ? Math.round((mastered.size / words.length) * 100) : 0;
 
@@ -211,6 +230,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const handleStartCurrentSlice = () => {
     if (filteredWords.length === 0) return;
     if (
+      selectedPart === 'due' ||
+      selectedPart === 'bold' ||
       selectedPart === 'bookmarked' ||
       selectedPart === 'mastered' ||
       selectedPart === 'selected' ||
@@ -377,6 +398,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           <div className="flex items-center gap-1 p-1 bg-[#EFE8D8] rounded-lg border border-[#DDD4C0] overflow-x-auto max-w-full text-xs">
             {[
               { id: 'all', label: 'すべて' },
+              { id: 'due', label: `復習期日(${memorySummary.dueWords.length})` },
+              { id: 'bold', label: `太字意味(${boldWordCount})` },
               ...KOBUN_CHAPTERS.map(ch => ({
                 id: ch.id,
                 label: `${ch.shortName}(${ch.start}〜${ch.end})`,
@@ -482,6 +505,20 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               <span className="hidden sm:inline">表示中をすべて選択</span>
               <span className="sm:hidden">全選択</span>
             </button>
+
+            {onStartTodayReview10 && words.length > 0 && (
+              <button
+                type="button"
+                onClick={onStartTodayReview10}
+                className="min-h-[32px] px-2.5 py-1 rounded-md border border-[#1E3F5A]/45 bg-[#F0F4F8] hover:bg-[#E2EAF2] text-[#1E3F5A] font-semibold flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <CalendarCheck className="w-3.5 h-3.5" />
+                <span>今日の復習10語</span>
+                {memorySummary.dueWords.length > 0 && (
+                  <span className="font-mono text-[10px]">({memorySummary.dueWords.length})</span>
+                )}
+              </button>
+            )}
 
             {selectedIds.size > 0 && (
               <button

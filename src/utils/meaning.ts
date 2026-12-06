@@ -15,38 +15,48 @@ export function getCircledNumber(index: number): string {
   return `(${index + 1})`;
 }
 
-const CIRCLED_SPLIT_REGEX = /(?=\*{0,2}[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳])/;
-const LEADING_CIRCLED_REGEX = /^\s*(\*{0,2})\s*[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]\s*/;
+const CIRCLED_SPLIT_REGEX = /(?=[*＊]{0,3}[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳])/;
+const LEADING_CIRCLED_REGEX = /^\s*([*＊]{0,3})\s*[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]\s*/;
 
 export function stripMeaningMarkers(raw: string): string {
   return (raw || '')
-    .replace(/\*\*/g, '')
+    .replace(/[*＊]+/g, '')
     .replace(/\s*\/\s*/g, '　')
     .replace(/^\/+|\/+$/g, '')
     .trim();
 }
 
 function stripBoldWrapper(raw: string): { clean: string; isBold: boolean } {
-  let s = raw.trim();
+  let s = (raw || '').trim();
   s = s.replace(/^\/+\s*/, '').replace(/\s*\/+$/, '').trim();
-  let isBold = /\*\*/.test(s);
+
+  // Discard chunks that contain only marker characters (*, ＊, /, whitespace)
+  if (!s || /^[*＊/\s]+$/.test(s)) {
+    return { clean: '', isBold: false };
+  }
+
+  let isBold = /\*\*|＊＊/.test(s) || (/^\s*[*＊]+/.test(s) && /[*＊]+\s*$/.test(s));
 
   const leadingMatch = s.match(LEADING_CIRCLED_REGEX);
   if (leadingMatch) {
-    if (leadingMatch[1] === '**') {
+    if (leadingMatch[1] && leadingMatch[1].length >= 2) {
       isBold = true;
     }
     s = s.slice(leadingMatch[0].length).trim();
   }
 
-  // Strip ALL literal '**' and '/' so markers never leak into UI display text
-  s = s.replace(/\*\*/g, '').replace(/\//g, '').trim();
+  // Strip ALL asterisks (*, **, ***, ＊) and '/' so markers never leak into UI text
+  s = s.replace(/[*＊]+/g, '').replace(/\//g, '').trim();
+
+  if (!s || /^[*＊/\s]+$/.test(s)) {
+    return { clean: '', isBold: false };
+  }
 
   return { clean: s, isBold };
 }
 
 // 生の意味テキスト（例: "①好む。/**②風流を好む。風流好みだ。**/③色事を好む。色好みだ。"）を
-// 番号付き MeaningEntry 配列へ解析し、'**' と '/' を意味本文から完全に除去する
+// 番号付き MeaningEntry 配列へ解析し、'*'・'**'・'/' を意味本文から完全に除去する
 export function parseMeaningEntries(rawText?: string): MeaningEntry[] {
   const trimmed = (rawText || '').trim();
   if (!trimmed || trimmed === '（意味未入力）') {
@@ -60,10 +70,14 @@ export function parseMeaningEntries(rawText?: string): MeaningEntry[] {
     // Split on '/' delimiter AND circled numbers
     const slashParts = line.split(/\s*\/\s*/);
     for (const part of slashParts) {
-      if (/[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/.test(part)) {
-        chunks.push(...part.split(CIRCLED_SPLIT_REGEX));
-      } else if (part.trim()) {
-        chunks.push(part);
+      const cleanedPart = part.trim();
+      if (!cleanedPart || /^[*＊/\s]+$/.test(cleanedPart)) {
+        continue;
+      }
+      if (/[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/.test(cleanedPart)) {
+        chunks.push(...cleanedPart.split(CIRCLED_SPLIT_REGEX));
+      } else {
+        chunks.push(cleanedPart);
       }
     }
   }
@@ -79,7 +93,7 @@ export function parseMeaningEntries(rawText?: string): MeaningEntry[] {
   if (entries.length === 0 && trimmed) {
     const fallbackClean = stripMeaningMarkers(trimmed);
     if (fallbackClean) {
-      entries.push({ text: fallbackClean, isBold: /\*\*/.test(trimmed) });
+      entries.push({ text: fallbackClean, isBold: /\*\*|＊＊/.test(trimmed) });
     }
   }
 
@@ -92,7 +106,7 @@ export function serializeMeaningEntries(entries: MeaningEntry[]): string {
   const valid = entries
     .map(e => ({
       ...e,
-      text: e.text.replace(/\*\*/g, '').replace(/\//g, '・').trim(),
+      text: (e.text || '').replace(/[*＊]+/g, '').replace(/\//g, '・').trim(),
     }))
     .filter(e => e.text.length > 0);
 
@@ -107,13 +121,13 @@ export function serializeMeaningEntries(entries: MeaningEntry[]): string {
 }
 
 /**
- * サイト上の画面一覧・検索・読み上げ確認用クリーン表記（'/' と '**' を表示しない）
+ * サイト上の画面一覧・検索・読み上げ確認用クリーン表記（'/' と '*' を表示しない）
  */
 export function formatMeaningsPlain(entries: MeaningEntry[]): string {
   const valid = entries
     .map(e => ({
       ...e,
-      text: e.text.replace(/\*\*/g, '').replace(/\//g, '').trim(),
+      text: (e.text || '').replace(/[*＊]+/g, '').replace(/\//g, '').trim(),
     }))
     .filter(e => e.text.length > 0);
 
@@ -121,6 +135,60 @@ export function formatMeaningsPlain(entries: MeaningEntry[]): string {
 
   return valid
     .map((entry, idx) => `${getCircledNumber(idx)}${entry.text}`)
+    .join('　');
+}
+
+/**
+ * 単語からクリーンな意味リストを取得（'*' 等の記号のみの要素を除外）
+ */
+export function getResolvedMeanings(word: {
+  meaning?: string;
+  meanings?: MeaningEntry[];
+}): MeaningEntry[] {
+  const source =
+    word.meanings && word.meanings.length > 0
+      ? word.meanings
+      : parseMeaningEntries(word.meaning || '');
+
+  return source
+    .map(entry => ({
+      ...entry,
+      text: stripMeaningMarkers(entry.text || ''),
+    }))
+    .filter(entry => entry.text.length > 0);
+}
+
+/**
+ * 太字（**...**）に設定された重要意味のみを元の番号インデックス付きで取得
+ */
+export function getBoldMeaningEntries(word: {
+  meaning?: string;
+  meanings?: MeaningEntry[];
+}): Array<{ entry: MeaningEntry; originalIndex: number }> {
+  const resolved = getResolvedMeanings(word);
+  return resolved
+    .map((entry, idx) => ({ entry, originalIndex: idx }))
+    .filter(item => Boolean(item.entry.isBold));
+}
+
+export function hasBoldMeaning(word: {
+  meaning?: string;
+  meanings?: MeaningEntry[];
+}): boolean {
+  return getBoldMeaningEntries(word).length > 0;
+}
+
+/**
+ * 試験直前モード・太字意味限定かるた用（元の番号を保ったまま太字意味のみを整形）
+ */
+export function getBoldOnlyPlainMeaning(word: {
+  meaning?: string;
+  meanings?: MeaningEntry[];
+}): string {
+  const boldItems = getBoldMeaningEntries(word);
+  if (boldItems.length === 0) return '';
+  return boldItems
+    .map(item => `${getCircledNumber(item.originalIndex)}${item.entry.text}`)
     .join('　');
 }
 

@@ -25,6 +25,7 @@ import {
   getMasteredWords,
   toggleWordMastered,
 } from '../utils/wordbook';
+import { recordWordStudied } from '../utils/gamification';
 import confetti from 'canvas-confetti';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
@@ -36,6 +37,7 @@ interface TimerScreenProps {
   totalMasterWords: number;
   settings: TimerSettings;
   isCustomSelection?: boolean;
+  boldOnly?: boolean;
   onExit: () => void;
   onOpenHistory?: () => void;
 }
@@ -45,9 +47,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   totalMasterWords,
   settings,
   isCustomSelection = false,
+  boldOnly = false,
   onExit,
   onOpenHistory,
 }) => {
+  const effectiveDisplayMode = boldOnly ? 'word_and_timer' : settings.displayMode;
   const safeInterval = Math.max(0.5, settings.intervalSeconds || 10);
   const safeCooldown = Math.max(0.1, settings.cooldownSeconds || 1.0);
 
@@ -78,8 +82,15 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
   const lastTimeRef = useRef<number>(performance.now());
   const rafRef = useRef<number | null>(null);
+  const studiedWordIdsRef = useRef<Set<number>>(new Set());
 
   const currentWord: WordItem | null = words[currentIndex] || null;
+  useEffect(() => {
+    if (currentWord && phase === 'word' && !studiedWordIdsRef.current.has(currentWord.id)) {
+      studiedWordIdsRef.current.add(currentWord.id);
+      recordWordStudied(currentWord.id);
+    }
+  }, [currentWord, phase]);
   const nextWord =
     words.length > 0
       ? currentIndex + 1 < words.length
@@ -115,12 +126,12 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     if (
       !hasPronouncedInitialRef.current &&
       words.length > 0 &&
-      settings.displayMode === 'word_and_timer'
+      effectiveDisplayMode === 'word_and_timer'
     ) {
       hasPronouncedInitialRef.current = true;
       triggerPronounce(words[0]);
     }
-  }, [words, settings.displayMode, triggerPronounce]);
+  }, [words, effectiveDisplayMode, triggerPronounce]);
 
   const advanceToNextWord = useCallback(() => {
     if (currentIndex + 1 < words.length) {
@@ -129,7 +140,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       setPhase('word');
       setWordTimeRemaining(safeInterval);
       setCooldownTimeRemaining(safeCooldown);
-      if (settings.displayMode === 'word_and_timer') {
+      if (effectiveDisplayMode === 'word_and_timer') {
         triggerPronounce(words[nextIdx]);
       }
     } else {
@@ -138,7 +149,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
         setPhase('word');
         setWordTimeRemaining(safeInterval);
         setCooldownTimeRemaining(safeCooldown);
-        if (settings.displayMode === 'word_and_timer') {
+        if (effectiveDisplayMode === 'word_and_timer') {
           triggerPronounce(words[0]);
         }
       } else {
@@ -151,7 +162,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     safeInterval,
     safeCooldown,
     settings.loop,
-    settings.displayMode,
+    effectiveDisplayMode,
     triggerPronounce,
   ]);
 
@@ -162,22 +173,22 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       setPhase('word');
       setWordTimeRemaining(safeInterval);
       setCooldownTimeRemaining(safeCooldown);
-      if (settings.displayMode === 'word_and_timer') {
+      if (effectiveDisplayMode === 'word_and_timer') {
         triggerPronounce(words[prevIdx]);
       }
     } else {
       setWordTimeRemaining(safeInterval);
     }
-  }, [currentIndex, words, safeInterval, safeCooldown, settings.displayMode, triggerPronounce]);
+  }, [currentIndex, words, safeInterval, safeCooldown, effectiveDisplayMode, triggerPronounce]);
 
   const restartCurrentWord = useCallback(() => {
     setPhase('word');
     setWordTimeRemaining(safeInterval);
     setCooldownTimeRemaining(safeCooldown);
-    if (settings.displayMode === 'word_and_timer' && currentWord) {
+    if (effectiveDisplayMode === 'word_and_timer' && currentWord) {
       triggerPronounce(currentWord);
     }
-  }, [safeInterval, safeCooldown, settings.displayMode, triggerPronounce, currentWord]);
+  }, [safeInterval, safeCooldown, effectiveDisplayMode, triggerPronounce, currentWord]);
 
   const sessionSavedRef = useRef(false);
 
@@ -218,7 +229,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     setWordTimeRemaining(safeInterval);
     setCooldownTimeRemaining(safeCooldown);
     setTotalElapsedTime(0);
-    if (words.length > 0 && settings.displayMode === 'word_and_timer') {
+    if (words.length > 0 && effectiveDisplayMode === 'word_and_timer') {
       triggerPronounce(words[0]);
     }
   }, [
@@ -226,7 +237,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     phase,
     safeInterval,
     safeCooldown,
-    settings.displayMode,
+    effectiveDisplayMode,
     words,
     triggerPronounce,
   ]);
@@ -387,7 +398,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const totalProgressPercent = words.length > 0 ? ((currentIndex + 1) / words.length) * 100 : 0;
 
   const isMeaningVisible = useMemo(() => {
-    if (settings.displayMode !== 'word_and_timer' || !settings.showMeaning) return false;
+    if (effectiveDisplayMode !== 'word_and_timer' || !settings.showMeaning) return false;
     if (isManualMeaningRevealed) return true;
 
     const mode = settings.meaningTimingMode || 'immediate';
@@ -404,7 +415,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     }
     return true;
   }, [
-    settings.displayMode,
+    effectiveDisplayMode,
     settings.showMeaning,
     settings.meaningTimingMode,
     settings.meaningDelaySeconds,
@@ -452,10 +463,12 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           <div className="w-24 wagara-divider" aria-hidden="true" />
           <div>
             <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18] tracking-tight">
-              古文単語の稽古 完了
+              {boldOnly ? '試験直前モード 稽古完了' : '古文単語の稽古 完了'}
             </h2>
             <p className="text-xs sm:text-sm text-[#5C544B] mt-1">
-              {isCustomSelection ? '選択した単語' : '指定範囲'}（全 {words.length} 単語）を最後まで走り切りました。
+              {boldOnly
+                ? `太字重要意味（全 ${words.length} 語）を確認し切りました。`
+                : `${isCustomSelection ? '選択した単語' : '指定範囲'}（全 ${words.length} 単語）を最後まで走り切りました。`}
             </p>
           </div>
 
@@ -515,7 +528,12 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           <span className="text-xs font-mono tabular-nums text-[#5C544B]">
             {currentIndex + 1} / {words.length} 語
           </span>
-          {isCustomSelection && (
+          {boldOnly && (
+            <span className="px-2 py-0.5 rounded bg-[#FDF2F0] border border-[#B83B2A]/40 text-[11px] text-[#B83B2A] font-bold whitespace-nowrap">
+              試験直前｜太字限定
+            </span>
+          )}
+          {!boldOnly && isCustomSelection && (
             <span className="hidden sm:inline text-xs text-[#1E3F5A] font-medium">
               ｜ 個別選択
             </span>
@@ -541,7 +559,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
         {/* Audio & Speech Quick Toggles */}
         <div className="flex items-center gap-1.5">
-          {settings.displayMode === 'word_and_timer' && (
+          {effectiveDisplayMode === 'word_and_timer' && (
             <button
               onClick={() => {
                 const next = !isSpeechActive;
@@ -623,11 +641,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 </div>
               </div>
 
-              <div className="h-4 mt-0.5 flex items-center justify-center">
+                <div className="h-4 mt-0.5 flex items-center justify-center">
                 {phase === 'cooldown' && nextWord && (
                   <p className="text-[11px] text-[#5C544B] font-mono leading-none">
                     次: <span className="text-[#1F1B18] font-bold">No. {nextWord.id}</span>
-                    {settings.displayMode === 'word_and_timer' && (
+                    {effectiveDisplayMode === 'word_and_timer' && (
                       <span className="text-[#1E3F5A] ml-1.5 font-sans font-semibold">
                         {nextWord.word}
                         {nextWord.kanji ? `（${nextWord.kanji}）` : ''}
@@ -639,7 +657,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             </div>
 
             {/* CONTENT CARD */}
-            {settings.displayMode === 'timer_only' ? (
+            {effectiveDisplayMode === 'timer_only' ? (
               <div className="w-full wa-card rounded-xl p-4 sm:p-6 flex flex-col items-center text-center">
                 <div className="flex items-center gap-2 text-xs font-mono text-[#6B635B] mb-2">
                   <span>古文単語番号</span>
@@ -761,6 +779,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                           meanings={currentWord.meanings}
                           compact
                           centered
+                          boldOnly={boldOnly}
                         />
                         {settings.showNotes !== false && currentWord.notes && (
                           <p className="text-[11px] text-[#6B635B] leading-snug max-w-lg line-clamp-1">
@@ -907,7 +926,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
               <span className="text-[11px] font-semibold whitespace-nowrap">やり直し</span>
             </button>
 
-            {settings.displayMode === 'word_and_timer' && (
+            {effectiveDisplayMode === 'word_and_timer' && (
               <button
                 onClick={() => speakWord(currentWord.word, currentWord.reading || currentWord.word)}
                 className="flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[#1E3F5A] flex flex-col items-center justify-center transition-colors cursor-pointer"

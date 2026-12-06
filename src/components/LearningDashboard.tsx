@@ -20,11 +20,14 @@ import {
   Volume2,
   Award,
   Sparkles,
+  CalendarCheck,
+  Clock,
 } from 'lucide-react';
 import { WordItem, KOBUN_CHAPTERS } from '../types';
 import { getStoredSessions, getUserProfile, formatDurationShort } from '../utils/history';
 import { getWordBookmarks, getMasteredWords } from '../utils/wordbook';
 import { getGamificationStats } from '../utils/gamification';
+import { getForgettingCurveSummary } from '../utils/forgettingCurve';
 import { POS_LEGEND_ITEMS, getPartOfSpeechInfo } from '../utils/pos';
 import { speakWord } from '../utils/audio';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
@@ -35,6 +38,7 @@ import { DojoMode } from './PracticeDojoScreen';
 interface LearningDashboardProps {
   words: WordItem[];
   onStartFocusWords: (wordIds: number[]) => void;
+  onStartTodayReview10: (target?: 'timer' | DojoMode) => void;
   onStartDojo: (mode: DojoMode) => void;
 }
 
@@ -72,6 +76,7 @@ function buildDailyTrendData(daysCount: 7 | 14) {
 export const LearningDashboard: React.FC<LearningDashboardProps> = ({
   words,
   onStartFocusWords,
+  onStartTodayReview10,
   onStartDojo,
 }) => {
   const [trendRange, setTrendRange] = useState<7 | 14>(7);
@@ -81,6 +86,16 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
   const bookmarks = useMemo(() => getWordBookmarks(), [words]);
   const mastered = useMemo(() => getMasteredWords(), [words]);
   const gameStats = useMemo(() => getGamificationStats(), [words]);
+  const memorySummary = useMemo(
+    () =>
+      getForgettingCurveSummary({
+        words,
+        bookmarks,
+        mastered,
+        missCounts: gameStats.wordMissCounts,
+      }),
+    [words, bookmarks, mastered, gameStats.wordMissCounts]
+  );
 
   const trendData = useMemo(() => buildDailyTrendData(trendRange), [trendRange]);
 
@@ -278,6 +293,71 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
             <span>疾風 {gameStats.bestTimeAttackScore}点</span>
           </div>
         </div>
+      </div>
+
+      {/* Forgetting Curve / Today's Review 10 Card */}
+      <div className="p-4 sm:p-5 rounded-xl bg-gradient-to-br from-[#F0F4F8] via-[#F7F3EA] to-[#FCF9F2] border border-[#1E3F5A]/30 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <CalendarCheck className="w-4 h-4 text-[#1E3F5A]" />
+              <h3 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18]">
+                忘却曲線リマインド・今日の復習タイミング
+              </h3>
+              <span className="px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-mono font-bold">
+                要復習 {memorySummary.dueWords.length}語
+              </span>
+            </div>
+            <p className="text-[11px] text-[#5C544B]">
+              誤答した語や前回学習から復習期日（1日→3日→7日→14日→30日）を迎えた語を自動で優先選出します（期日到来 {memorySummary.overdueCount}語 ／ 学習履歴あり {memorySummary.studiedCount}語）。
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <button
+              type="button"
+              onClick={() => onStartTodayReview10('timer')}
+              disabled={memorySummary.todayReview10.length === 0}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#1E3F5A] hover:bg-[#173248] disabled:opacity-45 text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              <span>今日の復習10語（タイマー）</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onStartTodayReview10('select')}
+              disabled={memorySummary.todayReview10.length < 4}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#1E3F5A]/40 bg-[#FCF9F2] hover:bg-[#EFE8D8] disabled:opacity-45 text-[#1E3F5A] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>今日の復習10語（道場）</span>
+            </button>
+          </div>
+        </div>
+
+        {memorySummary.todayReview10.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {memorySummary.todayReview10.map(w => {
+              const prio = memorySummary.prioritiesById[w.id];
+              return (
+                <div
+                  key={w.id}
+                  className={`px-2.5 py-1 rounded-lg border text-[11px] flex items-center gap-1.5 ${
+                    prio?.isDue
+                      ? 'bg-[#FDF2F0] border-[#B83B2A]/35 text-[#8C2A1C]'
+                      : 'bg-[#FCF9F2] border-[#DDD4C0] text-[#1F1B18]'
+                  }`}
+                >
+                  <span className="font-mono text-[10px] opacity-75">No.{w.id}</span>
+                  <span className="font-mincho font-bold">{w.word}</span>
+                  {prio?.reasonLabel && (
+                    <span className="text-[10px] opacity-80">({prio.reasonLabel})</span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Two Recharts Visualizations */}

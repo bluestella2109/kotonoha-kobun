@@ -485,7 +485,7 @@ export async function writeWordToGoogleSheet(params: {
   const meaningCell =
     entriesForWrite.length > 0
       ? serializeMeaningEntries(entriesForWrite)
-      : (word.meaning || '').replace(/\*\*/g, '').trim();
+      : stripMeaningMarkers(word.meaning || '');
   const relatedCell = serializeRelatedForms(word.relatedForms || []);
 
   const rowValues = [

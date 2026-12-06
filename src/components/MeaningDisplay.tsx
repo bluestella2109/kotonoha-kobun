@@ -8,6 +8,7 @@ interface MeaningDisplayProps {
   compact?: boolean;
   centered?: boolean;
   inline?: boolean;
+  boldOnly?: boolean;
 }
 
 export const MeaningDisplay: React.FC<MeaningDisplayProps> = ({
@@ -16,11 +17,25 @@ export const MeaningDisplay: React.FC<MeaningDisplayProps> = ({
   compact = false,
   centered = false,
   inline = false,
+  boldOnly = false,
 }) => {
-  const list =
+  const rawList =
     meanings && meanings.length > 0 ? meanings : parseMeaningEntries(meaning);
 
-  if (list.length === 0) {
+  const cleanedList = rawList
+    .map(entry => ({
+      ...entry,
+      text: stripMeaningMarkers(entry.text || ''),
+    }))
+    .filter(entry => entry.text.length > 0)
+    .map((entry, idx) => ({ entry, originalIndex: idx }));
+
+  const boldFiltered = boldOnly
+    ? cleanedList.filter(item => Boolean(item.entry.isBold))
+    : cleanedList;
+  const displayList = boldFiltered.length > 0 ? boldFiltered : cleanedList;
+
+  if (displayList.length === 0) {
     return (
       <span className="text-[#5C544B]">{stripMeaningMarkers(meaning || '')}</span>
     );
@@ -29,17 +44,17 @@ export const MeaningDisplay: React.FC<MeaningDisplayProps> = ({
   if (inline) {
     return (
       <span className={compact ? 'text-xs leading-snug' : 'text-xs sm:text-sm leading-snug'}>
-        {list.map((entry, idx) => (
+        {displayList.map(({ entry, originalIndex }, idx) => (
           <span
-            key={idx}
+            key={`${originalIndex}-${idx}`}
             className={`${idx > 0 ? 'ml-2' : ''} ${
               entry.isBold ? 'font-bold text-[#1F1B18]' : 'font-normal text-[#3B332C]'
             }`}
           >
             <span className="text-[#B83B2A] font-semibold mr-0.5">
-              {getCircledNumber(idx)}
+              {getCircledNumber(originalIndex)}
             </span>
-            <span>{stripMeaningMarkers(entry.text)}</span>
+            <span>{entry.text}</span>
           </span>
         ))}
       </span>
@@ -52,9 +67,9 @@ export const MeaningDisplay: React.FC<MeaningDisplayProps> = ({
         centered ? 'justify-center text-center' : 'justify-start text-left'
       } ${compact ? 'text-xs sm:text-sm' : 'text-xs sm:text-sm'}`}
     >
-      {list.map((entry, idx) => (
+      {displayList.map(({ entry, originalIndex }, idx) => (
         <span
-          key={idx}
+          key={`${originalIndex}-${idx}`}
           className={`inline-flex items-baseline gap-1 leading-snug ${
             entry.isBold
               ? 'font-bold text-[#1F1B18]'
@@ -62,9 +77,9 @@ export const MeaningDisplay: React.FC<MeaningDisplayProps> = ({
           }`}
         >
           <span className="text-[#B83B2A] font-semibold shrink-0">
-            {getCircledNumber(idx)}
+            {getCircledNumber(originalIndex)}
           </span>
-          <span>{stripMeaningMarkers(entry.text)}</span>
+          <span>{entry.text}</span>
         </span>
       ))}
     </div>
