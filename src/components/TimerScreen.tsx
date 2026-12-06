@@ -29,6 +29,7 @@ import confetti from 'canvas-confetti';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
 import { UmeBlossomSvg } from './JapaneseDecorations';
+import { SiteLogo } from './SiteLogo';
 
 interface TimerScreenProps {
   words: WordItem[];
@@ -416,7 +417,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     return (
       <div className="fixed inset-0 h-[100dvh] overflow-hidden washi-canvas text-[#1F1B18] flex flex-col items-center justify-center p-6 select-none z-50">
         <div className="w-full max-w-md wa-card rounded-xl p-8 flex flex-col items-center text-center space-y-4">
-          <BookOpen className="w-10 h-10 text-[#9E9382]" />
+          <SiteLogo className="w-12 h-12" />
           <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">
             学習対象の古文単語がありません
           </h2>
@@ -502,7 +503,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     <div className="fixed inset-0 h-[100dvh] washi-canvas text-[#1F1B18] flex flex-col justify-between select-none overflow-hidden">
       {/* Compact Top Header */}
       <header className="shrink-0 px-3 sm:px-6 py-2 flex items-center justify-between border-b border-[#D4CBB8] bg-[#FCF9F2]/95 backdrop-blur-sm z-20">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <button
             onClick={handleExitWithSave}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] text-[#5C544B] hover:text-[#1F1B18] hover:bg-[#EFE8D8] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
@@ -510,6 +511,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             <X className="w-3.5 h-3.5" />
             <span>終了</span>
           </button>
+          <SiteLogo className="w-7 h-7" />
           <span className="text-xs font-mono tabular-nums text-[#5C544B]">
             {currentIndex + 1} / {words.length} 語
           </span>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, User, Check, Dices } from 'lucide-react';
 import { getUserProfile, updateUserNickname } from '../utils/history';
+import { SiteLogo } from './SiteLogo';
 
 const NICKNAME_SUGGESTIONS = [
   '古文単語マスター',
@@ -70,9 +71,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5DEC9] bg-[#F5F0E6]">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-md bg-[#B83B2A] text-[#FCF9F2] flex items-center justify-center">
-              <User className="w-4 h-4" />
-            </div>
+            <SiteLogo className="w-8 h-8" />
             <div>
               <h2 className="font-mincho text-base font-bold text-[#1F1B18]">学習者名の登録・変更</h2>
               <p className="text-xs text-[#6B635B]">学習記録に記されるお名前です</p>

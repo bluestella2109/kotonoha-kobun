@@ -67,6 +67,7 @@ import { MeaningListEditor } from './MeaningListEditor';
 import { RelatedFormsEditor } from './RelatedFormsEditor';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { SiteLogo } from './SiteLogo';
 
 type EditorTabId = 'words' | 'gas_sync' | 'system';
 
@@ -449,6 +450,7 @@ export const EditorPage: React.FC<EditorPageProps> = ({
               <ArrowLeft className="w-4 h-4" />
               <span>ホームへ</span>
             </button>
+            <SiteLogo className="w-8 h-8" />
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">

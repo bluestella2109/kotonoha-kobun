@@ -208,7 +208,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <img
               src={logoSrc || DEFAULT_LOGO_PATH}
               alt="ことのは時計ロゴ"
-              className="w-7 h-7 rounded-md object-cover border border-[#D4CBB8]"
+              className="w-8 h-8 object-contain bg-transparent shrink-0 drop-shadow-xs"
             />
             <h2 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
               詳細設定

@@ -49,7 +49,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
             <img
               src={logoSrc || DEFAULT_LOGO_PATH}
               alt="ことのは時計ロゴ"
-              className="w-8 h-8 object-contain bg-transparent hidden sm:block shrink-0 drop-shadow-xs"
+              className="w-7 h-7 sm:w-8 sm:h-8 object-contain bg-transparent shrink-0 drop-shadow-xs"
             />
             <h1 className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] truncate">
               学習分析・苦手傾向

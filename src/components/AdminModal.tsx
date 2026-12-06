@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, KeyRound, Shield, ArrowRight } from 'lucide-react';
 import { loginAdmin } from '../utils/admin';
 import { UmeBlossomSvg } from './JapaneseDecorations';
+import { SiteLogo } from './SiteLogo';
 
 interface AdminModalProps {
   isOpen: boolean;
@@ -43,9 +44,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5DEC9] bg-[#F5F0E6]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#B83B2A] border border-[#8C2A1C] text-[#FCF9F2] flex items-center justify-center">
-              <Shield className="w-4 h-4" />
-            </div>
+            <SiteLogo className="w-8 h-8" />
             <div>
               <h2 className="font-mincho text-base font-bold text-[#1F1B18]">
                 管理者・編集者ログイン

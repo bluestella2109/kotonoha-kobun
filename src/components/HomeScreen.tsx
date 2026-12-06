@@ -35,6 +35,7 @@ import {
 import { PWAInstallButton } from './PWAInstallButton';
 import { UmeBlossomSvg, KumoCloudSvg } from './JapaneseDecorations';
 import { DojoMode } from './PracticeDojoScreen';
+import { SiteLogo } from './SiteLogo';
 import heroUmeTreeImg from '../assets/images/hero_ume_tree_1796548776759.jpg';
 
 interface HomeScreenProps {
@@ -200,7 +201,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <div className="space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-[#E5DEC9]">
                 <div className="flex items-center gap-2">
-                  <UmeBlossomSvg className="w-5 h-5 animate-wa-ume" />
+                  <SiteLogo className="w-7 h-7" />
                   <span className="font-mincho font-bold text-base text-[#1F1B18]">お品書き</span>
                 </div>
                 <button
@@ -738,7 +739,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <span>設定</span>
             </span>
           </div>
-          <span className="text-[11px]">第1〜7章（No.1〜380）｜ ことのは時計 古文単語学習</span>
+          <div className="flex items-center gap-2">
+            <SiteLogo className="w-5 h-5" />
+            <span className="text-[11px]">第1〜7章（No.1〜380）｜ ことのは時計 古文単語学習</span>
+          </div>
         </div>
       </footer>
     </div>

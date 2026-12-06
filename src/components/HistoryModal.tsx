@@ -31,6 +31,7 @@ import {
   getStampCollection,
 } from '../utils/gamification';
 import { UmeBlossomSvg } from './JapaneseDecorations';
+import { SiteLogo } from './SiteLogo';
 
 interface HistoryModalProps {
   isOpen: boolean;
@@ -152,9 +153,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-[#E5DEC9] bg-[#F5F0E6]">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#1F1B18] text-[#FCF9F2] flex items-center justify-center shrink-0">
-              <History className="w-5 h-5" />
-            </div>
+            <SiteLogo className="w-9 h-9" />
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">

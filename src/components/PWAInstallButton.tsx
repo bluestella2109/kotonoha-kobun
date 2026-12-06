@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Download, Share, PlusSquare, Smartphone, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { getSiteLogoSrc } from '../utils/logo';
+import { SiteLogo } from './SiteLogo';
 
 export const PWAInstallButton: React.FC = () => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
@@ -42,11 +42,7 @@ export const PWAInstallButton: React.FC = () => {
           <div className="w-full max-w-sm bg-[#FCF9F2] border border-[#D4CBB8] rounded-xl shadow-2xl overflow-hidden text-[#1F1B18]">
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E5DEC9] bg-[#F5F0E6]">
               <div className="flex items-center gap-2.5">
-                <img
-                  src={getSiteLogoSrc()}
-                  alt="ことのは時計ロゴ"
-                  className="w-7 h-7 rounded-md object-cover border border-[#D4CBB8]"
-                />
+                <SiteLogo className="w-8 h-8" />
                 <h3 className="font-mincho text-sm font-bold">iPad・iPhone ホーム画面に追加</h3>
               </div>
               <button
@@ -61,7 +57,7 @@ export const PWAInstallButton: React.FC = () => {
             <div className="p-5 space-y-4 text-xs leading-relaxed text-[#5C544B]">
               <div className="flex items-center gap-3 p-3 rounded-lg bg-[#F5F0E6] border border-[#DDD4C0]">
                 <img
-                  src="/apple-touch-icon.png"
+                  src="/apple-touch-icon-v3.png"
                   alt="アプリアイコン"
                   className="w-12 h-12 rounded-xl border border-[#D4CBB8] shadow-xs shrink-0"
                 />

@@ -38,6 +38,7 @@ import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '.
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
 import { UmeBlossomSvg } from './JapaneseDecorations';
+import { SiteLogo } from './SiteLogo';
 
 export type DojoMode = 'select' | 'quiz' | 'timeattack' | 'memory' | 'flashcard';
 
@@ -704,6 +705,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
             <ArrowLeft className="w-4 h-4" />
             <span className="hidden sm:inline">ホーム</span>
           </button>
+          <SiteLogo className="w-7 h-7 sm:w-8 sm:h-8" />
           {mode !== 'select' && (
             <button
               type="button"
@@ -719,7 +721,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
         {/* 4-Mode Switcher or Hub Title */}
         {mode === 'select' ? (
           <div className="flex items-center gap-2 font-mincho font-bold text-sm sm:text-base text-[#1F1B18]">
-            <UmeBlossomSvg className="w-5 h-5 animate-wa-ume" petalColor="#B83B2A" />
             <span>ゲーム道場（四つの稽古）</span>
           </div>
         ) : (

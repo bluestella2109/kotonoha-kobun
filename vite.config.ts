@@ -12,11 +12,15 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
-          'logo.png',
+          'favicon.ico',
+          'logo-v3.png',
+          'favicon-32x32-v3.png',
+          'apple-touch-icon-v3.png',
           'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
+          'pwa-192x192-v3.png',
+          'pwa-512x512-v3.png',
+          'pwa-maskable-512x512-v3.png',
+          'assets/aistudio/___1___1__fdf016a6.png',
         ],
         manifest: {
           id: '/',
@@ -31,19 +35,19 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/pwa-192x192-v3.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/pwa-512x512-v3.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/pwa-maskable-512x512-v3.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',

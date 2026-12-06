@@ -7,6 +7,7 @@ import {
   isPublishedWebOnlyUrl,
 } from '../utils/googleSheets';
 import { formatMeaningsPlain, parseMeaningEntries } from '../utils/meaning';
+import { SiteLogo } from './SiteLogo';
 
 interface SheetWriteConfirmModalProps {
   isOpen: boolean;
@@ -77,9 +78,7 @@ export const SheetWriteConfirmModal: React.FC<SheetWriteConfirmModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#E5DEC9] bg-[#F5F0E6]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-md bg-[#2F5D46] text-[#FCF9F2] flex items-center justify-center">
-              <FileSpreadsheet className="w-4 h-4" />
-            </div>
+            <SiteLogo className="w-8 h-8" />
             <div>
               <h3 className="font-mincho text-base font-bold text-[#1F1B18]">
                 Googleスプレッドシートへ{actionLabel}しますか？
