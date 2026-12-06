@@ -144,54 +144,67 @@ export function recordFlashcardReviewed(count: number): GamificationStats {
   return next;
 }
 
+const CELEBRATED_RANK_KEY = 'kobuntimer_celebrated_rank_level_v1';
+
 export interface JapaneseRankInfo {
   level: number;
   title: string;
   sealText: string;
   subtitle: string;
   nextRequirement: string;
+  nextRankTitle: string | null;
   progressPct: number;
+  score: number;
 }
 
-const RANKS: Array<{
+export const RANKS: Array<{
   level: number;
   title: string;
   sealText: string;
   subtitle: string;
   minScore: number;
 }> = [
-  { level: 1, title: '初学・門人', sealText: '門', subtitle: '古文の扉を開いたばかり', minScore: 0 },
-  { level: 2, title: '言の葉・詠み手', sealText: '詠', subtitle: '古典の韻律が馴染み始める', minScore: 25 },
-  { level: 3, title: '風雅・雅士', sealText: '雅', subtitle: '多義語や品詞も自在に読み解く', minScore: 75 },
-  { level: 4, title: '古学・博士', sealText: '博', subtitle: '古典世界の教養を深く身につけた', minScore: 160 },
-  { level: 5, title: '伝承・師範', sealText: '師', subtitle: '古文単語を意のままに操る実力者', minScore: 280 },
-  { level: 6, title: '奥義・大師範', sealText: '極', subtitle: '古典を究めし最高位の学び手', minScore: 450 },
+  { level: 1, title: '入門・門人', sealText: '門', subtitle: '古文の扉を開き、学び始めたばかり', minScore: 0 },
+  { level: 2, title: '初段', sealText: '初', subtitle: '基礎の単語と韻律が身につき始める', minScore: 20 },
+  { level: 3, title: '二段', sealText: '弐', subtitle: '多義語や品詞の見分けが安定する', minScore: 55 },
+  { level: 4, title: '三段', sealText: '参', subtitle: '連勝を重ね古典の読解力が高まる', minScore: 110 },
+  { level: 5, title: '師範代', sealText: '代', subtitle: '難解な古語も自在に読み解く実力者', minScore: 190 },
+  { level: 6, title: '師範', sealText: '師', subtitle: '古典世界の教養を極めし伝承者', minScore: 300 },
+  { level: 7, title: '奥義・大師範', sealText: '極', subtitle: '全古文単語を統べる最高位の達人', minScore: 450 },
 ];
 
 export function getJapaneseRank(
   masteredCount: number,
   totalStudySeconds: number,
   streakDays: number,
-  bestKarutaCombo = 0
+  bestKarutaCombo = 0,
+  totalWordsLearned = 0
 ): JapaneseRankInfo {
   const studyMinutes = Math.floor(totalStudySeconds / 60);
-  const score = masteredCount * 2 + studyMinutes + streakDays * 5 + bestKarutaCombo * 2;
+  const score =
+    Math.max(0, totalWordsLearned) * 1 +
+    Math.max(0, masteredCount) * 3 +
+    Math.max(0, bestKarutaCombo) * 4 +
+    Math.max(0, studyMinutes) +
+    Math.max(0, streakDays) * 5;
 
   let current = RANKS[0];
-  let nextRank = RANKS[1];
+  let nextRank: (typeof RANKS)[number] | null = RANKS[1];
 
   for (let i = 0; i < RANKS.length; i++) {
     if (score >= RANKS[i].minScore) {
       current = RANKS[i];
-      nextRank = RANKS[i + 1] || RANKS[i];
+      nextRank = RANKS[i + 1] || null;
     }
   }
 
-  if (current.level === RANKS[RANKS.length - 1].level) {
+  if (!nextRank || current.level === RANKS[RANKS.length - 1].level) {
     return {
       ...current,
+      nextRankTitle: null,
       nextRequirement: '最高位「奥義・大師範」に到達しました',
       progressPct: 100,
+      score,
     };
   }
 
@@ -201,9 +214,32 @@ export function getJapaneseRank(
 
   return {
     ...current,
+    nextRankTitle: nextRank.title,
     nextRequirement: `次の段位「${nextRank.title}」まであと ${Math.max(1, nextRank.minScore - score)} 精進`,
     progressPct,
+    score,
   };
+}
+
+export function getLastCelebratedRankLevel(): number {
+  try {
+    const raw = localStorage.getItem(CELEBRATED_RANK_KEY);
+    if (raw) {
+      const n = Number(raw);
+      if (Number.isFinite(n) && n >= 1) return n;
+    }
+  } catch {
+    // ignore
+  }
+  return 1;
+}
+
+export function setLastCelebratedRankLevel(level: number): void {
+  try {
+    localStorage.setItem(CELEBRATED_RANK_KEY, String(level));
+  } catch {
+    // ignore
+  }
 }
 
 export interface StampBadge {

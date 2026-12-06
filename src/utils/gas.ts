@@ -2,6 +2,8 @@ import { WordItem } from '../types';
 import {
   parseMeaningEntries,
   serializeMeaningEntries,
+  formatMeaningsPlain,
+  mergeLocalBoldFlags,
   parseRelatedForms,
   serializeRelatedForms,
 } from './meaning';
@@ -111,14 +113,18 @@ function normalizeGasRows(rows: GasWordRow[]): WordItem[] {
     const notes = String(row.notes || '').trim();
     const relatedRaw = String(row.relatedForms ?? row.related ?? '').trim();
 
+    const parsedMeanings = mergeLocalBoldFlags(id, parseMeaningEntries(meaning));
+    const cleanMeaning =
+      formatMeaningsPlain(parsedMeanings) || meaning.replace(/\*\*/g, '').trim();
+
     words.push({
       id,
       word: wordText,
       kanji,
       partOfSpeech,
       conjugation,
-      meaning: meaning || '（意味未入力）',
-      meanings: parseMeaningEntries(meaning),
+      meaning: cleanMeaning || '（意味未入力）',
+      meanings: parsedMeanings,
       notes,
       relatedForms: parseRelatedForms(relatedRaw),
       reading: wordText,
@@ -179,10 +185,14 @@ export async function fetchWordsFromGas(gasUrl: string): Promise<{
 }
 
 function serializeWordPayload(word: WordItem) {
-  const meaningCell =
+  const entries =
     word.meanings && word.meanings.length > 0
-      ? serializeMeaningEntries(word.meanings)
-      : word.meaning;
+      ? word.meanings
+      : parseMeaningEntries(word.meaning);
+  const meaningCell =
+    entries.length > 0
+      ? serializeMeaningEntries(entries)
+      : (word.meaning || '').replace(/\*\*/g, '').trim();
   const relatedCell = serializeRelatedForms(word.relatedForms || []);
 
   return {

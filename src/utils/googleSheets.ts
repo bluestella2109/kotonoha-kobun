@@ -3,6 +3,8 @@ import { parseCsv, setCachedKobunWords, setLatestRawCsvText } from './csv';
 import {
   parseMeaningEntries,
   serializeMeaningEntries,
+  formatMeaningsPlain,
+  mergeLocalBoldFlags,
   parseRelatedForms,
   serializeRelatedForms,
 } from './meaning';
@@ -380,14 +382,18 @@ export async function fetchAuthorizedGoogleSheetWords(params: {
     const notes = (row[6] || '').trim();
     const relatedRaw = (row[7] || '').trim();
 
+    const parsedMeanings = mergeLocalBoldFlags(id, parseMeaningEntries(meaning));
+    const cleanMeaning =
+      formatMeaningsPlain(parsedMeanings) || meaning.replace(/\*\*/g, '').trim();
+
     words.push({
       id,
       word: c1,
       kanji,
       partOfSpeech,
       conjugation,
-      meaning: meaning || '（意味未入力）',
-      meanings: parseMeaningEntries(meaning),
+      meaning: cleanMeaning || '（意味未入力）',
+      meanings: parsedMeanings,
       notes,
       relatedForms: parseRelatedForms(relatedRaw),
       reading: c1,
@@ -471,10 +477,14 @@ export async function writeWordToGoogleSheet(params: {
     );
   }
 
-  const meaningCell =
+  const entriesForWrite =
     word.meanings && word.meanings.length > 0
-      ? serializeMeaningEntries(word.meanings)
-      : word.meaning;
+      ? word.meanings
+      : parseMeaningEntries(word.meaning);
+  const meaningCell =
+    entriesForWrite.length > 0
+      ? serializeMeaningEntries(entriesForWrite)
+      : (word.meaning || '').replace(/\*\*/g, '').trim();
   const relatedCell = serializeRelatedForms(word.relatedForms || []);
 
   const rowValues = [

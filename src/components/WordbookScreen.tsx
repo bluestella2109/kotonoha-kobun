@@ -354,14 +354,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             showMobileFilter ? 'flex' : 'hidden md:flex'
           }`}
         >
-          <div className="relative flex-1 max-w-md">
+          <div className="relative w-full md:w-auto shrink-0">
             <Search className="w-4 h-4 text-[#6B635B] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="単語・漢字・品詞・意味・番号で検索..."
-              className="w-full h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg pl-9 pr-8 text-xs sm:text-sm text-[#1F1B18] placeholder-[#8C8378] focus:outline-none focus:border-[#1E3F5A] transition-colors"
+              style={{ width: '400px', maxWidth: '100%' }}
+              className="h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg pl-9 pr-8 text-xs sm:text-sm text-[#1F1B18] placeholder-[#8C8378] focus:outline-none focus:border-[#1E3F5A] transition-colors"
             />
             {searchQuery && (
               <button

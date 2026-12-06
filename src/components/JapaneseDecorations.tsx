@@ -209,8 +209,8 @@ export const WaTouchRippleLayer: React.FC = () => {
 };
 
 /**
- * 梅の花が舞い散る「梅吹雪」＆スクロール連動「瑞雲」背景装飾レイヤー
- * テキスト操作やクリックを邪魔しない背面専用レイヤー（pointer-events-none）
+ * 梅の花が舞い散る「梅吹雪」＆スクロール連動「瑞雲」前面演出レイヤー
+ * テキスト操作やクリックを一切妨げない前面専用レイヤー（z-[90] + pointer-events-none）
  */
 export const WaAmbientBackdrop: React.FC = () => {
   const [scrollY, setScrollY] = useState(0);
@@ -236,17 +236,17 @@ export const WaAmbientBackdrop: React.FC = () => {
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+      className="pointer-events-none fixed inset-0 z-[90] overflow-hidden select-none"
       aria-hidden="true"
     >
-      {/* 梅吹雪：画面全体を優雅に舞い落ちる梅花と花びら */}
+      {/* 梅吹雪：すべての画面の前面で優雅に舞い落ちる梅花と花びら */}
       {FALLING_UME_SPECS.map(spec => (
         <div
           key={spec.id}
           style={{
             left: `${spec.leftPct}%`,
             top: 0,
-            opacity: spec.opacity,
+            opacity: Math.min(0.75, spec.opacity + 0.16),
             animationDuration: `${spec.durationSec}s`,
             animationDelay: `${spec.delaySec}s`,
           }}
@@ -264,27 +264,27 @@ export const WaAmbientBackdrop: React.FC = () => {
 
       {/* 左上の瑞雲＋梅 */}
       <div
-        className="absolute top-14 -left-4 opacity-80 animate-wa-cloud"
+        className="absolute top-14 -left-6 opacity-55 animate-wa-cloud"
         style={{ transform: `translate3d(${cloudShift}px, ${-cloudShift * 0.25}px, 0)` }}
       >
         <KumoCloudSvg className="w-36 sm:w-48 h-14 text-[#8C7B65]" />
       </div>
       <div
-        className="absolute top-20 left-3 sm:left-6 animate-wa-ume opacity-45"
+        className="absolute top-20 left-2 sm:left-5 animate-wa-ume opacity-55"
         style={{ transform: `translate3d(0, ${petalShift * 0.3}px, 0) rotate(${rotateDeg}deg)` }}
       >
-        <UmeBlossomSvg className="w-7 h-7 sm:w-9 sm:h-9" petalColor="#D97683" />
+        <UmeBlossomSvg className="w-6 h-6 sm:w-8 sm:h-8" petalColor="#D97683" />
       </div>
 
       {/* 右上の瑞雲＋小梅 */}
       <div
-        className="absolute top-20 -right-6 opacity-75 animate-wa-cloud-reverse"
+        className="absolute top-20 -right-8 opacity-50 animate-wa-cloud-reverse"
         style={{ transform: `translate3d(${-cloudShift}px, ${cloudShift * 0.2}px, 0)` }}
       >
         <KumoCloudSvg className="w-40 sm:w-52 h-14 text-[#1E3F5A]" color="#1E3F5A" />
       </div>
       <div
-        className="hidden sm:block absolute top-28 right-8 animate-wa-ume opacity-35"
+        className="hidden sm:block absolute top-28 right-5 animate-wa-ume opacity-45"
         style={{
           animationDelay: '150ms',
           transform: `translate3d(0, ${petalShift * 0.45}px, 0) rotate(${-rotateDeg}deg)`,
@@ -295,16 +295,16 @@ export const WaAmbientBackdrop: React.FC = () => {
 
       {/* 下部コーナーの雲文様 */}
       <div
-        className="hidden md:block absolute bottom-10 -left-4 opacity-60 animate-wa-cloud"
+        className="hidden md:block absolute bottom-6 -left-6 opacity-45 animate-wa-cloud"
         style={{ transform: `translate3d(${cloudShift * 0.5}px, 0, 0)` }}
       >
         <KumoCloudSvg className="w-44 h-14" color="#B83B2A" />
       </div>
       <div
-        className="absolute bottom-14 right-4 sm:right-10 opacity-30"
+        className="absolute bottom-8 right-3 sm:right-8 opacity-45"
         style={{ transform: `translate3d(0, ${-petalShift * 0.25}px, 0) rotate(${rotateDeg * 1.2}deg)` }}
       >
-        <UmeBlossomSvg className="w-8 h-8" petalColor="#C85564" />
+        <UmeBlossomSvg className="w-7 h-7 sm:w-8 sm:h-8" petalColor="#C85564" />
       </div>
     </div>
   );

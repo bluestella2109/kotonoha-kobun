@@ -20,7 +20,7 @@ export const MeaningDisplay: React.FC<MeaningDisplayProps> = ({
 
   if (list.length === 0) {
     return (
-      <span className="text-[#5C544B]">{meaning}</span>
+      <span className="text-[#5C544B]">{(meaning || '').replace(/\*\*/g, '')}</span>
     );
   }
 
@@ -42,7 +42,7 @@ export const MeaningDisplay: React.FC<MeaningDisplayProps> = ({
           <span className="text-[#B83B2A] font-semibold shrink-0">
             {getCircledNumber(idx)}
           </span>
-          <span>{entry.text}</span>
+          <span>{entry.text.replace(/\*\*/g, '')}</span>
         </span>
       ))}
     </div>

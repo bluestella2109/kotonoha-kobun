@@ -1,0 +1,786 @@
+import React, { useMemo, useState, useEffect } from 'react';
+import {
+  ArrowLeft,
+  Play,
+  Settings,
+  Clock,
+  Eye,
+  Volume2,
+  VolumeX,
+  RotateCw,
+  Sparkles,
+  AlertTriangle,
+  ArrowRightLeft,
+  Layers,
+  Hash,
+  BookOpen,
+  Zap,
+  Grid2x2,
+} from 'lucide-react';
+import { TimerSettings, WordItem, ScreenDisplayMode, KOBUN_CHAPTERS } from '../types';
+import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
+import { getDailyOmikujiWord } from '../utils/gamification';
+import { speakWord } from '../utils/audio';
+import { PartOfSpeechBadge } from './PartOfSpeechBadge';
+import { MeaningDisplay } from './MeaningDisplay';
+import { UmeBlossomSvg } from './JapaneseDecorations';
+import { DojoMode } from './PracticeDojoScreen';
+
+interface StudyConsolePageProps {
+  settings: TimerSettings;
+  words: WordItem[];
+  onBackToHome: () => void;
+  onStart: () => void;
+  onStartDojo: (mode: DojoMode) => void;
+  onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
+  onOpenWordbook: () => void;
+  onQuickIntervalChange: (sec: number) => void;
+  onQuickRangeChange: (start: number, end: number) => void;
+  onDisplayModeChange: (mode: ScreenDisplayMode) => void;
+  onToggleSpeech: () => void;
+  isSyncingSheet?: boolean;
+  hasCustomSheetUrl?: boolean;
+  onSyncSheet?: () => void;
+}
+
+export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
+  settings,
+  words,
+  onBackToHome,
+  onStart,
+  onStartDojo,
+  onOpenSettings,
+  onOpenWordbook,
+  onQuickIntervalChange,
+  onQuickRangeChange,
+  onDisplayModeChange,
+  onToggleSpeech,
+  isSyncingSheet,
+  hasCustomSheetUrl,
+  onSyncSheet,
+}) => {
+  const [logoSrc, setLogoSrc] = useState<string>(() => getSiteLogoSrc());
+  const [omikujiRevealed, setOmikujiRevealed] = useState(false);
+
+  const [rangeStartInput, setRangeStartInput] = useState<string>(String(settings.rangeStart));
+  const [rangeEndInput, setRangeEndInput] = useState<string>(String(settings.rangeEnd));
+  const [rangePickerTab, setRangePickerTab] = useState<'chapter' | 'slice'>('chapter');
+
+  useEffect(() => {
+    setRangeStartInput(String(settings.rangeStart));
+    setRangeEndInput(String(settings.rangeEnd));
+  }, [settings.rangeStart, settings.rangeEnd]);
+
+  useEffect(() => {
+    const updateLogo = () => setLogoSrc(getSiteLogoSrc());
+    window.addEventListener('kobuntimer:logo-updated', updateLogo);
+    return () => window.removeEventListener('kobuntimer:logo-updated', updateLogo);
+  }, []);
+
+  const totalWords = words.length;
+  const maxWordId = words.length > 0 ? Math.max(...words.map(w => w.id)) : 0;
+  const maxAllowedId = Math.max(380, maxWordId);
+
+  const rangeValidation = useMemo(() => {
+    const rawStart = rangeStartInput.trim();
+    const rawEnd = rangeEndInput.trim();
+
+    if (!rawStart || !rawEnd) {
+      return {
+        isValid: false,
+        error: '開始番号と終了番号の両方を入力してください。',
+      };
+    }
+
+    const start = Number(rawStart);
+    const end = Number(rawEnd);
+
+    if (
+      !Number.isFinite(start) ||
+      !Number.isInteger(start) ||
+      !Number.isFinite(end) ||
+      !Number.isInteger(end)
+    ) {
+      return {
+        isValid: false,
+        error: '番号は半角の整数値で入力してください。',
+      };
+    }
+
+    if (start < 1) {
+      return {
+        isValid: false,
+        error: `開始番号（${start}）は 1 以上を指定してください。`,
+        canClamp: true,
+      };
+    }
+
+    if (end > maxAllowedId) {
+      return {
+        isValid: false,
+        error: `終了番号（${end}）が最大番号（${maxAllowedId}）を超えています。1〜${maxAllowedId}の範囲で指定してください。`,
+        canClamp: true,
+      };
+    }
+
+    if (start > end) {
+      return {
+        isValid: false,
+        error: `開始番号（No.${start}）が終了番号（No.${end}）より大きくなっています。`,
+        canSwap: true,
+      };
+    }
+
+    return {
+      isValid: true,
+      error: null,
+      startNum: start,
+      endNum: end,
+    };
+  }, [rangeStartInput, rangeEndInput, maxAllowedId]);
+
+  const matchedWordsInRange = useMemo(() => {
+    if (
+      !rangeValidation.isValid ||
+      rangeValidation.startNum === undefined ||
+      rangeValidation.endNum === undefined
+    ) {
+      return 0;
+    }
+    return words.filter(
+      w => w.id >= rangeValidation.startNum! && w.id <= rangeValidation.endNum!
+    ).length;
+  }, [words, rangeValidation]);
+
+  const totalSec = matchedWordsInRange * (settings.intervalSeconds + settings.cooldownSeconds);
+  const estMin = Math.floor(totalSec / 60);
+  const estSec = Math.round(totalSec % 60);
+
+  const dailyWord = useMemo(() => getDailyOmikujiWord(words), [words]);
+
+  const chapterCounts = useMemo(() => {
+    return KOBUN_CHAPTERS.map(ch => ({
+      ...ch,
+      count: words.filter(w => w.id >= ch.start && w.id <= ch.end).length,
+    }));
+  }, [words]);
+
+  const quickSlices = useMemo(() => {
+    const slices: Array<{ label: string; s: number; e: number }> = [
+      { label: '1〜20', s: 1, e: 20 },
+      { label: '1〜46', s: 1, e: 46 },
+      { label: '1〜100', s: 1, e: 100 },
+      { label: '1〜200', s: 1, e: 200 },
+      { label: '全380語', s: 1, e: maxAllowedId },
+    ];
+    if (maxWordId > 0) {
+      slices.unshift({ label: `収録(${maxWordId}迄)`, s: 1, e: maxWordId });
+    }
+    return slices;
+  }, [maxWordId, maxAllowedId]);
+
+  const handleStartInputChange = (val: string) => {
+    setRangeStartInput(val);
+    const parsedStart = Number(val.trim());
+    const parsedEnd = Number(rangeEndInput.trim());
+    if (
+      val.trim() !== '' &&
+      Number.isInteger(parsedStart) &&
+      Number.isInteger(parsedEnd) &&
+      parsedStart >= 1 &&
+      parsedEnd <= maxAllowedId &&
+      parsedStart <= parsedEnd
+    ) {
+      onQuickRangeChange(parsedStart, parsedEnd);
+    }
+  };
+
+  const handleEndInputChange = (val: string) => {
+    setRangeEndInput(val);
+    const parsedStart = Number(rangeStartInput.trim());
+    const parsedEnd = Number(val.trim());
+    if (
+      val.trim() !== '' &&
+      Number.isInteger(parsedStart) &&
+      Number.isInteger(parsedEnd) &&
+      parsedStart >= 1 &&
+      parsedEnd <= maxAllowedId &&
+      parsedStart <= parsedEnd
+    ) {
+      onQuickRangeChange(parsedStart, parsedEnd);
+    }
+  };
+
+  const handleSwapRange = () => {
+    const s = rangeEndInput.trim();
+    const e = rangeStartInput.trim();
+    setRangeStartInput(s);
+    setRangeEndInput(e);
+    const ns = parseInt(s, 10);
+    const ne = parseInt(e, 10);
+    if (Number.isFinite(ns) && Number.isFinite(ne) && ns >= 1 && ne <= maxAllowedId && ns <= ne) {
+      onQuickRangeChange(ns, ne);
+    }
+  };
+
+  const handleClampRange = () => {
+    const rawS = parseInt(rangeStartInput, 10);
+    const rawE = parseInt(rangeEndInput, 10);
+    const s = Math.max(1, Math.min(maxAllowedId, Number.isFinite(rawS) ? rawS : 1));
+    const e = Math.max(s, Math.min(maxAllowedId, Number.isFinite(rawE) ? rawE : maxAllowedId));
+    setRangeStartInput(String(s));
+    setRangeEndInput(String(e));
+    onQuickRangeChange(s, e);
+  };
+
+  const canStartStudy = rangeValidation.isValid && matchedWordsInRange > 0;
+
+  return (
+    <div className="min-h-screen washi-canvas text-[#1F1B18] flex flex-col select-none relative z-10">
+      {/* Sticky Header */}
+      <header className="sticky top-0 z-30 bg-[#FCF9F2]/95 backdrop-blur-md border-b border-[#D4CBB8] px-3 sm:px-6 py-2.5 sm:py-3">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={onBackToHome}
+              className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] transition-colors flex items-center gap-1.5 text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>ホーム</span>
+            </button>
+            <img
+              src={logoSrc || DEFAULT_LOGO_PATH}
+              alt="ことのは時計ロゴ"
+              className="w-7 h-7 rounded-md object-cover border border-[#D4CBB8] hidden sm:block shrink-0"
+            />
+            <div className="min-w-0">
+              <h1 className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] truncate">
+                タイマー稽古台
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onToggleSpeech}
+              className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-medium text-[#1E3F5A] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              title="読み上げ音声の切り替え"
+            >
+              {settings.speechEnabled ? (
+                <Volume2 className="w-4 h-4" />
+              ) : (
+                <VolumeX className="w-4 h-4 text-[#8C8378]" />
+              )}
+              <span className="hidden sm:inline">音声: {settings.speechEnabled ? '入' : '切'}</span>
+            </button>
+
+            {hasCustomSheetUrl && onSyncSheet && (
+              <button
+                type="button"
+                onClick={onSyncSheet}
+                disabled={isSyncingSheet}
+                className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-medium text-[#2F5D46] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                title="スプレッドシート最新同期"
+              >
+                <RotateCw className={`w-4 h-4 ${isSyncingSheet ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">{isSyncingSheet ? '同期中' : '同期'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onOpenWordbook}
+              className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-medium text-[#1F1B18] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <BookOpen className="w-4 h-4 text-[#1E3F5A]" />
+              <span className="hidden sm:inline">単語帳</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenSettings('display')}
+              className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-medium text-[#5C544B] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Settings className="w-4 h-4" />
+              <span className="hidden sm:inline">設定</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Study Console */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch animate-wa-rise">
+          {/* Left Zone: Urushi & Washi Timepiece + 4 Game Modes */}
+          <section className="lg:col-span-7 wa-card rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-1.5 text-xs font-mincho text-[#8C2A1C] tracking-widest mb-1">
+                  <UmeBlossomSvg className="w-4 h-4 animate-wa-ume" />
+                  <span>古典の響きと韻律を刻む</span>
+                </div>
+                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18] tracking-tight">
+                  古文単語 韻律時計
+                </h2>
+                <p className="text-xs sm:text-sm text-[#5C544B] mt-1 leading-relaxed">
+                  持ち時間と表示形式を整えてタイマー稽古、または4種の道場へ。
+                </p>
+              </div>
+              <div
+                className="hidden sm:flex writing-vertical text-[11px] font-mincho tracking-[0.35em] text-[#8C8378] border-l border-[#E5DEC9] pl-3 py-1 select-none"
+                aria-hidden="true"
+              >
+                和敬清寂
+              </div>
+            </div>
+
+            {/* Display Mode Segmented Control */}
+            <div className="space-y-2">
+              <div className="flex items-center gap-1 p-1 bg-[#EFE8D8] rounded-xl border border-[#DDD4C0]">
+                <button
+                  type="button"
+                  onClick={() => onDisplayModeChange('word_and_timer')}
+                  className={`flex-1 min-h-[42px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    settings.displayMode === 'word_and_timer'
+                      ? 'bg-[#FCF9F2] text-[#1F1B18] shadow-xs border border-[#D4CBB8]'
+                      : 'text-[#5C544B] hover:text-[#1F1B18]'
+                  }`}
+                >
+                  <Eye className="w-4 h-4 shrink-0" />
+                  <span>単語付き表示</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDisplayModeChange('timer_only')}
+                  className={`flex-1 min-h-[42px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    settings.displayMode === 'timer_only'
+                      ? 'bg-[#FCF9F2] text-[#1F1B18] shadow-xs border border-[#D4CBB8]'
+                      : 'text-[#5C544B] hover:text-[#1F1B18]'
+                  }`}
+                >
+                  <Clock className="w-4 h-4 shrink-0" />
+                  <span>番号タイマー</span>
+                </button>
+              </div>
+              <p className="text-[11px] sm:text-xs text-[#6B635B]">
+                {settings.displayMode === 'word_and_timer'
+                  ? '画面に「単語・漢字・品詞・活用・番号付き意味・派生語」とタイマーを表示し、日本語で発声します。'
+                  : '画面にはタイマーと単語番号のみを表示します（お手元の紙の単語帳を使う学習向け）。'}
+              </p>
+            </div>
+
+            {/* Urushi Digital Timepiece Window */}
+            <div className="urushi-surface border border-[#2F2824] rounded-xl p-5 sm:p-7 flex flex-col items-center justify-center shadow-inner relative">
+              <div className="text-[11px] font-mincho text-[#C2B8A3] tracking-[0.25em] mb-1.5">
+                一語あたりの持ち時間
+              </div>
+              <div className="relative inline-flex items-center justify-center font-7seg select-none my-1 px-3 py-1">
+                <span className="text-[#2D2622] font-bold text-5xl sm:text-6xl lg:text-7xl italic tracking-wider select-none pointer-events-none">
+                  88.88
+                </span>
+                <span className="absolute inset-0 flex items-center justify-center font-bold text-5xl sm:text-6xl lg:text-7xl italic tracking-wider text-[#FCF9F2] digital-glow-white">
+                  {settings.intervalSeconds < 10
+                    ? `0${settings.intervalSeconds.toFixed(2)}`
+                    : settings.intervalSeconds.toFixed(2)}
+                </span>
+              </div>
+              <div className="flex items-center gap-3 text-xs text-[#B5AA96] mt-2 font-mono tabular-nums">
+                <span>切替間合い {settings.cooldownSeconds.toFixed(1)}秒</span>
+                <span aria-hidden="true">｜</span>
+                <span>自動送り</span>
+              </div>
+            </div>
+
+            {/* Quick Interval Selector */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs text-[#5C544B]">
+                <span>持ち時間の選択（{settings.unrestrictedTimeRange ? '0.5秒〜60秒' : '5秒〜20秒'}）</span>
+                <span className="font-mono tabular-nums text-[#1F1B18] font-semibold">
+                  {settings.intervalSeconds}秒
+                </span>
+              </div>
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                {[5, 7, 10, 12, 15, 20].map(sec => (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => onQuickIntervalChange(sec)}
+                    className={`min-h-[42px] py-2 px-2.5 rounded-lg text-xs font-mono tabular-nums font-medium transition-colors cursor-pointer border whitespace-nowrap ${
+                      settings.intervalSeconds === sec
+                        ? 'bg-[#1F1B18] text-[#FCF9F2] border-[#1F1B18] font-semibold'
+                        : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#5C544B] hover:text-[#1F1B18] hover:border-[#B8AFA0]'
+                    }`}
+                  >
+                    {sec}.0秒
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 4 Interactive Game Launchers + Daily Omikuji */}
+            <div className="pt-3 border-t border-[#E5DEC9] space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onStartDojo('quiz')}
+                  disabled={words.length < 4}
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#FDF2F0] hover:bg-[#FCE6E2] disabled:opacity-45 border border-[#B83B2A]/35 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-[#B83B2A] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#1F1B18] truncate">かるた四択道場</div>
+                    <div className="text-[10px] text-[#8C2A1C] truncate">連勝を狙って10問勝負</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onStartDojo('timeattack')}
+                  disabled={words.length < 4}
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#FEF8EC] hover:bg-[#FDEFD2] disabled:opacity-45 border border-[#B46914]/35 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-[#B46914] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                    <Zap className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#1F1B18] truncate">60秒疾風アタック</div>
+                    <div className="text-[10px] text-[#92400E] truncate">連続ボーナスで高得点</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onStartDojo('memory')}
+                  disabled={words.length < 2}
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#EEF6F1] hover:bg-[#DFEEE5] disabled:opacity-45 border border-[#2F5D46]/35 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-[#2F5D46] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                    <Grid2x2 className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#1F1B18] truncate">古文神経衰弱（札合）</div>
+                    <div className="text-[10px] text-[#2F5D46] truncate">古語と現代語訳を揃える</div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onStartDojo('flashcard')}
+                  disabled={words.length === 0}
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#F0F4F8] hover:bg-[#E2EAF2] disabled:opacity-45 border border-[#1E3F5A]/30 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+                >
+                  <div className="w-8 h-8 rounded-lg bg-[#1E3F5A] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                    <Layers className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#1F1B18] truncate">めくり札暗記</div>
+                    <div className="text-[10px] text-[#1E3F5A] truncate">札を裏返して記憶仕分け</div>
+                  </div>
+                </button>
+              </div>
+
+              {dailyWord && (
+                <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-[10px] font-mincho font-bold text-[#8C2A1C]">
+                      <span>今日の一語</span>
+                      <span className="font-mono text-[#6B635B]">No.{dailyWord.id}</span>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                      <span className="font-mincho font-bold text-sm text-[#1F1B18]">
+                        {dailyWord.word}
+                      </span>
+                      {dailyWord.kanji && (
+                        <span className="text-[11px] text-[#5C544B]">【{dailyWord.kanji}】</span>
+                      )}
+                      {(dailyWord.partOfSpeech || dailyWord.conjugation) && (
+                        <PartOfSpeechBadge
+                          partOfSpeech={dailyWord.partOfSpeech}
+                          conjugation={dailyWord.conjugation}
+                          size="sm"
+                        />
+                      )}
+                    </div>
+                    {omikujiRevealed && (
+                      <div className="mt-1.5 pt-1.5 border-t border-[#E5DEC9]">
+                        <MeaningDisplay
+                          meaning={dailyWord.meaning}
+                          meanings={dailyWord.meanings}
+                          compact
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => speakWord(dailyWord.word, dailyWord.reading || dailyWord.word)}
+                      className="min-h-[36px] min-w-[36px] rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-[#1E3F5A] flex items-center justify-center cursor-pointer"
+                      title="音声再生"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOmikujiRevealed(r => !r)}
+                      className="min-h-[36px] px-2.5 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[11px] font-semibold text-[#1F1B18] cursor-pointer whitespace-nowrap"
+                    >
+                      {omikujiRevealed ? '隠す' : '意味を見る'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Right Zone: Direct Range Input (with Contradiction Validation) + 7 Chapters */}
+          <section className="lg:col-span-5 wa-card rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5">
+            <div className="space-y-4">
+              {/* Direct Number Input Bar */}
+              <div className="pb-4 border-b border-[#E5DEC9] space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-mincho font-semibold text-[#5C544B]">
+                    出題範囲（番号直接入力）
+                  </div>
+                  <div className="text-xs font-mono tabular-nums text-[#5C544B]">
+                    {rangeValidation.isValid
+                      ? `${matchedWordsInRange}語 · 約${estMin}分${estSec}秒`
+                      : '入力要確認'}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <div
+                    className={`flex items-center gap-1.5 bg-[#F5F0E6] border rounded-lg px-2.5 h-11 transition-colors ${
+                      !rangeValidation.isValid
+                        ? 'border-[#B83B2A] ring-1 ring-[#B83B2A]/25'
+                        : 'border-[#CFC5B0] focus-within:border-[#1E3F5A]'
+                    }`}
+                  >
+                    <span className="text-[11px] font-mono text-[#6B635B] shrink-0">No.</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      aria-label="開始番号"
+                      value={rangeStartInput}
+                      onChange={e => handleStartInputChange(e.target.value)}
+                      className="w-full bg-transparent text-[#1F1B18] font-mono font-bold text-sm outline-none tabular-nums"
+                    />
+                  </div>
+
+                  <span className="text-xs font-bold text-[#6B635B]">〜</span>
+
+                  <div
+                    className={`flex items-center gap-1.5 bg-[#F5F0E6] border rounded-lg px-2.5 h-11 transition-colors ${
+                      !rangeValidation.isValid
+                        ? 'border-[#B83B2A] ring-1 ring-[#B83B2A]/25'
+                        : 'border-[#CFC5B0] focus-within:border-[#1E3F5A]'
+                    }`}
+                  >
+                    <span className="text-[11px] font-mono text-[#6B635B] shrink-0">No.</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      aria-label="終了番号"
+                      value={rangeEndInput}
+                      onChange={e => handleEndInputChange(e.target.value)}
+                      className="w-full bg-transparent text-[#1F1B18] font-mono font-bold text-sm outline-none tabular-nums"
+                    />
+                  </div>
+                </div>
+
+                {/* Contradiction Alert */}
+                {!rangeValidation.isValid && (
+                  <div className="p-3 rounded-lg bg-[#FDF2F0] border border-[#B83B2A]/40 text-[#8C2A1C] text-[11px] space-y-2">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-3.5 h-3.5 text-[#B83B2A] shrink-0 mt-0.5" />
+                      <span className="leading-snug">{rangeValidation.error}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {rangeValidation.canSwap && (
+                        <button
+                          type="button"
+                          onClick={handleSwapRange}
+                          className="min-h-[34px] px-2.5 py-1 rounded bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] font-semibold flex items-center gap-1 cursor-pointer"
+                        >
+                          <ArrowRightLeft className="w-3 h-3" />
+                          <span>開始と終了を入替</span>
+                        </button>
+                      )}
+                      {rangeValidation.canClamp && (
+                        <button
+                          type="button"
+                          onClick={handleClampRange}
+                          className="min-h-[34px] px-2.5 py-1 rounded bg-[#1F1B18] text-[#FCF9F2] font-semibold cursor-pointer"
+                        >
+                          1〜{maxAllowedId}の範囲に補正
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {rangeValidation.isValid && matchedWordsInRange === 0 && (
+                  <div className="p-2.5 rounded-lg bg-[#F5F0E6] border border-[#DDD4C0] text-[11px] text-[#5C544B]">
+                    この範囲には現在まだ単語が登録されていません（収録: {totalWords > 0 ? `No.1〜${maxWordId}` : '0語'}）。
+                  </div>
+                )}
+              </div>
+
+              {/* Chapters vs Slices */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="inline-flex p-0.5 rounded-lg bg-[#EFE8D8] border border-[#DDD4C0]">
+                    <button
+                      type="button"
+                      onClick={() => setRangePickerTab('chapter')}
+                      className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors ${
+                        rangePickerTab === 'chapter'
+                          ? 'bg-[#FCF9F2] text-[#1F1B18] font-semibold shadow-xs'
+                          : 'text-[#5C544B] hover:text-[#1F1B18]'
+                      }`}
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>章別（全7章）</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRangePickerTab('slice')}
+                      className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors ${
+                        rangePickerTab === 'slice'
+                          ? 'bg-[#FCF9F2] text-[#1F1B18] font-semibold shadow-xs'
+                          : 'text-[#5C544B] hover:text-[#1F1B18]'
+                      }`}
+                    >
+                      <Hash className="w-3.5 h-3.5" />
+                      <span>区切り</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenSettings('range')}
+                    className="text-[11px] text-[#1E3F5A] hover:underline cursor-pointer font-medium"
+                  >
+                    詳細設定へ →
+                  </button>
+                </div>
+
+                {rangePickerTab === 'chapter' ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {chapterCounts.map(ch => {
+                      const isSelected = settings.rangeStart === ch.start && settings.rangeEnd === ch.end;
+                      return (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          onClick={() => {
+                            setRangeStartInput(String(ch.start));
+                            setRangeEndInput(String(ch.end));
+                            onQuickRangeChange(ch.start, ch.end);
+                          }}
+                          className={`min-h-[44px] px-3 py-2 rounded-lg text-left transition-colors border cursor-pointer flex items-center justify-between gap-1.5 ${
+                            ch.id === 'ch7' ? 'col-span-2' : ''
+                          } ${
+                            isSelected
+                              ? 'bg-[#1E3F5A] text-[#FCF9F2] border-[#1E3F5A]'
+                              : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#1F1B18] hover:border-[#B8AFA0]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-mincho text-xs font-bold shrink-0">{ch.shortName}</span>
+                            <span className={`text-[10px] font-mono tabular-nums ${isSelected ? 'text-[#CBD5E1]' : 'text-[#6B635B]'}`}>
+                              {ch.start}〜{ch.end}
+                            </span>
+                          </div>
+                          <span
+                            className={`text-[10px] font-mono tabular-nums shrink-0 ${
+                              isSelected
+                                ? 'text-[#E2E8F0]'
+                                : ch.count > 0
+                                ? 'text-[#2F5D46] font-semibold'
+                                : 'text-[#9E9382]'
+                            }`}
+                          >
+                            {ch.count}語
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {quickSlices.map(sec => {
+                      const isSelected = settings.rangeStart === sec.s && settings.rangeEnd === sec.e;
+                      return (
+                        <button
+                          key={sec.label}
+                          type="button"
+                          onClick={() => {
+                            setRangeStartInput(String(sec.s));
+                            setRangeEndInput(String(sec.e));
+                            onQuickRangeChange(sec.s, sec.e);
+                          }}
+                          className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-mono tabular-nums transition-colors border whitespace-nowrap cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#1F1B18] text-[#FCF9F2] border-[#1F1B18] font-semibold'
+                              : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#5C544B] hover:text-[#1F1B18] hover:border-[#B8AFA0]'
+                          }`}
+                        >
+                          {sec.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Primary Actions */}
+            <div className="pt-4 border-t border-[#E5DEC9] space-y-2.5">
+              <button
+                type="button"
+                onClick={onStart}
+                disabled={!canStartStudy}
+                className="w-full min-h-[52px] py-3.5 px-6 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-45 disabled:pointer-events-none text-[#FCF9F2] font-bold text-base flex items-center justify-center gap-3 transition-colors shadow-sm cursor-pointer active:scale-[0.99]"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                <span className="font-mincho tracking-wider text-lg">
+                  {!rangeValidation.isValid
+                    ? '範囲を確認してください'
+                    : matchedWordsInRange === 0
+                    ? isSyncingSheet
+                      ? 'シート読込中...'
+                      : '該当範囲に単語なし'
+                    : 'タイマー稽古を始める'}
+                </span>
+              </button>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={onOpenWordbook}
+                  className="min-h-[44px] py-2.5 px-3 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  単語帳・個別選択
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenSettings('display')}
+                  className="min-h-[44px] py-2.5 px-3 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Settings className="w-3.5 h-3.5 text-[#5C544B]" />
+                  <span>詳細設定</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+};

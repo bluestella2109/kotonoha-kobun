@@ -3,6 +3,8 @@ import { KOBUN_CSV } from '../data/kobunCsv';
 import {
   parseMeaningEntries,
   serializeMeaningEntries,
+  formatMeaningsPlain,
+  mergeLocalBoldFlags,
   parseRelatedForms,
   serializeRelatedForms,
 } from './meaning';
@@ -132,7 +134,9 @@ export function parseCsv(csvText: string): WordItem[] {
       continue;
     }
 
-    const parsedMeanings = parseMeaningEntries(meaning);
+    const parsedMeanings = mergeLocalBoldFlags(id, parseMeaningEntries(meaning));
+    const cleanMeaning =
+      formatMeaningsPlain(parsedMeanings) || meaning.replace(/\*\*/g, '').trim();
     const relatedForms = parseRelatedForms(relatedRaw);
 
     items.push({
@@ -141,7 +145,7 @@ export function parseCsv(csvText: string): WordItem[] {
       kanji,
       partOfSpeech,
       conjugation,
-      meaning: meaning || '（意味未入力）',
+      meaning: cleanMeaning || '（意味未入力）',
       meanings: parsedMeanings,
       notes,
       relatedForms,

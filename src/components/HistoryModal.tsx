@@ -66,9 +66,16 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
         masteredCount,
         profile.totalStudySeconds,
         profile.streakDays,
-        gameStats.bestKarutaCombo
+        gameStats.bestKarutaCombo,
+        profile.totalWordsLearned
       ),
-    [masteredCount, profile.totalStudySeconds, profile.streakDays, gameStats.bestKarutaCombo]
+    [
+      masteredCount,
+      profile.totalStudySeconds,
+      profile.streakDays,
+      gameStats.bestKarutaCombo,
+      profile.totalWordsLearned,
+    ]
   );
 
   const stamps = useMemo(

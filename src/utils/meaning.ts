@@ -5,6 +5,8 @@ export const CIRCLED_NUMBERS = [
   '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳',
 ];
 
+const LOCAL_BOLD_STORAGE_KEY = 'kobuntimer_meaning_bold_v1';
+
 export function getCircledNumber(index: number): string {
   if (index >= 0 && index < CIRCLED_NUMBERS.length) {
     return CIRCLED_NUMBERS[index];
@@ -17,12 +19,9 @@ const LEADING_CIRCLED_REGEX = /^\s*(\*{0,2})\s*[①②③④⑤⑥⑦⑧⑨⑩�
 
 function stripBoldWrapper(raw: string): { clean: string; isBold: boolean } {
   let s = raw.trim();
-  let isBold = false;
-
-  if (s.startsWith('**') && s.endsWith('**') && s.length >= 4) {
-    isBold = true;
-    s = s.slice(2, -2).trim();
-  }
+  // Remove leading/trailing slash delimiters if any remain
+  s = s.replace(/^\/+\s*/, '').replace(/\s*\/+$/, '').trim();
+  let isBold = /\*\*/.test(s);
 
   const leadingMatch = s.match(LEADING_CIRCLED_REGEX);
   if (leadingMatch) {
@@ -32,25 +31,15 @@ function stripBoldWrapper(raw: string): { clean: string; isBold: boolean } {
     s = s.slice(leadingMatch[0].length).trim();
   }
 
-  if (s.startsWith('**') && s.endsWith('**') && s.length >= 4) {
-    isBold = true;
-    s = s.slice(2, -2).trim();
-  }
-  if (s.endsWith('**')) {
-    isBold = true;
-    s = s.slice(0, -2).trim();
-  }
-  if (s.startsWith('**')) {
-    isBold = true;
-    s = s.slice(2).trim();
-  }
+  // Strip ALL literal '**' anywhere in the string so '**' never leaks into UI or sheets
+  s = s.replace(/\*\*/g, '').replace(/^\/+\s*/, '').replace(/\s*\/+$/, '').trim();
 
   return { clean: s, isBold };
 }
 
 /**
- * 生の意味テキスト（例: "①趣深い **②おもしろい**" または改行区切り）を
- * 番号付き MeaningEntry 配列へ解析する
+ * 生の意味テキスト（例: "①趣深い / ②おもしろい" や改行区切り、旧 "**①...**" 形式）を
+ * 番号付き MeaningEntry 配列へ解析し、'**' を完全に除去する
  */
 export function parseMeaningEntries(rawText?: string): MeaningEntry[] {
   const trimmed = (rawText || '').trim();
@@ -58,14 +47,20 @@ export function parseMeaningEntries(rawText?: string): MeaningEntry[] {
     return [];
   }
 
-  // First normalize newlines as potential separators if circled numbers aren't present
-  const hasCircled = /[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/.test(trimmed);
-  const chunks = hasCircled
-    ? trimmed
-        .replace(/\r\n/g, '\n')
-        .split(/\n+/)
-        .flatMap(line => line.split(CIRCLED_SPLIT_REGEX))
-    : trimmed.replace(/\r\n/g, '\n').split(/\n+/);
+  const normalizedLines = trimmed.replace(/\r\n/g, '\n').split(/\n+/);
+  const chunks: string[] = [];
+
+  for (const line of normalizedLines) {
+    // Split on half-width '/' separator AND circled numbers
+    const slashParts = line.split(/\s*\/\s*/);
+    for (const part of slashParts) {
+      if (/[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]/.test(part)) {
+        chunks.push(...part.split(CIRCLED_SPLIT_REGEX));
+      } else if (part.trim()) {
+        chunks.push(part);
+      }
+    }
+  }
 
   const entries: MeaningEntry[] = [];
   for (const chunk of chunks) {
@@ -76,37 +71,83 @@ export function parseMeaningEntries(rawText?: string): MeaningEntry[] {
   }
 
   if (entries.length === 0 && trimmed) {
-    entries.push({ text: trimmed, isBold: false });
+    const fallbackClean = trimmed.replace(/\*\*/g, '').trim();
+    if (fallbackClean) {
+      entries.push({ text: fallbackClean, isBold: false });
+    }
   }
 
   return entries;
 }
 
 /**
- * MeaningEntry配列をスプレッドシート保存用文字列（太字は **①...** で保持）へ変換
+ * MeaningEntry配列をスプレッドシート保存用文字列（半角スラッシュ '/' 区切り・'**' 出力なし）へ変換
  */
 export function serializeMeaningEntries(entries: MeaningEntry[]): string {
-  const valid = entries.filter(e => e.text.trim().length > 0);
+  const valid = entries
+    .map(e => ({
+      ...e,
+      text: e.text.replace(/\*\*/g, '').trim(),
+    }))
+    .filter(e => e.text.length > 0);
+
   if (valid.length === 0) return '';
 
   return valid
-    .map((entry, idx) => {
-      const prefix = getCircledNumber(idx);
-      const body = `${prefix}${entry.text.trim()}`;
-      return entry.isBold ? `**${body}**` : body;
-    })
-    .join('　');
+    .map((entry, idx) => `${getCircledNumber(idx)}${entry.text}`)
+    .join(' / ');
 }
 
 /**
- * 検索・読み上げ確認用のプレーン表記（** なし、丸付き番号あり）
+ * 画面一覧・検索・読み上げ確認用のクリーン表記（'**' なし・'/' 区切り・丸付き番号あり）
  */
 export function formatMeaningsPlain(entries: MeaningEntry[]): string {
-  const valid = entries.filter(e => e.text.trim().length > 0);
-  if (valid.length === 0) return '';
-  return valid
-    .map((entry, idx) => `${getCircledNumber(idx)}${entry.text.trim()}`)
-    .join('　');
+  return serializeMeaningEntries(entries);
+}
+
+/**
+ * 太字チェック状態（アプリ内表示用・シートセルには '**' を書かないため端末保存）
+ */
+export function getLocalBoldMap(): Record<number, boolean[]> {
+  try {
+    const raw = localStorage.getItem(LOCAL_BOLD_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+export function saveLocalBoldFlags(wordId: number, entries: MeaningEntry[]): void {
+  if (!Number.isFinite(wordId) || wordId <= 0) return;
+  try {
+    const current = getLocalBoldMap();
+    const flags = entries.map(e => Boolean(e.isBold));
+    if (flags.some(Boolean)) {
+      current[wordId] = flags;
+    } else {
+      delete current[wordId];
+    }
+    localStorage.setItem(LOCAL_BOLD_STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // ignore
+  }
+}
+
+export function mergeLocalBoldFlags(wordId: number, entries: MeaningEntry[]): MeaningEntry[] {
+  if (!entries || entries.length === 0) return entries;
+  const map = getLocalBoldMap();
+  const flags = map[wordId];
+  if (!Array.isArray(flags)) return entries;
+  return entries.map((entry, idx) => ({
+    ...entry,
+    isBold: Boolean(entry.isBold || flags[idx]),
+  }));
 }
 
 /**
@@ -136,7 +177,6 @@ export function parseRelatedForms(rawCell?: string): RelatedWordEntry[] {
   const trimmed = (rawCell || '').trim();
   if (!trimmed) return [];
 
-  // JSON fallback if someone stored JSON
   if (trimmed.startsWith('[')) {
     try {
       const parsed = JSON.parse(trimmed);

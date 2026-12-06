@@ -1,6 +1,11 @@
 import { WordItem, LearningSessionRecord, MeaningEntry, RelatedWordEntry } from '../types';
 import { getUserProfile, saveUserProfile, getTodayKey, formatDateNice } from './history';
-import { parseMeaningEntries, formatMeaningsPlain } from './meaning';
+import {
+  parseMeaningEntries,
+  formatMeaningsPlain,
+  saveLocalBoldFlags,
+  mergeLocalBoldFlags,
+} from './meaning';
 
 export const ADMIN_PASSWORD = 'admin10406';
 const ADMIN_AUTH_STORAGE_KEY = 'kobuntimer_admin_auth_v1';
@@ -113,11 +118,14 @@ export function saveWordOverride(
 ): WordOverrideMap {
   const current = getWordOverrides();
   const existing = current[id] || { updatedAt: Date.now() };
+  if (patch.meanings && patch.meanings.length > 0) {
+    saveLocalBoldFlags(id, patch.meanings);
+  }
   const derivedMeaning =
     patch.meanings && patch.meanings.length > 0
       ? formatMeaningsPlain(patch.meanings)
       : patch.meaning !== undefined
-      ? patch.meaning.trim()
+      ? patch.meaning.replace(/\*\*/g, '').trim()
       : existing.meaning;
 
   const updated: WordOverrideMap = {
@@ -192,8 +200,11 @@ export function saveAddedWord(newWord: Omit<WordItem, 'isCustomAdded'>): WordIte
     newWord.meanings && newWord.meanings.length > 0
       ? newWord.meanings.filter(m => m.text.trim().length > 0)
       : parseMeaningEntries(newWord.meaning);
+  saveLocalBoldFlags(newWord.id, normalizedMeanings);
   const plainMeaning =
-    normalizedMeanings.length > 0 ? formatMeaningsPlain(normalizedMeanings) : newWord.meaning.trim();
+    normalizedMeanings.length > 0
+      ? formatMeaningsPlain(normalizedMeanings)
+      : newWord.meaning.replace(/\*\*/g, '').trim();
 
   const item: WordItem = {
     ...newWord,
@@ -249,15 +260,19 @@ export function applyWordOverrides(
   const map = new Map<number, WordItem>();
 
   for (const item of baseWords) {
-    const meanings =
+    const rawMeanings =
       item.meanings && item.meanings.length > 0
         ? item.meanings
         : parseMeaningEntries(item.meaning);
+    const meanings = mergeLocalBoldFlags(item.id, rawMeanings);
+    const cleanMeaning =
+      formatMeaningsPlain(meanings) || (item.meaning || '').replace(/\*\*/g, '').trim();
     map.set(item.id, {
       ...item,
       kanji: item.kanji || '',
       partOfSpeech: item.partOfSpeech || '',
       conjugation: item.conjugation || '',
+      meaning: cleanMeaning || '（意味未入力）',
       meanings,
       notes: item.notes || '',
       relatedForms: item.relatedForms || [],
@@ -266,15 +281,19 @@ export function applyWordOverrides(
   }
 
   for (const added of addedWords) {
-    const meanings =
+    const rawMeanings =
       added.meanings && added.meanings.length > 0
         ? added.meanings
         : parseMeaningEntries(added.meaning);
+    const meanings = mergeLocalBoldFlags(added.id, rawMeanings);
+    const cleanMeaning =
+      formatMeaningsPlain(meanings) || (added.meaning || '').replace(/\*\*/g, '').trim();
     map.set(added.id, {
       ...added,
       kanji: added.kanji || '',
       partOfSpeech: added.partOfSpeech || '',
       conjugation: added.conjugation || '',
+      meaning: cleanMeaning || '（意味未入力）',
       meanings,
       notes: added.notes || '',
       relatedForms: added.relatedForms || [],
@@ -294,18 +313,17 @@ export function applyWordOverrides(
     if (!ov) return item;
 
     const nextWord = ov.word !== undefined ? ov.word : item.word;
-    const nextMeanings =
+    const rawNextMeanings =
       ov.meanings !== undefined
         ? ov.meanings
         : ov.meaning !== undefined
         ? parseMeaningEntries(ov.meaning)
         : item.meanings;
+    const nextMeanings = mergeLocalBoldFlags(item.id, rawNextMeanings || []);
     const nextMeaning =
-      ov.meaning !== undefined
-        ? ov.meaning
-        : nextMeanings && nextMeanings.length > 0
+      nextMeanings.length > 0
         ? formatMeaningsPlain(nextMeanings)
-        : item.meaning;
+        : (ov.meaning !== undefined ? ov.meaning : item.meaning).replace(/\*\*/g, '').trim();
 
     return {
       ...item,
@@ -314,7 +332,7 @@ export function applyWordOverrides(
       kanji: ov.kanji !== undefined ? ov.kanji : item.kanji,
       partOfSpeech: ov.partOfSpeech !== undefined ? ov.partOfSpeech : item.partOfSpeech,
       conjugation: ov.conjugation !== undefined ? ov.conjugation : item.conjugation,
-      meaning: nextMeaning,
+      meaning: nextMeaning || '（意味未入力）',
       meanings: nextMeanings,
       notes: ov.notes !== undefined ? ov.notes : item.notes,
       relatedForms: ov.relatedForms !== undefined ? ov.relatedForms : item.relatedForms,

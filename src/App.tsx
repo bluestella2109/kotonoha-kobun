@@ -42,6 +42,8 @@ import {
 } from './utils/gas';
 import { formatMeaningsPlain, parseMeaningEntries } from './utils/meaning';
 import { HomeScreen } from './components/HomeScreen';
+import { StudyConsolePage } from './components/StudyConsolePage';
+import { AnalyticsPage } from './components/AnalyticsPage';
 import { TimerScreen } from './components/TimerScreen';
 import { SettingsModal, SettingsTabId } from './components/SettingsModal';
 import { HistoryModal } from './components/HistoryModal';
@@ -121,7 +123,7 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
-  const [view, setView] = useState<'home' | 'timer' | 'wordbook' | 'dojo' | 'editor'>('home');
+  const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'analytics' | 'editor'>('home');
   const [dojoMode, setDojoMode] = useState<DojoMode>('quiz');
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -758,7 +760,7 @@ export default function App() {
   useEffect(() => {
     const isAnyModalOpen =
       isSettingsOpen || isHistoryOpen || isNicknameOpen || isAdminOpen || Boolean(pendingSheetWrite);
-    if (view !== 'home' || isAnyModalOpen) return;
+    if ((view !== 'home' && view !== 'console') || isAnyModalOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const activeEl = document.activeElement;
@@ -819,14 +821,29 @@ export default function App() {
         <HomeScreen
           settings={settings}
           words={masterWords}
-          onStart={handleStart}
+          onOpenConsole={() => setView('console')}
+          onOpenAnalytics={() => setView('analytics')}
           onStartDojo={handleStartDojo}
-          onStartSelectedWords={handleStartSelectedWords}
           onOpenSettings={handleOpenSettings}
           onOpenHistory={handleOpenHistory}
           onOpenNickname={handleOpenNickname}
           onOpenWordbook={handleOpenWordbook}
           onOpenAdmin={handleOpenAdmin}
+          isSyncingSheet={isSyncingSheet}
+          hasCustomSheetUrl={Boolean(sheetUrl || isValidGasWebAppUrl(gasUrl))}
+          onSyncSheet={() => handleSyncSheet(true)}
+        />
+      )}
+
+      {view === 'console' && (
+        <StudyConsolePage
+          settings={settings}
+          words={masterWords}
+          onBackToHome={() => setView('home')}
+          onStart={handleStart}
+          onStartDojo={handleStartDojo}
+          onOpenSettings={handleOpenSettings}
+          onOpenWordbook={handleOpenWordbook}
           onQuickIntervalChange={handleQuickIntervalChange}
           onQuickRangeChange={handleQuickRangeChange}
           onDisplayModeChange={handleDisplayModeChange}
@@ -834,6 +851,18 @@ export default function App() {
           isSyncingSheet={isSyncingSheet}
           hasCustomSheetUrl={Boolean(sheetUrl || isValidGasWebAppUrl(gasUrl))}
           onSyncSheet={() => handleSyncSheet(true)}
+        />
+      )}
+
+      {view === 'analytics' && (
+        <AnalyticsPage
+          words={masterWords}
+          onBackToHome={() => setView('home')}
+          onStartFocusWords={handleStartSelectedWords}
+          onStartDojo={handleStartDojo}
+          onOpenConsole={() => setView('console')}
+          onOpenHistory={handleOpenHistory}
+          onOpenWordbook={handleOpenWordbook}
         />
       )}
 
