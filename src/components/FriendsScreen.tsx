@@ -63,6 +63,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [isServerSynced, setIsServerSynced] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
@@ -81,14 +82,16 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
   const [nickInput, setNickInput] = useState<string>(() => localNick);
   const [showPinEditor, setShowPinEditor] = useState<boolean>(false);
   const [newPinInput, setNewPinInput] = useState<string>('');
+  const skipNextAutoRefreshRef = React.useRef<boolean>(false);
 
-  const refreshAll = useCallback(async () => {
+  const refreshAll = useCallback(async (skipSync = false) => {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const data = await loadMyProfileAndFriends();
+      const data = await loadMyProfileAndFriends({ skipSync });
       setMyProfile(data.myProfile);
       setHasPin(data.hasPin);
+      setIsServerSynced(data.syncedToServer);
       setNickInput(data.myProfile.nickname);
       setFriends(data.friends);
       setIncomingAlerts(data.incomingAlerts);
@@ -104,7 +107,9 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
 
   useEffect(() => {
     if (isAccountReady) {
-      void refreshAll();
+      const shouldSkipSync = skipNextAutoRefreshRef.current;
+      skipNextAutoRefreshRef.current = false;
+      void refreshAll(shouldSkipSync);
     }
   }, [isAccountReady, refreshAll]);
 
@@ -121,15 +126,32 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
       setErrorMsg('雅号（ニックネーム）を入力してください。');
       return;
     }
+    const pinTrimmed = setupPin.trim();
+    if (pinTrimmed.length > 0 && pinTrimmed.length < 4) {
+      setErrorMsg('合い言葉を設定する場合は4文字以上で入力してください（空欄のままでも開始できます）。');
+      return;
+    }
     setErrorMsg(null);
     setIsSubmittingSetup(true);
     try {
       updateUserNickname(trimmed);
-      await syncMyStudyProfileToServer({
+      const res = await syncMyStudyProfileToServer({
         nickname: trimmed,
-        pin: setupPin.trim(),
+        pin: pinTrimmed,
+        allowLocalFallback: true,
       });
+      setMyProfile(res.profile);
+      setHasPin(res.hasPin);
+      setIsServerSynced(res.syncedToServer);
+      setNickInput(res.profile.nickname);
+      skipNextAutoRefreshRef.current = true;
       setIsAccountReady(true);
+      setInfoMsg(
+        res.syncedToServer
+          ? `友達コード「${res.profile.friendCode}」を発行しました！`
+          : `友達コード「${res.profile.friendCode}」を発行しました（現在ローカル保存モード）`
+      );
+      window.setTimeout(() => setInfoMsg(null), 4000);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '登録に失敗しました。');
     } finally {
@@ -142,7 +164,11 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
     setErrorMsg(null);
     setIsSubmittingSetup(true);
     try {
-      await recoverFriendAccountWithPin(recoverCode, recoverPin);
+      const profile = await recoverFriendAccountWithPin(recoverCode, recoverPin);
+      setMyProfile(profile);
+      setIsServerSynced(true);
+      setNickInput(profile.nickname);
+      skipNextAutoRefreshRef.current = true;
       setIsAccountReady(true);
       setInfoMsg('別端末のアカウントを引き継ぎました！');
     } catch (err) {
@@ -156,7 +182,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
     setIsSyncing(true);
     setErrorMsg(null);
     try {
-      await refreshAll();
+      await refreshAll(false);
       setInfoMsg('最新の学習状況を同期しました。');
       window.setTimeout(() => setInfoMsg(null), 2600);
     } finally {
@@ -171,8 +197,12 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
     setIsEditingNick(false);
     setIsSyncing(true);
     try {
-      const updated = await syncMyStudyProfileToServer({ nickname: trimmed });
+      const updated = await syncMyStudyProfileToServer({
+        nickname: trimmed,
+        allowLocalFallback: true,
+      });
       setMyProfile(updated.profile);
+      setIsServerSynced(updated.syncedToServer);
       setInfoMsg('雅号を更新しました。');
       window.setTimeout(() => setInfoMsg(null), 2500);
     } catch {
@@ -191,8 +221,12 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
     setErrorMsg(null);
     setIsSyncing(true);
     try {
-      const updated = await syncMyStudyProfileToServer({ pin: newPinInput.trim() });
+      const updated = await syncMyStudyProfileToServer({
+        pin: newPinInput.trim(),
+        allowLocalFallback: false,
+      });
       setHasPin(updated.hasPin);
+      setIsServerSynced(updated.syncedToServer);
       setNewPinInput('');
       setShowPinEditor(false);
       setInfoMsg('引き継ぎ用の合い言葉を保存しました。');
@@ -204,26 +238,47 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
     }
   };
 
+  const copyTextSafely = async (text: string): Promise<boolean> => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Fallback below for iframe / Safari restrictions
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
   const handleCopyCode = async () => {
     if (!myProfile) return;
-    try {
-      await navigator.clipboard.writeText(myProfile.friendCode);
+    const ok = await copyTextSafely(myProfile.friendCode);
+    if (ok) {
       setCopiedCode(true);
       window.setTimeout(() => setCopiedCode(false), 2200);
-    } catch {
-      // ignore clipboard errors
     }
   };
 
   const handleCopyInviteLink = async () => {
     if (!myProfile) return;
     const url = `${window.location.origin}/?friend=${myProfile.friendCode}`;
-    try {
-      await navigator.clipboard.writeText(url);
+    const ok = await copyTextSafely(url);
+    if (ok) {
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 2400);
-    } catch {
-      // ignore
     }
   };
 
@@ -355,6 +410,22 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
           <div className="p-3.5 rounded-xl bg-[#ECFDF5] border border-[#2F5D46]/40 text-xs text-[#2F5D46] flex items-center gap-2 font-semibold animate-wa-rise">
             <Sparkles className="w-4 h-4 shrink-0" />
             <span>{infoMsg}</span>
+          </div>
+        )}
+
+        {isAccountReady && !isServerSynced && (
+          <div className="p-3.5 rounded-xl bg-[#FDF9EE] border border-[#C6A463] text-xs text-[#6B5416] flex items-center justify-between gap-3 flex-wrap">
+            <span>
+              現在サーバーと未同期のため、この端末内の仮コードを表示しています（通信が回復すると自動で同じコードのまま同期されます）。
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleManualSync()}
+              disabled={isSyncing}
+              className="px-3 py-1.5 rounded-lg bg-[#1E3F5A] text-[#FCF9F2] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              再同期する
+            </button>
           </div>
         )}
 

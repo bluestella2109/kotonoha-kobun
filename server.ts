@@ -309,6 +309,8 @@ interface FriendsStoreFile {
   usersByCode: Record<string, StoredFriendProfile>;
 }
 
+let inMemoryFriendsStore: FriendsStoreFile | null = null;
+
 function hashSecret(raw: string): string {
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
@@ -331,26 +333,39 @@ function verifyPin(pin: string, storedHash: string): boolean {
 }
 
 function loadFriendsStore(): FriendsStoreFile {
+  if (inMemoryFriendsStore) {
+    return inMemoryFriendsStore;
+  }
   try {
     if (fs.existsSync(FRIENDS_STORE_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(FRIENDS_STORE_PATH, 'utf-8')) as FriendsStoreFile;
       if (parsed && parsed.usersByCode && typeof parsed.usersByCode === 'object') {
-        return parsed;
+        inMemoryFriendsStore = parsed;
+        return inMemoryFriendsStore;
       }
     }
   } catch (err) {
     console.warn('Failed to read friends store:', err);
   }
-  return { usersByCode: {} };
+  inMemoryFriendsStore = { usersByCode: {} };
+  return inMemoryFriendsStore;
 }
 
-function saveFriendsStore(store: FriendsStoreFile): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
+function saveFriendsStore(store: FriendsStoreFile): boolean {
+  inMemoryFriendsStore = store;
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const suffix = `${process.pid}.${Date.now()}.${crypto.randomBytes(3).toString('hex')}`;
+    const tmpPath = `${FRIENDS_STORE_PATH}.${suffix}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, FRIENDS_STORE_PATH);
+    return true;
+  } catch (err) {
+    console.warn('Friends store persisted in memory (disk write skipped):', err);
+    return false;
   }
-  const tmpPath = `${FRIENDS_STORE_PATH}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf-8');
-  fs.renameSync(tmpPath, FRIENDS_STORE_PATH);
 }
 
 function generateUniqueFriendCode(store: FriendsStoreFile): string {
@@ -399,6 +414,19 @@ function cleanStr(val: unknown, maxLen: number, fallback: string): string {
   return t ? t.slice(0, maxLen) : fallback;
 }
 
+function getSafeBody(req: express.Request): Record<string, unknown> {
+  return req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+}
+
+function extractRequestToken(req: express.Request, body?: Record<string, unknown>): string {
+  const headerToken = typeof req.headers['x-friend-token'] === 'string' ? req.headers['x-friend-token'].trim() : '';
+  if (headerToken) return headerToken;
+  const bodyToken = body && typeof body.accountToken === 'string' ? body.accountToken.trim() : '';
+  if (bodyToken) return bodyToken;
+  const queryToken = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+  return queryToken;
+}
+
 function findUserByToken(store: FriendsStoreFile, token: string): StoredFriendProfile | null {
   if (!token || token.length < 16 || token.length > 200) return null;
   const h = hashSecret(token);
@@ -416,8 +444,8 @@ function normalizeCodeParam(raw: unknown): string {
 }
 
 app.post('/api/friends/sync', (req, res) => {
-  const body = req.body as Record<string, unknown>;
-  const token = typeof body.accountToken === 'string' ? body.accountToken.trim() : '';
+  const body = getSafeBody(req);
+  const token = extractRequestToken(req, body);
   if (!token || token.length < 16 || token.length > 200) {
     res.status(400).json({ error: '有効なアカウント識別子が必要です。' });
     return;
@@ -440,7 +468,16 @@ app.post('/api/friends/sync', (req, res) => {
     pinHash = hashPin(pinRaw);
   }
 
-  const code = existing ? existing.friendCode : generateUniqueFriendCode(store);
+  let code = existing ? existing.friendCode : '';
+  if (!code) {
+    const preferredCode = normalizeCodeParam(body.preferredCode);
+    if (/^[A-Z0-9]{6,12}$/.test(preferredCode) && !store.usersByCode[preferredCode]) {
+      code = preferredCode;
+    } else {
+      code = generateUniqueFriendCode(store);
+    }
+  }
+
   const updated: StoredFriendProfile = {
     friendCode: code,
     accountTokenHash: tokenHash,
@@ -465,17 +502,13 @@ app.post('/api/friends/sync', (req, res) => {
   };
 
   store.usersByCode[code] = updated;
-  try {
-    saveFriendsStore(store);
-    res.json({ ok: true, profile: toPublicProfile(updated), hasPin: Boolean(updated.pinHash) });
-  } catch (err) {
-    console.error('Failed saving friend profile:', err);
-    res.status(500).json({ error: 'プロフィールの保存に失敗しました。' });
-  }
+  saveFriendsStore(store);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, profile: toPublicProfile(updated), hasPin: Boolean(updated.pinHash) });
 });
 
 app.post('/api/friends/recover', (req, res) => {
-  const body = req.body as Record<string, unknown>;
+  const body = getSafeBody(req);
   const code = normalizeCodeParam(body.friendCode);
   const pin = typeof body.pin === 'string' ? body.pin.trim() : '';
 
@@ -494,16 +527,13 @@ app.post('/api/friends/recover', (req, res) => {
   const newToken = crypto.randomBytes(24).toString('hex');
   target.accountTokenHash = hashSecret(newToken);
   target.updatedAt = Date.now();
-  try {
-    saveFriendsStore(store);
-    res.json({ ok: true, accountToken: newToken, profile: toPublicProfile(target) });
-  } catch {
-    res.status(500).json({ error: 'アカウントの復元に失敗しました。' });
-  }
+  saveFriendsStore(store);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, accountToken: newToken, profile: toPublicProfile(target) });
 });
 
 app.get('/api/friends/overview', (req, res) => {
-  const token = typeof req.headers['x-friend-token'] === 'string' ? req.headers['x-friend-token'].trim() : '';
+  const token = extractRequestToken(req);
   const store = loadFriendsStore();
   const me = findUserByToken(store, token);
   if (!me) {
@@ -530,8 +560,8 @@ app.get('/api/friends/overview', (req, res) => {
 });
 
 app.post('/api/friends/add', (req, res) => {
-  const token = typeof req.headers['x-friend-token'] === 'string' ? req.headers['x-friend-token'].trim() : '';
-  const body = req.body as Record<string, unknown>;
+  const body = getSafeBody(req);
+  const token = extractRequestToken(req, body);
   const targetCode = normalizeCodeParam(body.friendCode);
 
   if (!/^[A-Z0-9]{6,12}$/.test(targetCode)) {
@@ -572,17 +602,14 @@ app.post('/api/friends/add', (req, res) => {
     }
   }
 
-  try {
-    saveFriendsStore(store);
-    res.json({ ok: true, friend: toPublicProfile(target) });
-  } catch {
-    res.status(500).json({ error: '友達の追加保存に失敗しました。' });
-  }
+  saveFriendsStore(store);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, friend: toPublicProfile(target) });
 });
 
 app.post('/api/friends/remove', (req, res) => {
-  const token = typeof req.headers['x-friend-token'] === 'string' ? req.headers['x-friend-token'].trim() : '';
-  const body = req.body as Record<string, unknown>;
+  const body = getSafeBody(req);
+  const token = extractRequestToken(req, body);
   const targetCode = normalizeCodeParam(body.friendCode);
 
   const store = loadFriendsStore();
@@ -593,17 +620,13 @@ app.post('/api/friends/remove', (req, res) => {
   }
 
   me.friendCodesList = me.friendCodesList.filter(c => c !== targetCode);
-  try {
-    saveFriendsStore(store);
-    res.json({ ok: true });
-  } catch {
-    res.status(500).json({ error: '削除に失敗しました。' });
-  }
+  saveFriendsStore(store);
+  res.json({ ok: true });
 });
 
 app.post('/api/friends/dismiss-alert', (req, res) => {
-  const token = typeof req.headers['x-friend-token'] === 'string' ? req.headers['x-friend-token'].trim() : '';
-  const body = req.body as Record<string, unknown>;
+  const body = getSafeBody(req);
+  const token = extractRequestToken(req, body);
   const fromCode = normalizeCodeParam(body.fromCode);
 
   const store = loadFriendsStore();
@@ -614,12 +637,8 @@ app.post('/api/friends/dismiss-alert', (req, res) => {
   }
 
   me.incomingAlerts = me.incomingAlerts.filter(a => a.fromCode !== fromCode);
-  try {
-    saveFriendsStore(store);
-    res.json({ ok: true });
-  } catch {
-    res.status(500).json({ error: '処理に失敗しました。' });
-  }
+  saveFriendsStore(store);
+  res.json({ ok: true });
 });
 
 async function startServer() {
