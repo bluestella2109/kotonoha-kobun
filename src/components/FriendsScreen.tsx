@@ -138,7 +138,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
       const res = await syncMyStudyProfileToServer({
         nickname: trimmed,
         pin: pinTrimmed,
-        allowLocalFallback: true,
+        allowLocalFallback: false,
       });
       setMyProfile(res.profile);
       setHasPin(res.hasPin);
@@ -146,11 +146,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
       setNickInput(res.profile.nickname);
       skipNextAutoRefreshRef.current = true;
       setIsAccountReady(true);
-      setInfoMsg(
-        res.syncedToServer
-          ? `友達コード「${res.profile.friendCode}」を発行しました！`
-          : `友達コード「${res.profile.friendCode}」を発行しました（現在ローカル保存モード）`
-      );
+      setInfoMsg(`友達コード「${res.profile.friendCode}」を発行しました！`);
       window.setTimeout(() => setInfoMsg(null), 4000);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '登録に失敗しました。');
@@ -416,7 +412,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({
         {isAccountReady && !isServerSynced && (
           <div className="p-3.5 rounded-xl bg-[#FDF9EE] border border-[#C6A463] text-xs text-[#6B5416] flex items-center justify-between gap-3 flex-wrap">
             <span>
-              現在サーバーと未同期のため、この端末内の仮コードを表示しています（通信が回復すると自動で同じコードのまま同期されます）。
+              現在データベースと一時的に同期できていません（通信回復後に「再同期する」で最新状態へ更新できます）。
             </span>
             <button
               type="button"

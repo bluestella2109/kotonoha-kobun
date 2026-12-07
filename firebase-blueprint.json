@@ -2,19 +2,12 @@
   "entities": {
     "UserStudyProfile": {
       "title": "UserStudyProfile",
-      "description": "Public study progress snapshot and rank summary shared with friends (zero PII).",
+      "description": "Study progress snapshot and rank summary keyed by unique friendCode (zero PII).",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "description": "Firebase Auth UID of the profile owner.",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
         "friendCode": {
           "type": "string",
-          "description": "Shareable short uppercase alphanumeric friend lookup code.",
+          "description": "Unique uppercase alphanumeric friend lookup code.",
           "minLength": 6,
           "maxLength": 12,
           "pattern": "^[A-Z0-9]+$"
@@ -33,7 +26,7 @@
         },
         "rankLevel": {
           "type": "integer",
-          "description": "Current rank level (1-8)."
+          "description": "Current rank level (1-20)."
         },
         "rankSeal": {
           "type": "string",
@@ -64,7 +57,7 @@
         "lastStudyDate": {
           "type": "string",
           "description": "Last active date key (YYYY-MM-DD).",
-          "minLength": 8,
+          "minLength": 0,
           "maxLength": 16
         },
         "bestKarutaCombo": {
@@ -74,11 +67,16 @@
         "recentActivity": {
           "type": "string",
           "description": "Short summary of latest study activity.",
+          "minLength": 0,
           "maxLength": 80
         },
         "seasonTheme": {
           "type": "string",
           "enum": ["sakura", "aoba", "momiji", "yukiume"]
+        },
+        "hasPin": {
+          "type": "boolean",
+          "description": "Whether a recovery PIN has been configured."
         },
         "createdAt": {
           "type": "string",
@@ -90,7 +88,6 @@
         }
       },
       "required": [
-        "uid",
         "friendCode",
         "nickname",
         "rankTitle",
@@ -105,13 +102,14 @@
         "bestKarutaCombo",
         "recentActivity",
         "seasonTheme",
+        "hasPin",
         "createdAt",
         "updatedAt"
       ]
     },
     "FriendCodeMapping": {
       "title": "FriendCodeMapping",
-      "description": "Direct single-doc lookup mapping from friend code to user UID.",
+      "description": "Unique friend code reservation record preventing ID collisions.",
       "type": "object",
       "properties": {
         "code": {
@@ -119,12 +117,6 @@
           "minLength": 6,
           "maxLength": 12,
           "pattern": "^[A-Z0-9]+$"
-        },
-        "ownerUid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "nickname": {
           "type": "string",
@@ -136,24 +128,48 @@
           "format": "date-time"
         }
       },
-      "required": ["code", "ownerUid", "nickname", "createdAt"]
+      "required": ["code", "nickname", "createdAt"]
+    },
+    "FriendAccountSecret": {
+      "title": "FriendAccountSecret",
+      "description": "Write-only ownership and PIN verifier hashes (never readable by any client).",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "ownerKeyHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 128,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "pinVerifierHash": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^[a-f0-9]*$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "ownerKeyHash", "pinVerifierHash", "updatedAt"]
     },
     "FriendLink": {
       "title": "FriendLink",
       "description": "Reference to a connected friend under a user's friends subcollection.",
       "type": "object",
       "properties": {
-        "ownerUid": {
+        "ownerCode": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "friendUid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
         },
         "friendCode": {
           "type": "string",
@@ -171,25 +187,13 @@
           "format": "date-time"
         }
       },
-      "required": ["ownerUid", "friendUid", "friendCode", "nickname", "createdAt"]
+      "required": ["ownerCode", "friendCode", "nickname", "createdAt"]
     },
-    "FriendNotification": {
-      "title": "FriendNotification",
+    "IncomingFriendAlert": {
+      "title": "IncomingFriendAlert",
       "description": "Notification when another user adds you by friend code so you can add back.",
       "type": "object",
       "properties": {
-        "fromUid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "toUid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
         "fromCode": {
           "type": "string",
           "minLength": 6,
@@ -206,25 +210,29 @@
           "format": "date-time"
         }
       },
-      "required": ["fromUid", "toUid", "fromCode", "fromNickname", "createdAt"]
+      "required": ["fromCode", "fromNickname", "createdAt"]
     }
   },
   "firestore": {
-    "/userProfiles/{userId}": {
+    "/userProfiles/{code}": {
       "schema": { "$ref": "#/entities/UserStudyProfile" },
-      "description": "Owner-writable study profile; readable by owner and users who have added them as a friend."
+      "description": "Study profile keyed by unique friendCode; updates gated by atomic friendSecrets proof."
     },
-    "/userProfiles/{userId}/friends/{friendUid}": {
+    "/userProfiles/{code}/friends/{friendCode}": {
       "schema": { "$ref": "#/entities/FriendLink" },
       "description": "Owner's explicit friend list."
     },
+    "/userProfiles/{code}/incomingAlerts/{fromCode}": {
+      "schema": { "$ref": "#/entities/IncomingFriendAlert" },
+      "description": "Incoming friend request notifications for recipient code."
+    },
     "/friendCodes/{code}": {
       "schema": { "$ref": "#/entities/FriendCodeMapping" },
-      "description": "Exact-match friend code lookup (no list queries permitted)."
+      "description": "Unique friend code reservation ensuring zero collisions."
     },
-    "/friendNotifications/{notifId}": {
-      "schema": { "$ref": "#/entities/FriendNotification" },
-      "description": "Friend connection pings scoped strictly to recipient toUid."
+    "/friendSecrets/{code}": {
+      "schema": { "$ref": "#/entities/FriendAccountSecret" },
+      "description": "Private ownership and recovery PIN hashes (strictly write-only, never readable)."
     }
   }
 }
