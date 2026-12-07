@@ -60,7 +60,7 @@ import { WordOverridePatch } from './components/AdminDebugPanel';
 import { WordbookScreen } from './components/WordbookScreen';
 import { SheetWriteConfirmModal } from './components/SheetWriteConfirmModal';
 import { WaAmbientBackdrop, WaTouchRippleLayer } from './components/JapaneseDecorations';
-import { syncMyStudyProfileToFirestore } from './utils/friendsService';
+import { hasLocalFriendAccount, syncMyStudyProfileToServer } from './utils/friendsService';
 import {
   isAdminAuthenticated,
   getWordOverrides,
@@ -128,7 +128,16 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
-  const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'test' | 'friends' | 'analytics' | 'editor'>('home');
+  const [initialInviteCode] = useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('friend') || '').trim().toUpperCase();
+  });
+  const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'test' | 'friends' | 'analytics' | 'editor'>(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('friend')
+      ? 'friends'
+      : 'home'
+  );
   const [dojoMode, setDojoMode] = useState<DojoMode>('select');
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
   const [timerBoldOnly, setTimerBoldOnly] = useState(false);
@@ -811,9 +820,8 @@ export default function App() {
   );
 
   const syncFriendProfileSilently = useCallback((activity?: string) => {
-    const currentUser = getCurrentGoogleUser();
-    if (currentUser && currentUser.emailVerified) {
-      void syncMyStudyProfileToFirestore(currentUser, activity).catch(() => {});
+    if (hasLocalFriendAccount()) {
+      void syncMyStudyProfileToServer({ recentActivity: activity }).catch(() => {});
     }
   }, []);
 
@@ -967,7 +975,10 @@ export default function App() {
       )}
 
       {view === 'friends' && (
-        <FriendsScreen onBackToHome={() => setView('home')} />
+        <FriendsScreen
+          onBackToHome={() => setView('home')}
+          initialFriendCode={initialInviteCode}
+        />
       )}
 
       {view === 'analytics' && (

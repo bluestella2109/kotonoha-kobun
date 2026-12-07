@@ -6,8 +6,6 @@ import {
   Copy,
   Check,
   RotateCw,
-  LogIn,
-  LogOut,
   Flame,
   Trophy,
   Clock,
@@ -17,132 +15,190 @@ import {
   Bell,
   Edit3,
   AlertCircle,
+  Link2,
+  KeyRound,
 } from 'lucide-react';
-import { onAuthStateChanged, User } from 'firebase/auth';
-import { auth, signInWithGoogleForFriends } from '../utils/firebaseClient';
 import {
   addFriendByCode,
   CloudStudyProfile,
-  dismissFriendNotification,
-  FriendWithProfile,
+  dismissFriendAlert,
+  hasLocalFriendAccount,
   IncomingFriendAlert,
   loadMyProfileAndFriends,
-  removeFriend,
-  syncMyStudyProfileToFirestore,
+  recoverFriendAccountWithPin,
+  removeFriendByCode,
+  syncMyStudyProfileToServer,
 } from '../utils/friendsService';
-import { formatDurationHuman, getTodayKey, updateUserNickname } from '../utils/history';
+import {
+  formatDurationHuman,
+  getTodayKey,
+  getUserProfile,
+  updateUserNickname,
+} from '../utils/history';
 import { SEASON_THEMES } from '../utils/theme';
 import { SiteLogo } from './SiteLogo';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 
 interface FriendsScreenProps {
   onBackToHome: () => void;
+  initialFriendCode?: string;
 }
 
 type SortKey = 'rank' | 'today' | 'streak' | 'mastered';
 
-export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) => {
-  const [user, setUser] = useState<User | null>(() => auth.currentUser);
-  const [authReady, setAuthReady] = useState<boolean>(false);
+export const FriendsScreen: React.FC<FriendsScreenProps> = ({
+  onBackToHome,
+  initialFriendCode = '',
+}) => {
+  const localNick = getUserProfile().nickname.trim();
+  const [isAccountReady, setIsAccountReady] = useState<boolean>(
+    () => hasLocalFriendAccount() || Boolean(localNick)
+  );
+  const [setupMode, setSetupMode] = useState<'new' | 'recover'>('new');
+  const [setupNick, setSetupNick] = useState<string>(() => localNick);
+  const [setupPin, setSetupPin] = useState<string>('');
+  const [recoverCode, setRecoverCode] = useState<string>('');
+  const [recoverPin, setRecoverPin] = useState<string>('');
+  const [isSubmittingSetup, setIsSubmittingSetup] = useState<boolean>(false);
+
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   const [myProfile, setMyProfile] = useState<CloudStudyProfile | null>(null);
-  const [friends, setFriends] = useState<FriendWithProfile[]>([]);
+  const [hasPin, setHasPin] = useState<boolean>(false);
+  const [friends, setFriends] = useState<CloudStudyProfile[]>([]);
   const [incomingAlerts, setIncomingAlerts] = useState<IncomingFriendAlert[]>([]);
 
-  const [friendCodeInput, setFriendCodeInput] = useState<string>('');
+  const [friendCodeInput, setFriendCodeInput] = useState<string>(() => initialFriendCode);
   const [isAddingFriend, setIsAddingFriend] = useState<boolean>(false);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
+  const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [sortBy, setSortBy] = useState<SortKey>('rank');
 
   const [isEditingNick, setIsEditingNick] = useState<boolean>(false);
-  const [nickInput, setNickInput] = useState<string>('');
+  const [nickInput, setNickInput] = useState<string>(() => localNick);
+  const [showPinEditor, setShowPinEditor] = useState<boolean>(false);
+  const [newPinInput, setNewPinInput] = useState<string>('');
 
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, u => {
-      setUser(u);
-      setAuthReady(true);
-    });
-    return () => unsub();
-  }, []);
-
-  const refreshAll = useCallback(async (activeUser: User) => {
+  const refreshAll = useCallback(async () => {
     setIsLoading(true);
     setErrorMsg(null);
     try {
-      const data = await loadMyProfileAndFriends(activeUser);
+      const data = await loadMyProfileAndFriends();
       setMyProfile(data.myProfile);
+      setHasPin(data.hasPin);
       setNickInput(data.myProfile.nickname);
       setFriends(data.friends);
       setIncomingAlerts(data.incomingAlerts);
     } catch (err) {
       console.error('Friends load error:', err);
-      setErrorMsg('学習仲間の読み込みに失敗しました。通信状況を確認してください。');
+      setErrorMsg(
+        err instanceof Error ? err.message : '学習仲間の読み込みに失敗しました。'
+      );
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (authReady && user) {
-      void refreshAll(user);
-    } else if (authReady && !user) {
-      setMyProfile(null);
-      setFriends([]);
-      setIncomingAlerts([]);
+    if (isAccountReady) {
+      void refreshAll();
     }
-  }, [authReady, user, refreshAll]);
+  }, [isAccountReady, refreshAll]);
 
-  const handleSignIn = async () => {
+  useEffect(() => {
+    if (initialFriendCode) {
+      setFriendCodeInput(initialFriendCode.toUpperCase());
+    }
+  }, [initialFriendCode]);
+
+  const handleCreateQuickAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = setupNick.trim();
+    if (!trimmed) {
+      setErrorMsg('雅号（ニックネーム）を入力してください。');
+      return;
+    }
     setErrorMsg(null);
+    setIsSubmittingSetup(true);
     try {
-      const loggedIn = await signInWithGoogleForFriends();
-      if (loggedIn) {
-        setUser(loggedIn);
-      }
+      updateUserNickname(trimmed);
+      await syncMyStudyProfileToServer({
+        nickname: trimmed,
+        pin: setupPin.trim(),
+      });
+      setIsAccountReady(true);
     } catch (err) {
-      console.warn('Google sign-in failed:', err);
-      setErrorMsg('Googleログインに失敗しました。ポップアップがブロックされていないか確認してください。');
+      setErrorMsg(err instanceof Error ? err.message : '登録に失敗しました。');
+    } finally {
+      setIsSubmittingSetup(false);
     }
   };
 
-  const handleSignOut = async () => {
-    await auth.signOut();
-    setUser(null);
-    setMyProfile(null);
-    setFriends([]);
+  const handleRecoverAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setIsSubmittingSetup(true);
+    try {
+      await recoverFriendAccountWithPin(recoverCode, recoverPin);
+      setIsAccountReady(true);
+      setInfoMsg('別端末のアカウントを引き継ぎました！');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '引き継ぎに失敗しました。');
+    } finally {
+      setIsSubmittingSetup(false);
+    }
   };
 
   const handleManualSync = async () => {
-    if (!user) return;
     setIsSyncing(true);
     setErrorMsg(null);
     try {
-      await refreshAll(user);
-      setInfoMsg('最新の学習状況をクラウドへ同期しました。');
-      window.setTimeout(() => setInfoMsg(null), 3000);
+      await refreshAll();
+      setInfoMsg('最新の学習状況を同期しました。');
+      window.setTimeout(() => setInfoMsg(null), 2600);
     } finally {
       setIsSyncing(false);
     }
   };
 
   const handleSaveNickname = async () => {
-    if (!user) return;
     const trimmed = nickInput.trim();
     if (!trimmed) return;
     updateUserNickname(trimmed);
     setIsEditingNick(false);
     setIsSyncing(true);
     try {
-      const updated = await syncMyStudyProfileToFirestore(user);
-      setMyProfile(updated);
+      const updated = await syncMyStudyProfileToServer({ nickname: trimmed });
+      setMyProfile(updated.profile);
       setInfoMsg('雅号を更新しました。');
       window.setTimeout(() => setInfoMsg(null), 2500);
     } catch {
       setErrorMsg('雅号の更新に失敗しました。');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleSavePin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPinInput.trim().length < 4) {
+      setErrorMsg('合い言葉は4文字以上で設定してください。');
+      return;
+    }
+    setErrorMsg(null);
+    setIsSyncing(true);
+    try {
+      const updated = await syncMyStudyProfileToServer({ pin: newPinInput.trim() });
+      setHasPin(updated.hasPin);
+      setNewPinInput('');
+      setShowPinEditor(false);
+      setInfoMsg('引き継ぎ用の合い言葉を保存しました。');
+      window.setTimeout(() => setInfoMsg(null), 3000);
+    } catch {
+      setErrorMsg('合い言葉の保存に失敗しました。');
     } finally {
       setIsSyncing(false);
     }
@@ -159,26 +215,36 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
     }
   };
 
-  const handleAddFriend = async (codeOverride?: string, alertId?: string) => {
-    if (!user || !myProfile) return;
+  const handleCopyInviteLink = async () => {
+    if (!myProfile) return;
+    const url = `${window.location.origin}/?friend=${myProfile.friendCode}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2400);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleAddFriend = async (codeOverride?: string, alertFromCode?: string) => {
     const targetCode = codeOverride ?? friendCodeInput;
     setErrorMsg(null);
     setInfoMsg(null);
     setIsAddingFriend(true);
     try {
-      const added = await addFriendByCode(user, myProfile, targetCode);
+      const added = await addFriendByCode(targetCode);
       setFriends(prev => {
-        const exists = prev.some(f => f.link.friendUid === added.link.friendUid);
-        return exists ? prev : [added, ...prev];
+        const exists = prev.some(f => f.friendCode === added.friendCode);
+        return exists ? prev.map(f => (f.friendCode === added.friendCode ? added : f)) : [added, ...prev];
       });
       if (!codeOverride) {
         setFriendCodeInput('');
       }
-      if (alertId) {
-        await dismissFriendNotification(alertId).catch(() => {});
-        setIncomingAlerts(prev => prev.filter(a => a.id !== alertId));
+      if (alertFromCode) {
+        setIncomingAlerts(prev => prev.filter(a => a.fromCode !== alertFromCode));
       }
-      setInfoMsg(`${added.profile?.nickname || added.link.nickname} さんを友達に追加しました！`);
+      setInfoMsg(`${added.nickname} さんを友達に追加しました！`);
       window.setTimeout(() => setInfoMsg(null), 3500);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '友達の追加に失敗しました。');
@@ -187,11 +253,10 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
     }
   };
 
-  const handleRemoveFriend = async (friendUid: string, friendName: string) => {
-    if (!user) return;
+  const handleRemoveFriend = async (friendCode: string, friendName: string) => {
     try {
-      await removeFriend(user, friendUid);
-      setFriends(prev => prev.filter(f => f.link.friendUid !== friendUid));
+      await removeFriendByCode(friendCode);
+      setFriends(prev => prev.filter(f => f.friendCode !== friendCode));
       setInfoMsg(`${friendName} さんを一覧から外しました。`);
       window.setTimeout(() => setInfoMsg(null), 2500);
     } catch {
@@ -199,10 +264,10 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
     }
   };
 
-  const handleDismissAlert = async (alertId: string) => {
+  const handleDismissAlert = async (fromCode: string) => {
     try {
-      await dismissFriendNotification(alertId);
-      setIncomingAlerts(prev => prev.filter(a => a.id !== alertId));
+      await dismissFriendAlert(fromCode);
+      setIncomingAlerts(prev => prev.filter(a => a.fromCode !== fromCode));
     } catch {
       // ignore
     }
@@ -214,11 +279,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
     if (!myProfile) return [];
     const list: Array<{ isMe: boolean; profile: CloudStudyProfile }> = [
       { isMe: true, profile: myProfile },
-      ...friends
-        .filter((f): f is { link: FriendWithProfile['link']; profile: CloudStudyProfile } =>
-          Boolean(f.profile)
-        )
-        .map(f => ({ isMe: false, profile: f.profile })),
+      ...friends.map(f => ({ isMe: false, profile: f })),
     ];
 
     list.sort((a, b) => {
@@ -267,27 +328,16 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
             <div className="hidden md:block">
               <ThemeSwitcherBar compact />
             </div>
-            {user && (
-              <>
-                <button
-                  type="button"
-                  onClick={handleManualSync}
-                  disabled={isSyncing || isLoading}
-                  className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold text-[#2F5D46] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <RotateCw className={`w-3.5 h-3.5 ${isSyncing || isLoading ? 'animate-spin' : ''}`} />
-                  <span className="hidden sm:inline">最新に更新</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="min-h-[38px] px-2.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs font-medium text-[#5C544B] flex items-center gap-1 cursor-pointer"
-                  title="ログアウト"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">ログアウト</span>
-                </button>
-              </>
+            {isAccountReady && (
+              <button
+                type="button"
+                onClick={handleManualSync}
+                disabled={isSyncing || isLoading}
+                className="min-h-[38px] px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold text-[#2F5D46] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <RotateCw className={`w-3.5 h-3.5 ${isSyncing || isLoading ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">最新に更新</span>
+              </button>
             )}
           </div>
         </div>
@@ -308,35 +358,133 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
           </div>
         )}
 
-        {/* ==================== NOT SIGNED IN ==================== */}
-        {authReady && !user && (
-          <div className="wa-card rounded-3xl p-6 sm:p-10 text-center max-w-xl mx-auto space-y-5 animate-wa-rise">
-            <div className="w-16 h-16 rounded-2xl bg-[#FDF2F0] border border-[#B83B2A]/35 text-[#B83B2A] mx-auto flex items-center justify-center">
-              <Users className="w-8 h-8" />
+        {/* ==================== INSTANT SETUP (NO GOOGLE LOGIN NEEDED) ==================== */}
+        {!isAccountReady && (
+          <div className="wa-card rounded-3xl p-6 sm:p-8 max-w-xl mx-auto space-y-5 animate-wa-rise">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-[#FDF2F0] border border-[#B83B2A]/35 text-[#B83B2A] flex items-center justify-center shrink-0">
+                <Users className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="font-mincho text-lg sm:text-xl font-bold text-[#1F1B18]">
+                  ニックネームだけで仲間とつながる
+                </h2>
+                <p className="text-xs text-[#5C544B]">
+                  ログイン手続きは不要です。お名前を入れるだけですぐに友達コードが発行されます。
+                </p>
+              </div>
             </div>
-            <div className="space-y-2">
-              <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
-                学習仲間とつながる
-              </h2>
-              <p className="text-xs sm:text-sm text-[#5C544B] leading-relaxed">
-                Googleアカウントでログインすると、あなた専用の「友達コード」が発行されます。友達を追加すると、お互いの段位・連続学習日数・習得語数・本日の学習状況を確認して励まし合えます。
-              </p>
+
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#EFE8D8] border border-[#DDD4C0] text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setSetupMode('new');
+                  setErrorMsg(null);
+                }}
+                className={`py-2 rounded-lg font-bold cursor-pointer transition-colors ${
+                  setupMode === 'new' ? 'bg-[#FCF9F2] text-[#1F1B18] shadow-xs' : 'text-[#5C544B]'
+                }`}
+              >
+                新しく始める
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSetupMode('recover');
+                  setErrorMsg(null);
+                }}
+                className={`py-2 rounded-lg font-bold cursor-pointer transition-colors ${
+                  setupMode === 'recover' ? 'bg-[#FCF9F2] text-[#1F1B18] shadow-xs' : 'text-[#5C544B]'
+                }`}
+              >
+                別端末から引き継ぐ
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleSignIn}
-              className="min-h-[48px] px-6 py-3 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-sm font-bold inline-flex items-center gap-2 shadow-md cursor-pointer transition-colors"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Googleでログインして始める</span>
-            </button>
+
+            {setupMode === 'new' ? (
+              <form onSubmit={handleCreateQuickAccount} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#1F1B18]">
+                    雅号（ニックネーム）<span className="text-[#B83B2A] ml-1">*必須</span>
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={30}
+                    required
+                    value={setupNick}
+                    onChange={e => setSetupNick(e.target.value)}
+                    placeholder="例：さくら、太郎"
+                    className="w-full min-h-[46px] px-3.5 py-2 rounded-xl border border-[#CFC5B0] bg-[#FCF9F2] text-sm font-semibold focus:outline-none focus:border-[#B83B2A]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#5C544B]">
+                    引き継ぎ用の合い言葉（任意・4文字以上）
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={32}
+                    value={setupPin}
+                    onChange={e => setSetupPin(e.target.value)}
+                    placeholder="別のiPadやスマホに引き継ぐ際に使用（あとでも設定可）"
+                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-[#CFC5B0] bg-[#FCF9F2] text-xs focus:outline-none focus:border-[#1E3F5A]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmittingSetup || !setupNick.trim()}
+                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-45 text-[#FCF9F2] text-sm font-bold flex items-center justify-center gap-2 shadow-md cursor-pointer transition-colors"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>{isSubmittingSetup ? '準備中...' : '友達コードを発行して始める'}</span>
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleRecoverAccount} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#1F1B18]">自分の友達コード</label>
+                  <input
+                    type="text"
+                    maxLength={12}
+                    required
+                    value={recoverCode}
+                    onChange={e => setRecoverCode(e.target.value.toUpperCase())}
+                    placeholder="例：AB12CD34"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CFC5B0] bg-[#FCF9F2] font-mono text-sm font-bold tracking-widest uppercase"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-[#1F1B18]">設定した合い言葉</label>
+                  <input
+                    type="text"
+                    maxLength={32}
+                    required
+                    value={recoverPin}
+                    onChange={e => setRecoverPin(e.target.value)}
+                    placeholder="4文字以上の合い言葉"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-[#CFC5B0] bg-[#FCF9F2] text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSubmittingSetup || !recoverCode.trim() || recoverPin.trim().length < 4}
+                  className="w-full min-h-[48px] px-5 py-3 rounded-xl bg-[#1E3F5A] hover:bg-[#173248] disabled:opacity-45 text-[#FCF9F2] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>{isSubmittingSetup ? '確認中...' : 'この端末へ引き継ぐ'}</span>
+                </button>
+              </form>
+            )}
           </div>
         )}
 
-        {/* ==================== SIGNED IN CONTENT ==================== */}
-        {user && (
+        {/* ==================== READY CONTENT ==================== */}
+        {isAccountReady && (
           <>
-            {/* My Card & Friend Code */}
+            {/* My Card & Shareable Friend Code */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <section className="lg:col-span-7 wa-card rounded-2xl p-5 sm:p-6 space-y-4">
                 <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -383,11 +531,11 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
                     </div>
                   </div>
 
-                  {/* Shareable Friend Code */}
-                  <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] space-y-1">
+                  {/* Shareable Friend Code + Invite URL */}
+                  <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] space-y-1.5">
                     <div className="text-[10px] font-bold text-[#5C544B]">あなたの友達コード</div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-base sm:text-lg font-bold tracking-widest text-[#B83B2A]">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-mono text-base sm:text-lg font-bold tracking-widest text-[#B83B2A] mr-1">
                         {myProfile?.friendCode || '--------'}
                       </span>
                       <button
@@ -404,7 +552,26 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
                         ) : (
                           <>
                             <Copy className="w-3.5 h-3.5" />
-                            <span>コピー</span>
+                            <span>コード</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCopyInviteLink}
+                        disabled={!myProfile}
+                        className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[#FCF9F2] hover:bg-[#EFE8D8] border border-[#CFC5B0] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                        title="開くだけで友達追加できるURLをコピー"
+                      >
+                        {copiedLink ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-[#2F5D46]" />
+                            <span className="text-[#2F5D46]">URL済</span>
+                          </>
+                        ) : (
+                          <>
+                            <Link2 className="w-3.5 h-3.5" />
+                            <span>招待URL</span>
                           </>
                         )}
                       </button>
@@ -436,6 +603,49 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
                     </div>
                   </div>
                 )}
+
+                {/* Optional PIN backup row */}
+                <div className="pt-2 border-t border-[#E5DEC9]/70 flex items-center justify-between gap-2 flex-wrap text-[11px] text-[#5C544B]">
+                  <span className="flex items-center gap-1">
+                    <KeyRound className="w-3.5 h-3.5 text-[#1E3F5A]" />
+                    <span>
+                      引き継ぎ用合い言葉：{hasPin ? '設定済み' : '未設定（別端末へ引き継ぐ場合に設定）'}
+                    </span>
+                  </span>
+                  {!showPinEditor ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowPinEditor(true)}
+                      className="text-[#1E3F5A] font-bold hover:underline cursor-pointer"
+                    >
+                      {hasPin ? '変更する' : '合い言葉を設定'}
+                    </button>
+                  ) : (
+                    <form onSubmit={handleSavePin} className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        maxLength={32}
+                        value={newPinInput}
+                        onChange={e => setNewPinInput(e.target.value)}
+                        placeholder="4文字以上"
+                        className="px-2 py-1 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-xs w-28"
+                      />
+                      <button
+                        type="submit"
+                        className="px-2.5 py-1 rounded-lg bg-[#1E3F5A] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                      >
+                        保存
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowPinEditor(false)}
+                        className="px-2 py-1 rounded-lg border border-[#CFC5B0] text-xs cursor-pointer"
+                      >
+                        取消
+                      </button>
+                    </form>
+                  )}
+                </div>
               </section>
 
               {/* Add Friend Form */}
@@ -446,7 +656,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
                     <span>友達コードで仲間を追加</span>
                   </div>
                   <p className="text-xs text-[#5C544B] leading-relaxed">
-                    友達から共有してもらった8文字の「友達コード」を入力すると、お互いの学習状況を見ることができます。
+                    友達の8文字コードを入力して追加すると、お互いの段位・連続日数・今日の学習時間をいつでも確認できます。
                   </p>
                 </div>
 
@@ -487,7 +697,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {incomingAlerts.map(alert => (
                     <div
-                      key={alert.id}
+                      key={alert.fromCode}
                       className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
@@ -501,14 +711,14 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
-                          onClick={() => void handleAddFriend(alert.fromCode, alert.id)}
+                          onClick={() => void handleAddFriend(alert.fromCode, alert.fromCode)}
                           className="min-h-[34px] px-3 py-1 rounded-lg bg-[#B83B2A] text-[#FCF9F2] text-[11px] font-bold cursor-pointer"
                         >
                           追加する
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDismissAlert(alert.id)}
+                          onClick={() => void handleDismissAlert(alert.fromCode)}
                           className="min-h-[34px] px-2 py-1 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-[11px] text-[#5C544B] cursor-pointer"
                         >
                           閉じる
@@ -558,12 +768,12 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
                   仲間の学習データを読み込み中...
                 </div>
               ) : friends.length === 0 ? (
-                <div className="py-10 text-center space-y-2">
+                <div className="py-8 text-center space-y-2">
                   <p className="text-sm font-mincho font-bold text-[#1F1B18]">
                     まだ友達が登録されていません
                   </p>
                   <p className="text-xs text-[#5C544B]">
-                    上のフォームから友達コードを入力するか、ご自身のコード「{myProfile?.friendCode}」を友達に共有してみてください。
+                    上のフォームから友達コードを入力するか、「招待URL」を友達に送ってみてください。
                   </p>
                 </div>
               ) : null}
@@ -576,7 +786,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
 
                   return (
                     <div
-                      key={p.uid}
+                      key={p.friendCode}
                       className={`p-4 rounded-2xl border transition-colors ${
                         entry.isMe
                           ? 'bg-[#FDF2F0] border-[#B83B2A]/45'
@@ -634,7 +844,10 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
                           <div className="flex items-center gap-1 text-[#1E3F5A] font-mono font-bold">
                             <Clock className="w-3.5 h-3.5" />
                             <span>
-                              本日 {p.lastStudyDate === todayKey ? formatDurationHuman(p.todayStudySeconds) : '0秒'}
+                              本日{' '}
+                              {p.lastStudyDate === todayKey
+                                ? formatDurationHuman(p.todayStudySeconds)
+                                : '0秒'}
                             </span>
                           </div>
                           <div className="text-[11px] font-mono text-[#6B635B]">
@@ -644,7 +857,7 @@ export const FriendsScreen: React.FC<FriendsScreenProps> = ({ onBackToHome }) =>
                           {!entry.isMe && (
                             <button
                               type="button"
-                              onClick={() => void handleRemoveFriend(p.uid, p.nickname)}
+                              onClick={() => void handleRemoveFriend(p.friendCode, p.nickname)}
                               className="p-1.5 rounded-lg hover:bg-[#FDF2F0] text-[#8C8378] hover:text-[#B83B2A] cursor-pointer"
                               title="友達から外す"
                             >
