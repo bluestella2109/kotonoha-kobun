@@ -150,7 +150,6 @@ export function parseCsv(csvText: string): WordItem[] {
       meanings: parsedMeanings,
       notes,
       relatedForms,
-      reading: word,
       rawCsvLine: row.join(','),
     });
     idCounter = id + 1;

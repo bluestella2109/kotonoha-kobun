@@ -129,7 +129,6 @@ function normalizeGasRows(rows: GasWordRow[]): WordItem[] {
       meanings: parsedMeanings,
       notes,
       relatedForms: parseRelatedForms(relatedRaw),
-      reading: wordText,
     });
     counter = id + 1;
   }

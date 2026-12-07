@@ -2,7 +2,6 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import confetti from 'canvas-confetti';
 import {
   ArrowLeft,
-  Volume2,
   Star,
   CheckCircle,
   RotateCcw,
@@ -18,9 +17,18 @@ import {
   Highlighter,
   ArrowRightLeft,
   ListChecks,
+  Keyboard,
+  Swords,
+  ScrollText,
 } from 'lucide-react';
 import { WordItem, TimerSettings, getKobunPart } from '../types';
-import { speakWord, playAlertSound } from '../utils/audio';
+import {
+  playAlertSound,
+  playQuizPinponSound,
+  playQuizBubuuSound,
+  playHyoshigiSound,
+  playCardFlipSound,
+} from '../utils/audio';
 import { recordLearningSession } from '../utils/history';
 import {
   getWordBookmarks,
@@ -49,6 +57,11 @@ import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
 import { UmeBlossomSvg } from './JapaneseDecorations';
 import { SiteLogo } from './SiteLogo';
+import { StampCelebrationOverlay, StampCelebrationData } from './StampCelebrationOverlay';
+import { ThemeSwitcherBar } from './ThemeSwitcherBar';
+import { TypingDojoMode } from './dojo/TypingDojoMode';
+import { BossBattleMode } from './dojo/BossBattleMode';
+import { ContextQuizMode } from './dojo/ContextQuizMode';
 
 export type DojoMode =
   | 'select'
@@ -56,6 +69,9 @@ export type DojoMode =
   | 'bold_quiz'
   | 'reverse_quiz'
   | 'polysemy_quiz'
+  | 'typing'
+  | 'boss_battle'
+  | 'context_quiz'
   | 'timeattack'
   | 'memory'
   | 'flashcard';
@@ -337,6 +353,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
   onExit,
 }) => {
   const [mode, setMode] = useState<DojoMode>(initialMode);
+  const [dojoStamp, setDojoStamp] = useState<StampCelebrationData | null>(null);
   const [bookmarks, setBookmarks] = useState<Set<number>>(() => getWordBookmarks());
   const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
   const [bestTimeAttackRecord, setBestTimeAttackRecord] = useState<number>(
@@ -497,9 +514,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
   );
 
   const handleExit = useCallback(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
     if (mode === 'quiz') {
       persistSession(quizIndex + (quizFinished ? 0 : 1), quizFinished);
     } else if (mode === 'bold_quiz') {
@@ -539,9 +553,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
   const switchMode = (nextMode: DojoMode) => {
     if (nextMode === mode) return;
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
     sessionStartRef.current = Date.now();
     savedRef.current = false;
     setMode(nextMode);
@@ -642,15 +653,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
   const currentQuestion = quizDeck[quizIndex] || null;
 
-  useEffect(() => {
-    if (mode === 'quiz' && !quizFinished && currentQuestion && settings.speechEnabled) {
-      speakWord(
-        currentQuestion.target.word,
-        currentQuestion.target.reading || currentQuestion.target.word
-      );
-    }
-  }, [mode, quizIndex, quizFinished, currentQuestion, settings.speechEnabled]);
-
   const handleSelectChoice = (idx: number) => {
     if (!currentQuestion || selectedChoiceIdx !== null) return;
     setSelectedChoiceIdx(idx);
@@ -661,7 +663,16 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       setCorrectCount(c => c + 1);
       setCombo(nextCombo);
       setBestCombo(b => Math.max(b, nextCombo));
-      if (settings.soundEnabled) playAlertSound('ping', settings.soundVolume * 0.5);
+      if (settings.soundEnabled) playQuizPinponSound(settings.soundVolume);
+      if (nextCombo >= 3 && nextCombo % 3 === 0) {
+        if (settings.soundEnabled) playHyoshigiSound(settings.soundVolume, 2);
+        setDojoStamp({
+          id: Date.now(),
+          sealText: nextCombo >= 6 ? '神速' : 'あっぱれ',
+          label: `${nextCombo}連勝達成！`,
+          tone: nextCombo >= 6 ? 'gold' : 'crimson',
+        });
+      }
       if (nextCombo === 5 || nextCombo === 10) fireConfetti(false);
     } else {
       recordWordMiss(currentQuestion.target.id);
@@ -669,6 +680,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       setMissedWords(prev =>
         prev.some(w => w.id === currentQuestion.target.id) ? prev : [...prev, currentQuestion.target]
       );
+      if (settings.soundEnabled) playQuizBubuuSound(settings.soundVolume);
     }
   };
 
@@ -704,15 +716,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
   const currentBoldQuestion = boldQuizDeck[boldQuizIndex] || null;
 
-  useEffect(() => {
-    if (mode === 'bold_quiz' && !boldQuizFinished && currentBoldQuestion && settings.speechEnabled) {
-      speakWord(
-        currentBoldQuestion.target.word,
-        currentBoldQuestion.target.reading || currentBoldQuestion.target.word
-      );
-    }
-  }, [mode, boldQuizIndex, boldQuizFinished, currentBoldQuestion, settings.speechEnabled]);
-
   const handleSelectBoldChoice = (idx: number) => {
     if (!currentBoldQuestion || boldSelectedIdx !== null) return;
     setBoldSelectedIdx(idx);
@@ -723,7 +726,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       setBoldCorrectCount(c => c + 1);
       setBoldCombo(nextCombo);
       setBoldBestCombo(b => Math.max(b, nextCombo));
-      if (settings.soundEnabled) playAlertSound('ping', settings.soundVolume * 0.5);
+      if (settings.soundEnabled) playQuizPinponSound(settings.soundVolume);
       if (nextCombo === 5 || nextCombo === 10) fireConfetti(false);
     } else {
       recordWordMiss(currentBoldQuestion.target.id);
@@ -733,6 +736,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
           ? prev
           : [...prev, currentBoldQuestion.target]
       );
+      if (settings.soundEnabled) playQuizBubuuSound(settings.soundVolume);
     }
   };
 
@@ -772,19 +776,13 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     if (!currentReverseQuestion || reverseSelectedIdx !== null) return;
     setReverseSelectedIdx(idx);
     const picked = currentReverseQuestion.choices[idx];
-    if (settings.speechEnabled) {
-      speakWord(
-        currentReverseQuestion.target.word,
-        currentReverseQuestion.target.reading || currentReverseQuestion.target.word
-      );
-    }
     if (picked.isCorrect) {
       recordWordHit(currentReverseQuestion.target.id);
       const nextCombo = reverseCombo + 1;
       setReverseCorrectCount(c => c + 1);
       setReverseCombo(nextCombo);
       setReverseBestCombo(b => Math.max(b, nextCombo));
-      if (settings.soundEnabled) playAlertSound('ping', settings.soundVolume * 0.5);
+      if (settings.soundEnabled) playQuizPinponSound(settings.soundVolume);
       if (nextCombo === 5 || nextCombo === 10) fireConfetti(false);
     } else {
       recordWordMiss(currentReverseQuestion.target.id);
@@ -794,6 +792,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
           ? prev
           : [...prev, currentReverseQuestion.target]
       );
+      if (settings.soundEnabled) playQuizBubuuSound(settings.soundVolume);
     }
   };
 
@@ -830,15 +829,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
   const currentPolyQuestion = polyDeck[polyIndex] || null;
 
-  useEffect(() => {
-    if (mode === 'polysemy_quiz' && !polyFinished && currentPolyQuestion && settings.speechEnabled) {
-      speakWord(
-        currentPolyQuestion.target.word,
-        currentPolyQuestion.target.reading || currentPolyQuestion.target.word
-      );
-    }
-  }, [mode, polyIndex, polyFinished, currentPolyQuestion, settings.speechEnabled]);
-
   const handleTogglePolyOption = (uid: string) => {
     if (polySubmitted) return;
     setPolySelectedUids(prev => {
@@ -867,7 +857,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       setPolyCorrectCount(c => c + 1);
       setPolyCombo(nextCombo);
       setPolyBestCombo(b => Math.max(b, nextCombo));
-      if (settings.soundEnabled) playAlertSound('ping', settings.soundVolume * 0.5);
+      if (settings.soundEnabled) playQuizPinponSound(settings.soundVolume);
       if (nextCombo === 5) fireConfetti(false);
     } else {
       recordWordMiss(currentPolyQuestion.target.id);
@@ -877,6 +867,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
           ? prev
           : [...prev, currentPolyQuestion.target]
       );
+      if (settings.soundEnabled) playQuizBubuuSound(settings.soundVolume);
     }
   };
 
@@ -983,7 +974,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
         setRushRemainingSec(sec => Math.min(60, sec + timeBonus));
         fireConfetti(false);
       }
-      if (settings.soundEnabled) playAlertSound('ping', settings.soundVolume * 0.5);
+      if (settings.soundEnabled) playQuizPinponSound(settings.soundVolume);
       setRushFeedback({
         idx,
         isCorrect: true,
@@ -995,7 +986,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       setRushMissedWords(prev =>
         prev.some(w => w.id === rushQuestion.target.id) ? prev : [...prev, rushQuestion.target]
       );
-      if (settings.soundEnabled) playAlertSound('beep', settings.soundVolume * 0.4);
+      if (settings.soundEnabled) playQuizBubuuSound(settings.soundVolume);
       setRushFeedback({
         idx,
         isCorrect: false,
@@ -1038,9 +1029,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     if (!card || matchedWordIds.has(card.wordId) || flippedIndices.includes(idx)) return;
 
     if (!memoryStarted) setMemoryStarted(true);
-    if (card.kind === 'word' && settings.speechEnabled) {
-      speakWord(card.wordItem.word, card.wordItem.reading || card.wordItem.word);
-    }
 
     const nextFlipped = [...flippedIndices, idx];
     setFlippedIndices(nextFlipped);
@@ -1053,7 +1041,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       if (first.wordId === second.wordId && first.kind !== second.kind) {
         // Matched!
         recordWordHit(first.wordId);
-        if (settings.soundEnabled) playAlertSound('ping', settings.soundVolume * 0.5);
+        if (settings.soundEnabled) playQuizPinponSound(settings.soundVolume);
         const nextMatched = new Set(matchedWordIds);
         nextMatched.add(first.wordId);
         setMatchedWordIds(nextMatched);
@@ -1069,12 +1057,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
             setIsNewMemoryBest(true);
           }
           fireConfetti(true);
-          if (settings.soundEnabled) playAlertSound('chime', settings.soundVolume);
+          if (settings.soundEnabled) {
+            window.setTimeout(() => playAlertSound('chime', settings.soundVolume), 260);
+          }
           persistSession(totalPairs, true, Math.max(2, memoryElapsedSec));
         }
       } else {
         // Mismatch — record miss slightly & hide after brief look
         recordWordMiss(first.wordId);
+        if (settings.soundEnabled) playQuizBubuuSound(settings.soundVolume);
         setMemoryLocked(true);
         window.setTimeout(() => {
           setFlippedIndices([]);
@@ -1102,12 +1093,14 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     if (!currentFlashWord) return;
     if (known) {
       recordWordHit(currentFlashWord.id);
+      if (settings.soundEnabled) playQuizPinponSound(settings.soundVolume);
       if (!mastered.has(currentFlashWord.id)) {
         handleToggleMastered(currentFlashWord.id);
       }
       setFlashMasteredSessionCount(c => c + 1);
     } else {
       recordWordMiss(currentFlashWord.id);
+      if (settings.soundEnabled) playQuizBubuuSound(settings.soundVolume);
       if (!bookmarks.has(currentFlashWord.id)) {
         handleToggleBookmark(currentFlashWord.id);
       }
@@ -1178,6 +1171,9 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     activeBg: string;
   }> = [
     { id: 'quiz', label: 'かるた四択', shortLabel: 'かるた', icon: Sparkles, activeBg: 'bg-[#B83B2A]' },
+    { id: 'typing', label: '記述道場', shortLabel: '記述', icon: Keyboard, activeBg: 'bg-[#1E3F5A]' },
+    { id: 'boss_battle', label: '道場バトル', shortLabel: '決戦', icon: Swords, activeBg: 'bg-[#B83B2A]' },
+    { id: 'context_quiz', label: '文脈クイズ', shortLabel: '文脈', icon: ScrollText, activeBg: 'bg-[#6B3FA0]' },
     { id: 'bold_quiz', label: '太字限定かるた', shortLabel: '太字', icon: Highlighter, activeBg: 'bg-[#8C2A1C]' },
     { id: 'reverse_quiz', label: '逆引き古語', shortLabel: '逆引き', icon: ArrowRightLeft, activeBg: 'bg-[#4C327A]' },
     { id: 'polysemy_quiz', label: '多義語全当て', shortLabel: '多義語', icon: ListChecks, activeBg: 'bg-[#0F766E]' },
@@ -1188,6 +1184,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
   return (
     <div className="fixed inset-0 h-[100dvh] washi-canvas text-[#1F1B18] flex flex-col justify-between overflow-hidden select-none z-40">
+      <StampCelebrationOverlay stamp={dojoStamp} onDone={() => setDojoStamp(null)} />
       {/* Compact Header */}
       <header className="shrink-0 bg-[#FCF9F2]/95 backdrop-blur-md border-b border-[#D4CBB8] px-2.5 sm:px-6 py-2.5 flex items-center justify-between gap-2 z-20">
         <div className="flex items-center gap-1.5 shrink-0">
@@ -1247,43 +1244,50 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
           </div>
         )}
 
-        <div className="text-xs font-mono tabular-nums text-[#5C544B] shrink-0 hidden sm:block min-w-[46px] text-right">
-          {mode === 'select' && <span>{words.length}語</span>}
-          {mode === 'quiz' && !quizFinished && quizDeck.length > 0 && (
-            <span>
-              {quizIndex + 1}/{quizDeck.length}
-            </span>
+        <div className="flex items-center gap-2 shrink-0">
+          {mode === 'select' && (
+            <div className="hidden sm:block">
+              <ThemeSwitcherBar compact />
+            </div>
           )}
-          {mode === 'bold_quiz' && !boldQuizFinished && boldQuizDeck.length > 0 && (
-            <span>
-              {boldQuizIndex + 1}/{boldQuizDeck.length}
-            </span>
-          )}
-          {mode === 'reverse_quiz' && !reverseFinished && reverseDeck.length > 0 && (
-            <span>
-              {reverseIndex + 1}/{reverseDeck.length}
-            </span>
-          )}
-          {mode === 'polysemy_quiz' && !polyFinished && polyDeck.length > 0 && (
-            <span>
-              {polyIndex + 1}/{polyDeck.length}
-            </span>
-          )}
-          {mode === 'timeattack' && (
-            <span className={rushRemainingSec <= 10 && rushPhase === 'running' ? 'text-[#B83B2A] font-bold' : ''}>
-              {rushRemainingSec.toFixed(1)}s
-            </span>
-          )}
-          {mode === 'memory' && (
-            <span>
-              {matchedWordIds.size}/{memoryCards.length / 2}組
-            </span>
-          )}
-          {mode === 'flashcard' && !flashFinished && flashDeck.length > 0 && (
-            <span>
-              {flashIndex + 1}/{flashDeck.length}
-            </span>
-          )}
+          <div className="text-xs font-mono tabular-nums text-[#5C544B] shrink-0 hidden sm:block min-w-[46px] text-right">
+            {mode === 'select' && <span>{words.length}語</span>}
+            {mode === 'quiz' && !quizFinished && quizDeck.length > 0 && (
+              <span>
+                {quizIndex + 1}/{quizDeck.length}
+              </span>
+            )}
+            {mode === 'bold_quiz' && !boldQuizFinished && boldQuizDeck.length > 0 && (
+              <span>
+                {boldQuizIndex + 1}/{boldQuizDeck.length}
+              </span>
+            )}
+            {mode === 'reverse_quiz' && !reverseFinished && reverseDeck.length > 0 && (
+              <span>
+                {reverseIndex + 1}/{reverseDeck.length}
+              </span>
+            )}
+            {mode === 'polysemy_quiz' && !polyFinished && polyDeck.length > 0 && (
+              <span>
+                {polyIndex + 1}/{polyDeck.length}
+              </span>
+            )}
+            {mode === 'timeattack' && (
+              <span className={rushRemainingSec <= 10 && rushPhase === 'running' ? 'text-[#B83B2A] font-bold' : ''}>
+                {rushRemainingSec.toFixed(1)}s
+              </span>
+            )}
+            {mode === 'memory' && (
+              <span>
+                {matchedWordIds.size}/{memoryCards.length / 2}組
+              </span>
+            )}
+            {mode === 'flashcard' && !flashFinished && flashDeck.length > 0 && (
+              <span>
+                {flashIndex + 1}/{flashDeck.length}
+              </span>
+            )}
+          </div>
         </div>
       </header>
 
@@ -1315,7 +1319,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   id: 'quiz' as DojoMode,
                   title: 'かるた',
                   subtitle: '四択・10問勝負',
-                  desc: '古語に合う現代語訳を4択から選ぶ王道稽古。音声読み上げと連勝コンボに対応しています。',
+                  desc: '古語に合う現代語訳を4択から選ぶ王道稽古。連勝コンボに対応しています。',
                   recordLabel: `最高連勝：${bestKarutaComboRecord}連勝`,
                   icon: Sparkles,
                   accentBorder: 'border-[#B83B2A]/40 hover:border-[#B83B2A]',
@@ -1490,6 +1494,87 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 })}
               </div>
             </div>
+
+            {/* 3 New Interactive Modes: Typing Dojo, Boss Battle, Context Quiz */}
+            <div className="space-y-2.5 pt-1">
+              <div className="flex items-center gap-2 px-1">
+                <span className="w-1.5 h-4 rounded-full bg-[#B83B2A]" aria-hidden="true" />
+                <h2 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18]">
+                  新設・決戦＆実戦道場（記述タイピング・強敵バトル・古文文脈）
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {[
+                  {
+                    id: 'boss_battle' as DojoMode,
+                    title: '道場バトル（ボス戦）',
+                    badge: '5人の強敵',
+                    desc: '連勝で会心ダメージを与え、紫式部や清少納言ら強敵5人を討ち取る白熱バトルです。',
+                    icon: Swords,
+                    border: 'border-[#B83B2A]/45 hover:border-[#B83B2A]',
+                    iconBg: 'bg-[#B83B2A] text-[#FCF9F2]',
+                    actionColor: 'text-[#B83B2A]',
+                    disabled: words.length === 0,
+                  },
+                  {
+                    id: 'typing' as DojoMode,
+                    title: '記述・タイピング道場',
+                    badge: '自力入力',
+                    desc: '意味や古文単語をキーボードで直接入力して判定！ヒント機能や語呂メモ付きで確実に定着します。',
+                    icon: Keyboard,
+                    border: 'border-[#1E3F5A]/45 hover:border-[#1E3F5A]',
+                    iconBg: 'bg-[#1E3F5A] text-[#FCF9F2]',
+                    actionColor: 'text-[#1E3F5A]',
+                    disabled: words.length === 0,
+                  },
+                  {
+                    id: 'context_quiz' as DojoMode,
+                    title: '古文一節・文脈クイズ',
+                    badge: '実戦読解',
+                    desc: '枕草子・源氏物語・和歌などの一節の中で使われた古語の意味を文脈から見抜きます。',
+                    icon: ScrollText,
+                    border: 'border-[#6B3FA0]/45 hover:border-[#6B3FA0]',
+                    iconBg: 'bg-[#6B3FA0] text-[#FCF9F2]',
+                    actionColor: 'text-[#6B3FA0]',
+                    disabled: words.length === 0,
+                  },
+                ].map(spec => {
+                  const Icon = spec.icon;
+                  return (
+                    <button
+                      key={spec.id}
+                      type="button"
+                      disabled={spec.disabled}
+                      onClick={() => switchMode(spec.id)}
+                      className={`wa-card rounded-2xl p-4 text-left border transition-all flex flex-col justify-between gap-3 cursor-pointer hover:-translate-y-0.5 disabled:opacity-45 disabled:pointer-events-none ${spec.border}`}
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div
+                              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${spec.iconBg}`}
+                            >
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <h3 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18] truncate">
+                              {spec.title}
+                            </h3>
+                          </div>
+                          <span className="px-1.5 py-0.5 rounded bg-[#F5F0E6] border border-[#E5DEC9] text-[10px] font-mono text-[#5C544B] shrink-0">
+                            {spec.badge}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#5C544B] leading-relaxed">{spec.desc}</p>
+                      </div>
+                      <div className={`text-xs font-bold text-right ${spec.actionColor}`}>
+                        挑戦する →
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         ) : emptyState ? (
           <div className="w-full max-w-md wa-card rounded-2xl p-7 text-center space-y-4 animate-wa-rise">
@@ -1504,6 +1589,27 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               ホームへ戻る
             </button>
           </div>
+        ) : mode === 'typing' ? (
+          <TypingDojoMode
+            words={words}
+            allWords={allWords}
+            settings={settings}
+            onExitToHome={handleExit}
+          />
+        ) : mode === 'boss_battle' ? (
+          <BossBattleMode
+            words={words}
+            allWords={allWords}
+            settings={settings}
+            onExitToHome={handleExit}
+          />
+        ) : mode === 'context_quiz' ? (
+          <ContextQuizMode
+            words={words}
+            allWords={allWords}
+            settings={settings}
+            onExitToHome={handleExit}
+          />
         ) : mode === 'quiz' ? (
           /* ================= 1. KARUTA QUIZ ================= */
           quizFinished ? (
@@ -1609,20 +1715,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 </div>
 
                 <div className="wa-card rounded-2xl p-5 sm:p-7 text-center space-y-2.5 relative">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      speakWord(
-                        currentQuestion.target.word,
-                        currentQuestion.target.reading || currentQuestion.target.word
-                      )
-                    }
-                    className="absolute top-3.5 right-3.5 min-h-[36px] min-w-[36px] p-2 rounded-lg bg-[#F5F0E6] border border-[#CFC5B0] text-[#1E3F5A] hover:bg-[#EFE8D8] cursor-pointer"
-                    title="音声再生"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
-
                   <div className="font-mincho text-3xl sm:text-4xl font-bold text-[#1F1B18] tracking-wide pt-1">
                     {currentQuestion.target.word}
                   </div>
@@ -1836,20 +1928,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 </div>
 
                 <div className="wa-card rounded-2xl p-5 sm:p-7 text-center space-y-2.5 relative border-[#8C2A1C]/35">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      speakWord(
-                        currentBoldQuestion.target.word,
-                        currentBoldQuestion.target.reading || currentBoldQuestion.target.word
-                      )
-                    }
-                    className="absolute top-3.5 right-3.5 min-h-[36px] min-w-[36px] p-2 rounded-lg bg-[#F5F0E6] border border-[#CFC5B0] text-[#1E3F5A] hover:bg-[#EFE8D8] cursor-pointer"
-                    title="音声再生"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
-
                   <div className="text-[11px] font-mincho text-[#8C2A1C]">
                     最頻出の太字意味を選んでください
                   </div>
@@ -2154,20 +2232,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       </span>
                       <button
                         type="button"
-                        onClick={() =>
-                          speakWord(
-                            currentReverseQuestion.target.word,
-                            currentReverseQuestion.target.reading ||
-                              currentReverseQuestion.target.word
-                          )
-                        }
-                        className="p-1.5 rounded-lg bg-[#F5F0E6] border border-[#CFC5B0] text-[#1E3F5A] cursor-pointer"
-                        title="音声再生"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => handleToggleBookmark(currentReverseQuestion.target.id)}
                         className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
                           bookmarks.has(currentReverseQuestion.target.id)
@@ -2310,20 +2374,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
                 {/* Target Word Card */}
                 <div className="wa-card rounded-2xl p-5 sm:p-6 text-center space-y-2 relative border-[#0F766E]/35">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      speakWord(
-                        currentPolyQuestion.target.word,
-                        currentPolyQuestion.target.reading || currentPolyQuestion.target.word
-                      )
-                    }
-                    className="absolute top-3.5 right-3.5 min-h-[36px] min-w-[36px] p-2 rounded-lg bg-[#F5F0E6] border border-[#CFC5B0] text-[#1E3F5A] hover:bg-[#EFE8D8] cursor-pointer"
-                    title="音声再生"
-                  >
-                    <Volume2 className="w-4 h-4" />
-                  </button>
-
                   <div className="font-mincho text-3xl sm:text-4xl font-bold text-[#1F1B18] tracking-wide">
                     {currentPolyQuestion.target.word}
                   </div>
@@ -2878,7 +2928,10 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               </div>
 
               <div
-                onClick={() => setIsFlipped(f => !f)}
+                onClick={() => {
+                  if (settings.soundEnabled) playCardFlipSound(settings.soundVolume);
+                  setIsFlipped(f => !f);
+                }}
                 className="perspective-1000 w-full cursor-pointer"
               >
                 <div
@@ -2892,17 +2945,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       <span>
                         No.{currentFlashWord.id} ｜ {getKobunPart(currentFlashWord.id)?.shortName}
                       </span>
-                      <button
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          speakWord(currentFlashWord.word, currentFlashWord.reading || currentFlashWord.word);
-                        }}
-                        className="min-h-[36px] min-w-[36px] p-2 rounded-lg bg-[#F5F0E6] border border-[#CFC5B0] text-[#1E3F5A] cursor-pointer"
-                        title="読み上げ"
-                      >
-                        <Volume2 className="w-4 h-4" />
-                      </button>
                     </div>
 
                     <div className="space-y-2.5 py-4">
@@ -2932,7 +2974,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
                   {/* BACK */}
                   <div className="absolute inset-0 backface-hidden rotate-y-180 wa-card rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-between text-center overflow-y-auto">
-                    <div className="w-full flex items-center justify-between pb-2 border-b border-[#E5DEC9] text-xs">
+                    <div className="w-full flex items-center justify-between pb-2 border-b border-[#E5DEC9] text-xs shrink-0">
                       <span className="font-mincho font-bold text-[#1F1B18]">
                         {currentFlashWord.word}
                         {currentFlashWord.kanji ? `（${currentFlashWord.kanji}）` : ''}
@@ -2952,10 +2994,37 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         </div>
                       )}
                       {currentFlashWord.relatedForms && currentFlashWord.relatedForms.length > 0 && (
-                        <div className="text-[11px] text-[#1E3F5A] bg-[#F5F0E6] px-3 py-1.5 rounded-lg border border-[#DDD4C0]">
-                          {currentFlashWord.relatedForms
-                            .map(r => `[${r.relationType}] ${r.word}`)
-                            .join(' ／ ')}
+                        <div className="w-full mt-2 pt-3 border-t border-dashed border-[#D4CBB8] space-y-3">
+                          {currentFlashWord.relatedForms.map((rel, rIdx) => (
+                            <div key={rIdx} className="flex flex-col items-center text-center gap-1.5 w-full">
+                              <span className="px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold">
+                                {rel.relationType || '関連語'}
+                              </span>
+                              <div className="font-mincho text-2xl sm:text-3xl font-bold text-[#1F1B18]">
+                                {rel.word}
+                              </div>
+                              {rel.kanji && (
+                                <div className="text-xs font-mincho text-[#5C544B]">
+                                  【{rel.kanji}】
+                                </div>
+                              )}
+                              {(rel.partOfSpeech || rel.conjugation) && (
+                                <div className="flex justify-center">
+                                  <PartOfSpeechBadge
+                                    partOfSpeech={rel.partOfSpeech}
+                                    conjugation={rel.conjugation}
+                                    size="md"
+                                  />
+                                </div>
+                              )}
+                              <MeaningDisplay meaning="" meanings={rel.meanings} centered />
+                              {rel.notes && (
+                                <div className="text-xs text-[#5C544B] bg-[#F5F0E6] px-3 py-1.5 rounded-lg border border-[#E5DEC9]">
+                                  備考：{rel.notes}
+                                </div>
+                              )}
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>

@@ -54,10 +54,13 @@ import { NicknameModal } from './components/NicknameModal';
 import { AdminModal } from './components/AdminModal';
 import { EditorPage } from './components/EditorPage';
 import { PracticeDojoScreen, DojoMode } from './components/PracticeDojoScreen';
+import { SeriousTestScreen } from './components/SeriousTestScreen';
+import { FriendsScreen } from './components/FriendsScreen';
 import { WordOverridePatch } from './components/AdminDebugPanel';
 import { WordbookScreen } from './components/WordbookScreen';
 import { SheetWriteConfirmModal } from './components/SheetWriteConfirmModal';
 import { WaAmbientBackdrop, WaTouchRippleLayer } from './components/JapaneseDecorations';
+import { syncMyStudyProfileToFirestore } from './utils/friendsService';
 import {
   isAdminAuthenticated,
   getWordOverrides,
@@ -84,7 +87,6 @@ const DEFAULT_SETTINGS: TimerSettings = {
   soundEnabled: true,
   soundType: 'chime',
   soundVolume: 0.8,
-  speechEnabled: true,
   showKanji: true,
   showConjugation: true,
   showMeaning: true,
@@ -126,7 +128,7 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
-  const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'analytics' | 'editor'>('home');
+  const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'test' | 'friends' | 'analytics' | 'editor'>('home');
   const [dojoMode, setDojoMode] = useState<DojoMode>('select');
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
   const [timerBoldOnly, setTimerBoldOnly] = useState(false);
@@ -808,11 +810,19 @@ export default function App() {
     [masterWords]
   );
 
+  const syncFriendProfileSilently = useCallback((activity?: string) => {
+    const currentUser = getCurrentGoogleUser();
+    if (currentUser && currentUser.emailVerified) {
+      void syncMyStudyProfileToFirestore(currentUser, activity).catch(() => {});
+    }
+  }, []);
+
   const handleExit = useCallback(() => {
     setCustomSessionWordIds(null);
     setTimerBoldOnly(false);
     setView('home');
-  }, []);
+    syncFriendProfileSilently('稽古を完了');
+  }, [syncFriendProfileSilently]);
 
   const handleQuickIntervalChange = useCallback((sec: number) => {
     setSettings(prev => ({
@@ -841,13 +851,6 @@ export default function App() {
     setSettings(prev => ({
       ...prev,
       displayMode: mode,
-    }));
-  }, []);
-
-  const handleToggleSpeech = useCallback(() => {
-    setSettings(prev => ({
-      ...prev,
-      speechEnabled: !prev.speechEnabled,
     }));
   }, []);
 
@@ -916,6 +919,8 @@ export default function App() {
           settings={settings}
           words={masterWords}
           onOpenConsole={() => setView('console')}
+          onOpenTest={() => setView('test')}
+          onOpenFriends={() => setView('friends')}
           onOpenAnalytics={() => setView('analytics')}
           onStartDojo={handleStartDojo}
           onStartExamTimer={handleStartExamTimer}
@@ -937,6 +942,7 @@ export default function App() {
           words={masterWords}
           onBackToHome={() => setView('home')}
           onStart={handleStart}
+          onOpenTest={() => setView('test')}
           onStartExamTimer={handleStartExamTimer}
           onStartTodayReview10={handleStartTodayReview10}
           onStartDojo={handleStartDojo}
@@ -945,11 +951,23 @@ export default function App() {
           onQuickIntervalChange={handleQuickIntervalChange}
           onQuickRangeChange={handleQuickRangeChange}
           onDisplayModeChange={handleDisplayModeChange}
-          onToggleSpeech={handleToggleSpeech}
           isSyncingSheet={isSyncingSheet}
           hasCustomSheetUrl={Boolean(sheetUrl || isValidGasWebAppUrl(gasUrl))}
           onSyncSheet={() => handleSyncSheet(true)}
         />
+      )}
+
+      {view === 'test' && (
+        <SeriousTestScreen
+          words={masterWords}
+          settings={settings}
+          onExit={handleExit}
+          onSyncProgress={() => syncFriendProfileSilently('本格確認テスト完了')}
+        />
+      )}
+
+      {view === 'friends' && (
+        <FriendsScreen onBackToHome={() => setView('home')} />
       )}
 
       {view === 'analytics' && (
@@ -1056,7 +1074,7 @@ export default function App() {
       <NicknameModal
         isOpen={isNicknameOpen}
         onClose={() => setIsNicknameOpen(false)}
-        onSaved={() => {}}
+        onSaved={() => syncFriendProfileSilently()}
       />
 
       <AdminModal

@@ -6,7 +6,6 @@ import {
   RotateCw,
   Save,
   RotateCcw,
-  Volume2,
   Database,
   Code2,
   FileSpreadsheet,
@@ -17,7 +16,6 @@ import {
 import { WordItem, MeaningEntry, RelatedWordEntry, getKobunPart } from '../types';
 import { WordOverrideMap } from '../utils/admin';
 import { parseCsv } from '../utils/csv';
-import { speakWord } from '../utils/audio';
 import { formatMeaningsPlain, parseMeaningEntries } from '../utils/meaning';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { PosConjugationWizard } from './PosConjugationWizard';
@@ -506,22 +504,12 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="text-[11px] font-semibold text-[#5C544B] block mb-1">① 単語</label>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={editWordInput}
-                        onChange={e => setEditWordInput(e.target.value)}
-                        className="flex-1 h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs font-bold text-[#1F1B18]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => speakWord(editWordInput, editWordInput)}
-                        className="h-9 w-9 rounded-lg bg-[#F5F0E6] border border-[#CFC5B0] text-[#1E3F5A] flex items-center justify-center cursor-pointer shrink-0"
-                        title="読み上げテスト"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <input
+                      type="text"
+                      value={editWordInput}
+                      onChange={e => setEditWordInput(e.target.value)}
+                      className="w-full h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs font-bold text-[#1F1B18]"
+                    />
                   </div>
 
                   <div>

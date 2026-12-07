@@ -184,7 +184,6 @@ export function getAddedWords(): WordItem[] {
               ? item.meanings
               : parseMeaningEntries(item.meaning || ''),
           relatedForms: Array.isArray(item.relatedForms) ? item.relatedForms : [],
-          reading: item.reading || item.word,
         }));
       }
     }
@@ -216,7 +215,6 @@ export function saveAddedWord(newWord: Omit<WordItem, 'isCustomAdded'>): WordIte
     meanings: normalizedMeanings,
     notes: (newWord.notes || '').trim(),
     relatedForms: (newWord.relatedForms || []).filter(r => r.word.trim().length > 0),
-    reading: newWord.word.trim(),
     isCustomAdded: true,
   };
   const filtered = current.filter(w => w.id !== item.id);
@@ -277,7 +275,6 @@ export function applyWordOverrides(
       meanings,
       notes: item.notes || '',
       relatedForms: item.relatedForms || [],
-      reading: item.reading || item.word,
     });
   }
 
@@ -298,7 +295,6 @@ export function applyWordOverrides(
       meanings,
       notes: added.notes || '',
       relatedForms: added.relatedForms || [],
-      reading: added.reading || added.word,
       isCustomAdded: true,
     });
   }
@@ -329,7 +325,6 @@ export function applyWordOverrides(
     return {
       ...item,
       word: nextWord,
-      reading: nextWord,
       kanji: ov.kanji !== undefined ? ov.kanji : item.kanji,
       partOfSpeech: ov.partOfSpeech !== undefined ? ov.partOfSpeech : item.partOfSpeech,
       conjugation: ov.conjugation !== undefined ? ov.conjugation : item.conjugation,

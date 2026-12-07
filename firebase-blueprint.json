@@ -1,0 +1,230 @@
+{
+  "entities": {
+    "UserStudyProfile": {
+      "title": "UserStudyProfile",
+      "description": "Public study progress snapshot and rank summary shared with friends (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "friendCode": {
+          "type": "string",
+          "description": "Shareable short uppercase alphanumeric friend lookup code.",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "description": "User display nickname (雅号).",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "rankTitle": {
+          "type": "string",
+          "description": "Current Japanese rank title.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "rankLevel": {
+          "type": "integer",
+          "description": "Current rank level (1-8)."
+        },
+        "rankSeal": {
+          "type": "string",
+          "description": "Single-character seal text.",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Consecutive study days."
+        },
+        "masteredCount": {
+          "type": "integer",
+          "description": "Count of mastered words."
+        },
+        "totalWordsLearned": {
+          "type": "integer",
+          "description": "Cumulative words studied."
+        },
+        "totalStudySeconds": {
+          "type": "integer",
+          "description": "Cumulative study duration in seconds."
+        },
+        "todayStudySeconds": {
+          "type": "integer",
+          "description": "Today's study duration in seconds."
+        },
+        "lastStudyDate": {
+          "type": "string",
+          "description": "Last active date key (YYYY-MM-DD).",
+          "minLength": 8,
+          "maxLength": 16
+        },
+        "bestKarutaCombo": {
+          "type": "integer",
+          "description": "Best streak combo in dojo."
+        },
+        "recentActivity": {
+          "type": "string",
+          "description": "Short summary of latest study activity.",
+          "maxLength": 80
+        },
+        "seasonTheme": {
+          "type": "string",
+          "enum": ["sakura", "aoba", "momiji", "yukiume"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "friendCode",
+        "nickname",
+        "rankTitle",
+        "rankLevel",
+        "rankSeal",
+        "streakDays",
+        "masteredCount",
+        "totalWordsLearned",
+        "totalStudySeconds",
+        "todayStudySeconds",
+        "lastStudyDate",
+        "bestKarutaCombo",
+        "recentActivity",
+        "seasonTheme",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendCodeMapping": {
+      "title": "FriendCodeMapping",
+      "description": "Direct single-doc lookup mapping from friend code to user UID.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "ownerUid", "nickname", "createdAt"]
+    },
+    "FriendLink": {
+      "title": "FriendLink",
+      "description": "Reference to a connected friend under a user's friends subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "friendUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "friendCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerUid", "friendUid", "friendCode", "nickname", "createdAt"]
+    },
+    "FriendNotification": {
+      "title": "FriendNotification",
+      "description": "Notification when another user adds you by friend code so you can add back.",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "fromNickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["fromUid", "toUid", "fromCode", "fromNickname", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/userProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserStudyProfile" },
+      "description": "Owner-writable study profile; readable by owner and users who have added them as a friend."
+    },
+    "/userProfiles/{userId}/friends/{friendUid}": {
+      "schema": { "$ref": "#/entities/FriendLink" },
+      "description": "Owner's explicit friend list."
+    },
+    "/friendCodes/{code}": {
+      "schema": { "$ref": "#/entities/FriendCodeMapping" },
+      "description": "Exact-match friend code lookup (no list queries permitted)."
+    },
+    "/friendNotifications/{notifId}": {
+      "schema": { "$ref": "#/entities/FriendNotification" },
+      "description": "Friend connection pings scoped strictly to recipient toUid."
+    }
+  }
+}

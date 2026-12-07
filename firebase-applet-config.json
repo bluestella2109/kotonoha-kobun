@@ -3,6 +3,7 @@
   "appId": "1:770978552643:web:69fbb1b1394cf6795fedf6",
   "apiKey": "AIzaSyCrEvIiKf_Imv3Bp34I125UmIQfPEJr61k",
   "authDomain": "gen-lang-client-0204215274.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-kobuntimer-6e1a7db4-e6a2-4c3f-8b9c-a676d5bac798",
   "storageBucket": "gen-lang-client-0204215274.firebasestorage.app",
   "messagingSenderId": "770978552643",
   "measurementId": "",

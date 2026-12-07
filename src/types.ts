@@ -32,8 +32,6 @@ export interface WordItem {
   notes: string;
   /** ⑦ 派生語・同音異義語などの追加枠 */
   relatedForms?: RelatedWordEntry[];
-  /** 読み上げ用（省略時は word を使用） */
-  reading?: string;
   isCustomEdited?: boolean;
   isCustomAdded?: boolean;
   rawCsvLine?: string;
@@ -82,8 +80,6 @@ export interface TimerSettings {
   soundType: SoundType;
   /** 音量 (0.0 - 1.0) */
   soundVolume: number;
-  /** 日本語音声読み上げ */
-  speechEnabled: boolean;
   /** ② 漢字等を表示するか */
   showKanji: boolean;
   /** ③ 品詞・④ 活用の種類を表示するか */

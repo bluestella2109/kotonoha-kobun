@@ -179,33 +179,260 @@ export function playAlertSound(type: SoundType = 'chime', volume: number = 0.8) 
 }
 
 /**
- * 日本語音声読み上げ（単語の読みを優先して参照する）
- * @param word 表示単語
- * @param reading 単語の読み（現代仮名遣い等）。指定されていればこちらを優先して読み上げる
+ * クイズ・ゲーム正解時の「ピンポーン♪」効果音
  */
-export function speakWord(word: string, reading?: string) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+export function playQuizPinponSound(volume: number = 0.8) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
   try {
-    window.speechSynthesis.cancel();
-    const targetText = (reading && reading.trim()) ? reading.trim() : word.trim();
-    if (!targetText) return;
+    const now = ctx.currentTime;
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(Math.max(0.01, Math.min(1.0, volume)), now);
+    masterGain.connect(ctx.destination);
 
-    const utterance = new SpeechSynthesisUtterance(targetText);
-    utterance.lang = 'ja-JP';
-    utterance.rate = 0.92;
-    utterance.pitch = 1.0;
+    // Classic bright two-tone Japanese quiz chime ("ピン・ポーン")
+    const notes = [
+      { freq: 880.0, delay: 0, duration: 0.16, peak: 0.34 },       // ピン (A5)
+      { freq: 1174.66, delay: 0.105, duration: 0.48, peak: 0.38 }, // ポーン (D6)
+    ];
 
-    // Pick best Japanese voice if available
-    const voices = window.speechSynthesis.getVoices();
-    const jaVoice =
-      voices.find(v => v.lang.startsWith('ja') && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Kyoko') || v.name.includes('Otoya') || v.name.includes('Nanami'))) ||
-      voices.find(v => v.lang.startsWith('ja'));
-    if (jaVoice) {
-      utterance.voice = jaVoice;
-    }
+    notes.forEach(({ freq, delay, duration, peak }) => {
+      const fundamental = ctx.createOscillator();
+      const overtone = ctx.createOscillator();
+      const noteGain = ctx.createGain();
+      const overtoneGain = ctx.createGain();
 
-    window.speechSynthesis.speak(utterance);
+      fundamental.type = 'sine';
+      fundamental.frequency.setValueAtTime(freq, now + delay);
+
+      overtone.type = 'sine';
+      overtone.frequency.setValueAtTime(freq * 2, now + delay);
+
+      noteGain.gain.setValueAtTime(0.001, now + delay);
+      noteGain.gain.linearRampToValueAtTime(peak, now + delay + 0.01);
+      noteGain.gain.exponentialRampToValueAtTime(0.001, now + delay + duration);
+
+      overtoneGain.gain.setValueAtTime(0.001, now + delay);
+      overtoneGain.gain.linearRampToValueAtTime(peak * 0.22, now + delay + 0.008);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.001, now + delay + duration * 0.55);
+
+      fundamental.connect(noteGain);
+      overtone.connect(overtoneGain);
+      overtoneGain.connect(noteGain);
+      noteGain.connect(masterGain);
+
+      fundamental.start(now + delay);
+      overtone.start(now + delay);
+      fundamental.stop(now + delay + duration + 0.02);
+      overtone.stop(now + delay + duration + 0.02);
+    });
   } catch (e) {
-    console.warn('SpeechSynthesis error:', e);
+    console.warn('Pinpon sound failed:', e);
   }
 }
+
+/**
+ * クイズ・ゲーム不正解時の「ブブー」効果音
+ */
+export function playQuizBubuuSound(volume: number = 0.8) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(Math.max(0.01, Math.min(1.0, volume)), now);
+    masterGain.connect(ctx.destination);
+
+    // Warm low-passed studio buzzer ("ブッ・ブー")
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(640, now);
+    filter.connect(masterGain);
+
+    const pulses = [
+      { freqStart: 146.83, freqEnd: 142.0, delay: 0, duration: 0.11 },
+      { freqStart: 138.59, freqEnd: 124.0, delay: 0.145, duration: 0.27 },
+    ];
+
+    pulses.forEach(({ freqStart, freqEnd, delay, duration }) => {
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const pulseGain = ctx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'square';
+
+      osc1.frequency.setValueAtTime(freqStart, now + delay);
+      osc1.frequency.linearRampToValueAtTime(freqEnd, now + delay + duration);
+
+      osc2.frequency.setValueAtTime(freqStart * 1.02, now + delay);
+      osc2.frequency.linearRampToValueAtTime(freqEnd * 1.02, now + delay + duration);
+
+      pulseGain.gain.setValueAtTime(0.001, now + delay);
+      pulseGain.gain.linearRampToValueAtTime(0.24, now + delay + 0.012);
+      pulseGain.gain.setValueAtTime(0.24, now + delay + duration - 0.035);
+      pulseGain.gain.exponentialRampToValueAtTime(0.001, now + delay + duration);
+
+      osc1.connect(pulseGain);
+      osc2.connect(pulseGain);
+      pulseGain.connect(filter);
+
+      osc1.start(now + delay);
+      osc2.start(now + delay);
+      osc1.stop(now + delay + duration + 0.02);
+      osc2.stop(now + delay + duration + 0.02);
+    });
+  } catch (e) {
+    console.warn('Bubuu sound failed:', e);
+  }
+}
+
+/**
+ * 和風演出・拍子木（ひょうしぎ）「カンッ！カンッ！」合成効果音
+ */
+export function playHyoshigiSound(volume: number = 0.85, strikes: 1 | 2 = 2) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(Math.max(0.01, Math.min(1.0, volume)), now);
+    masterGain.connect(ctx.destination);
+
+    const strikeOffsets = strikes === 1 ? [0] : [0, 0.16];
+
+    strikeOffsets.forEach((offset, idx) => {
+      const t = now + offset;
+      // Sharp wooden click noise burst
+      const bufferSize = Math.floor(ctx.sampleRate * 0.045);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.008));
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(idx === 0 ? 1850 : 1960, t);
+      bp.Q.setValueAtTime(3.2, t);
+
+      const noiseGain = ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.85, t);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+
+      noise.connect(bp);
+      bp.connect(noiseGain);
+      noiseGain.connect(masterGain);
+      noise.start(t);
+
+      // Resonant oak wood partials ("カァーン")
+      const freqs = idx === 0 ? [1460, 2240, 3180] : [1520, 2320, 3280];
+      freqs.forEach((freq, fIdx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = fIdx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.96, t + 0.12);
+
+        const amp = fIdx === 0 ? 0.36 : fIdx === 1 ? 0.2 : 0.11;
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(amp, t + 0.003);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(t);
+        osc.stop(t + 0.14);
+      });
+    });
+  } catch (e) {
+    console.warn('Hyoshigi sound failed:', e);
+  }
+}
+
+/**
+ * 短冊・めくり札の立体フリップ音（「シュッ」）
+ */
+export function playCardFlipSound(volume: number = 0.45) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const bufferSize = Math.floor(ctx.sampleRate * 0.07);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(900, now);
+    filter.frequency.exponentialRampToValueAtTime(2400, now + 0.065);
+    filter.Q.setValueAtTime(1.4, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(Math.max(0.01, Math.min(0.6, volume * 0.25)), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * ボス撃破・昇段・全問達成時の華やかな和風ファンファーレ
+ */
+export function playDojoFanfareSound(volume: number = 0.85) {
+  playHyoshigiSound(volume, 2);
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime + 0.24;
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(Math.max(0.01, Math.min(1.0, volume)), now);
+    masterGain.connect(ctx.destination);
+
+    // Japanese Yo pentatonic celebratory arpeggio: D5, E5, G5, A5, D6
+    const notes = [
+      { freq: 587.33, delay: 0, dur: 0.22 },
+      { freq: 659.25, delay: 0.08, dur: 0.22 },
+      { freq: 783.99, delay: 0.16, dur: 0.24 },
+      { freq: 880.0, delay: 0.24, dur: 0.28 },
+      { freq: 1174.66, delay: 0.33, dur: 0.65 },
+    ];
+
+    notes.forEach(({ freq, delay, dur }) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + delay);
+
+      g.gain.setValueAtTime(0.001, now + delay);
+      g.gain.linearRampToValueAtTime(0.26, now + delay + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(now + delay);
+      osc.stop(now + delay + dur + 0.02);
+    });
+  } catch (e) {
+    console.warn('Dojo fanfare failed:', e);
+  }
+}
+

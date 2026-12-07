@@ -4,6 +4,7 @@ import { WordItem } from '../types';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
 import { LearningDashboard } from './LearningDashboard';
 import { DojoMode } from './PracticeDojoScreen';
+import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 
 interface AnalyticsPageProps {
   words: WordItem[];
@@ -59,6 +60,9 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <div className="hidden lg:block">
+              <ThemeSwitcherBar compact />
+            </div>
             <button
               type="button"
               onClick={onOpenHistory}

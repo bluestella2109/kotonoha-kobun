@@ -24,6 +24,11 @@ import {
   Target,
   ArrowLeftRight,
   ListChecks,
+  Keyboard,
+  Swords,
+  ScrollText,
+  FileCheck2,
+  Users,
 } from 'lucide-react';
 import { TimerSettings, WordItem } from '../types';
 import { getUserProfile } from '../utils/history';
@@ -39,16 +44,31 @@ import {
 } from '../utils/gamification';
 import { getForgettingCurveSummary } from '../utils/forgettingCurve';
 import { hasBoldMeaning } from '../utils/meaning';
+import { SeasonThemeId, useAppTheme } from '../utils/theme';
+import { playDojoFanfareSound } from '../utils/audio';
 import { PWAInstallButton } from './PWAInstallButton';
-import { UmeBlossomSvg, KumoCloudSvg } from './JapaneseDecorations';
+import { UmeBlossomSvg, KumoCloudSvg, SeasonalMotifSvg } from './JapaneseDecorations';
 import { DojoMode } from './PracticeDojoScreen';
 import { SiteLogo } from './SiteLogo';
+import { ThemeSwitcherBar } from './ThemeSwitcherBar';
+import heroSakuraTreeImg from '../assets/images/sakura_hero_tree_1796640461580.jpg';
+import heroAobaTreeImg from '../assets/images/aoba_hero_tree_1796640463903.jpg';
+import heroMomijiTreeImg from '../assets/images/momiji_hero_tree_1796640461661.jpg';
 import heroUmeTreeImg from '../assets/images/hero_ume_tree_1796548776759.jpg';
+
+const SEASON_HERO_IMAGES: Record<SeasonThemeId, string> = {
+  sakura: heroSakuraTreeImg,
+  aoba: heroAobaTreeImg,
+  momiji: heroMomijiTreeImg,
+  yukiume: heroUmeTreeImg,
+};
 
 interface HomeScreenProps {
   settings: TimerSettings;
   words: WordItem[];
   onOpenConsole: () => void;
+  onOpenTest: () => void;
+  onOpenFriends: () => void;
   onOpenAnalytics: () => void;
   onStartDojo: (mode: DojoMode) => void;
   onStartExamTimer: () => void;
@@ -67,6 +87,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   settings,
   words,
   onOpenConsole,
+  onOpenTest,
+  onOpenFriends,
   onOpenAnalytics,
   onStartDojo,
   onStartExamTimer,
@@ -80,6 +102,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   hasCustomSheetUrl,
   onSyncSheet,
 }) => {
+  const { theme, seasonMeta, isDark } = useAppTheme();
   const [logoSrc, setLogoSrc] = useState<string>(() => getSiteLogoSrc());
   const [logoError, setLogoError] = useState(false);
   const [heroImgError, setHeroImgError] = useState(false);
@@ -88,6 +111,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [isDojoMenuOpen, setIsDojoMenuOpen] = useState(false);
   const [showRankUpCelebration, setShowRankUpCelebration] = useState(false);
   const [stampAnimSeed, setStampAnimSeed] = useState(1);
+
+  useEffect(() => {
+    setHeroImgError(false);
+  }, [theme.season]);
 
   const closeMenuDrawer = useCallback(() => {
     setIsMenuOpen(false);
@@ -141,17 +168,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const fireCelebrationEffect = useCallback(() => {
     setStampAnimSeed(s => s + 1);
     setShowRankUpCelebration(true);
+    if (settings.soundEnabled) {
+      playDojoFanfareSound(settings.soundVolume);
+    }
     try {
       confetti({
         particleCount: 70,
         spread: 75,
         origin: { y: 0.55 },
-        colors: ['#B83B2A', '#D96B78', '#F5E6B8', '#C6A463', '#1E3F5A'],
+        colors: seasonMeta.petalColors.concat(['#F5E6B8', '#C6A463']),
       });
     } catch {
       // ignore if reduced motion or canvas unavailable
     }
-  }, []);
+  }, [settings.soundEnabled, settings.soundVolume, seasonMeta.petalColors]);
 
   useEffect(() => {
     const lastCelebrated = getLastCelebratedRankLevel();
@@ -193,8 +223,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </span>
           </div>
 
-          {/* Right Controls: Nickname + Always-Hidden Hamburger Menu Button */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right Controls: Theme + Nickname + Always-Hidden Hamburger Menu Button */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="hidden md:block">
+              <ThemeSwitcherBar compact />
+            </div>
+
             <button
               type="button"
               onClick={onOpenNickname}
@@ -279,6 +313,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <div className="ml-3 pl-2.5 border-l-2 border-[#C6A463]/65 space-y-1.5 animate-wa-rise">
                       {[
                         { label: 'タイマー稽古台へ', icon: Clock, onClick: onOpenConsole },
+                        { label: '本格確認テスト（英日・日英）', icon: FileCheck2, onClick: onOpenTest },
                         {
                           label: `今日の復習10語（要復習 ${memorySummary.dueWords.length}語）`,
                           icon: CalendarCheck,
@@ -334,6 +369,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           <div className="ml-2.5 pl-2.5 border-l-2 border-[#B46914]/45 space-y-1.5 animate-wa-rise">
                             {[
                               { label: '道場トップ（種目選択）', icon: Trophy, mode: 'select' as DojoMode },
+                              { label: '道場バトル（ボス戦）', icon: Swords, mode: 'boss_battle' as DojoMode },
+                              { label: '記述・タイピング道場', icon: Keyboard, mode: 'typing' as DojoMode },
+                              { label: '古文一節・文脈クイズ', icon: ScrollText, mode: 'context_quiz' as DojoMode },
                               { label: 'かるた四択道場', icon: Sparkles, mode: 'quiz' as DojoMode },
                               { label: '太字意味限定かるた', icon: Target, mode: 'bold_quiz' as DojoMode },
                               { label: '現代語→古語 逆引き', icon: ArrowLeftRight, mode: 'reverse_quiz' as DojoMode },
@@ -368,9 +406,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {/* Other Top-Level Menu Items */}
                 {[
                   { label: '古文単語帳一覧', icon: BookOpen, onClick: onOpenWordbook },
+                  { label: '仲間・友達の学習状況', icon: Users, onClick: onOpenFriends },
                   { label: '学習分析・忘却曲線', icon: BarChart3, onClick: onOpenAnalytics },
                   { label: '学習履歴・朱印帳', icon: Award, onClick: onOpenHistory },
-                  { label: '詳細設定（時間・表示・音声）', icon: Settings, onClick: () => onOpenSettings('display') },
+                  { label: '詳細設定（時間・表示・効果音）', icon: Settings, onClick: () => onOpenSettings('display') },
                   { label: '雅号（ユーザー名）変更', icon: User, onClick: onOpenNickname },
                   {
                     label: adminUnlocked ? '編集者専用ページを開く' : '管理者・編集者ログイン',
@@ -400,6 +439,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   );
                 })}
               </div>
+
+              <ThemeSwitcherBar showEffectsToggle />
 
               <div className="pt-2">
                 <PWAInstallButton />
@@ -490,49 +531,74 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         )}
 
-        {/* ==================== 1. LUXURIOUS GIANT UME TREE HERO ==================== */}
+        {/* ==================== 1. LUXURIOUS SEASONAL HERO ==================== */}
         <section
           aria-label="ことのは時計のご案内"
-          className="relative rounded-3xl overflow-hidden border border-[#C6A463]/55 bg-gradient-to-br from-[#FCF9F2] via-[#F7EFE0] to-[#EFE2CA] shadow-[0_14px_40px_-14px_rgba(31,27,24,0.16)] animate-wa-rise"
+          className="relative rounded-3xl overflow-hidden border wa-season-hero shadow-[0_14px_40px_-14px_rgba(31,27,24,0.16)] animate-wa-rise"
         >
           {!heroImgError && (
             <img
-              src={heroUmeTreeImg}
-              alt="満開の紅梅の大木と金箔の雲が描かれた和風背景"
+              key={theme.season}
+              src={SEASON_HERO_IMAGES[theme.season]}
+              alt={seasonMeta.heroAlt}
               referrerPolicy="no-referrer"
               onError={() => setHeroImgError(true)}
-              className="absolute inset-0 w-full h-full object-cover object-right opacity-95 select-none pointer-events-none"
+              className="absolute inset-0 w-full h-full object-cover object-right opacity-95 dark:opacity-38 select-none pointer-events-none transition-opacity duration-500"
             />
           )}
 
           <div
-            className="absolute inset-0 bg-gradient-to-r from-[#FCF9F2]/96 via-[#FCF9F2]/86 sm:via-[#FCF9F2]/78 to-[#FCF9F2]/18 pointer-events-none"
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background: isDark
+                ? 'linear-gradient(90deg, var(--wa-hero-from) 0%, color-mix(in srgb, var(--wa-hero-via) 88%, transparent) 55%, color-mix(in srgb, var(--wa-hero-to) 32%, transparent) 100%)'
+                : 'linear-gradient(90deg, var(--wa-hero-from) 0%, color-mix(in srgb, var(--wa-hero-via) 86%, transparent) 52%, color-mix(in srgb, var(--wa-hero-to) 16%, transparent) 100%)',
+            }}
             aria-hidden="true"
           />
           <div
-            className="absolute inset-0 bg-gradient-to-t from-[#FCF9F2]/85 via-transparent to-transparent sm:hidden pointer-events-none"
+            className="absolute inset-0 sm:hidden pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(0deg, color-mix(in srgb, var(--wa-hero-from) 88%, transparent) 0%, transparent 65%)',
+            }}
             aria-hidden="true"
           />
 
-          {/* Animated Swaying Ume Blossoms & Gold Clouds */}
+          {/* Animated Swaying Seasonal Motifs & Gold Clouds */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
             <div className="animate-ume-tree-sway absolute top-5 right-6 sm:top-8 sm:right-14 opacity-90">
-              <UmeBlossomSvg className="w-9 h-9 sm:w-12 sm:h-12" petalColor="#B83B2A" centerColor="#FDE68A" />
+              <SeasonalMotifSvg
+                season={theme.season}
+                kind="blossom"
+                className="w-9 h-9 sm:w-12 sm:h-12"
+                color={isDark ? seasonMeta.accentDark : seasonMeta.accentLight}
+              />
             </div>
             <div
               className="animate-ume-tree-sway absolute top-24 right-20 sm:top-28 sm:right-36 opacity-80"
               style={{ animationDelay: '1.2s' }}
             >
-              <UmeBlossomSvg className="w-6 h-6 sm:w-8 sm:h-8" petalColor="#D96B78" centerColor="#FEF3C7" />
+              <SeasonalMotifSvg
+                season={theme.season}
+                kind="petal"
+                className="w-6 h-6 sm:w-8 sm:h-8"
+                color={isDark ? seasonMeta.darkPetalColors[0] : seasonMeta.petalColors[0]}
+              />
             </div>
             <div
               className="hidden sm:block animate-ume-tree-sway absolute bottom-10 right-12 opacity-85"
               style={{ animationDelay: '2.4s' }}
             >
-              <UmeBlossomSvg className="w-10 h-10" petalColor="#E38D98" centerColor="#FDE68A" />
+              <SeasonalMotifSvg
+                season={theme.season}
+                kind="blossom"
+                className="w-10 h-10"
+                color={isDark ? seasonMeta.darkPetalColors[1] : seasonMeta.petalColors[1]}
+              />
             </div>
             <div className="hidden md:block absolute bottom-4 right-32 opacity-65 animate-wa-cloud">
-              <KumoCloudSvg className="w-44 h-16" color="#B46914" />
+              <KumoCloudSvg className="w-44 h-16" color={isDark ? '#E5B85C' : '#B46914'} />
             </div>
           </div>
 
@@ -542,19 +608,29 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           />
 
           <div className="relative z-10 px-6 py-8 sm:px-10 sm:py-12 lg:px-12 lg:py-14 max-w-2xl space-y-5">
-            <div className="flex items-center gap-2 text-xs font-mincho font-bold tracking-[0.22em] text-[#8C2A1C]">
-              <UmeBlossomSvg className="w-5 h-5 animate-wa-ume" petalColor="#B83B2A" />
-              <span>古文単語三百八十語 ｜ 韻律と遊学の庭園</span>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 text-xs font-mincho font-bold tracking-[0.22em] text-[#8C2A1C]">
+                <SeasonalMotifSvg
+                  season={theme.season}
+                  kind="blossom"
+                  className="w-5 h-5 animate-wa-ume"
+                  color={isDark ? seasonMeta.accentDark : seasonMeta.accentLight}
+                />
+                <span>{seasonMeta.heroBadge}</span>
+              </div>
+              <div className="md:hidden">
+                <ThemeSwitcherBar compact />
+              </div>
             </div>
 
             <h1 className="font-mincho text-[clamp(1.9rem,3.8vw,3.1rem)] font-bold text-[#1F1B18] leading-[1.18] tracking-tight [text-wrap:balance]">
-              梅香る、
+              {seasonMeta.heroTitlePrefix}
               <br className="sm:hidden" />
               古文単語の稽古場。
             </h1>
 
             <p className="text-xs sm:text-sm lg:text-[15px] text-[#3F3831] leading-relaxed font-medium max-w-xl">
-              「ことのは時計」は、1/100秒単位のリズムタイマーと4種の和風ゲームで古文単語全380語を楽しく極める学習サイトです。各機能ページへ進み、段位「初段」「師範代」の昇段を目指しましょう。
+              「ことのは時計」は、1/100秒単位のリズムタイマーと道場バトル・記述タイピング・文脈クイズ・かるた等で古文単語を極める和風学習サイトです。四季や墨色夜モードに装いを変え、師範代の段位を目指しましょう。
             </p>
 
             {/* Navigation Buttons ONLY */}
@@ -614,11 +690,31 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <button
                 type="button"
+                onClick={onOpenTest}
+                disabled={totalWords === 0}
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#EFE8D8] disabled:opacity-45 border border-[#1E3F5A]/50 text-[#1E3F5A] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                title="ゲーム演出なしの真剣な実力テスト（語→意味／意味→語）"
+              >
+                <FileCheck2 className="w-4 h-4 shrink-0" />
+                <span>本格テスト（英日・日英）</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={onOpenAnalytics}
                 className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
               >
                 <BarChart3 className="w-4 h-4 text-[#2F5D46]" />
                 <span>学習分析</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenFriends}
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Users className="w-4 h-4 text-[#B83B2A]" />
+                <span>友達の学習</span>
               </button>
             </div>
           </div>
@@ -627,7 +723,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* ==================== 2. RANK / TITLE SHOWCASE (段位・称号) ==================== */}
         <section
           aria-label="現在の段位と称号"
-          className="wa-card rounded-3xl p-5 sm:p-7 border border-[#C6A463]/65 bg-gradient-to-br from-[#FCF9F2] via-[#FAF4E8] to-[#F4EAD6] relative overflow-hidden animate-wa-rise"
+          className="wa-card wa-season-rank-card rounded-3xl p-5 sm:p-7 border border-[#C6A463]/65 relative overflow-hidden animate-wa-rise"
           style={{ animationDelay: '60ms' }}
         >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
@@ -704,7 +800,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <div className="w-full h-2.5 bg-[#E5DEC9] rounded-full overflow-hidden">
                   <div
                     style={{ width: `${rankInfo.progressPct}%` }}
-                    className="h-full bg-gradient-to-r from-[#B83B2A] via-[#D96B78] to-[#C6A463] transition-all duration-700"
+                    className="h-full wa-season-progress-bar transition-all duration-700"
                   />
                 </div>
               </div>
@@ -788,12 +884,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
             {[
               {
                 num: '壱',
                 title: '1/100秒 韻律タイマー',
-                desc: '出題番号（No.）と秒数を設定して、制限時間バーと自動音声でテンポよく反復暗記する専用稽古台です。',
+                desc: '出題番号（No.）と秒数を設定して、制限時間バーと段階的な意味表示でテンポよく反復暗記する専用稽古台です。',
                 action: '稽古台ページへ',
                 accent: 'border-[#B83B2A]/35 hover:border-[#B83B2A]',
                 badge: 'bg-[#B83B2A] text-[#FCF9F2]',
@@ -801,15 +897,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               },
               {
                 num: '弐',
-                title: '四種の和風単語ゲーム',
-                desc: 'かるた・60秒疾風・神経衰弱・めくり札の4つから選んで楽しく連続正解を狙います。',
+                title: '本格テスト（英日・日英）',
+                desc: 'ゲーム演出なしの集中試験。語→意味／意味→語・四択マーク・記述筆記・一括採点答案で実力を測れます。',
+                action: '確認テストを受ける',
+                accent: 'border-[#1E3F5A]/35 hover:border-[#1E3F5A]',
+                badge: 'bg-[#1E3F5A] text-[#FCF9F2]',
+                onClick: onOpenTest,
+              },
+              {
+                num: '参',
+                title: '道場バトル・和風ゲーム',
+                desc: '道場バトル・記述タイピング・古文文脈クイズ・かるた・60秒疾風・神経衰弱など10種の稽古から選べます。',
                 action: 'ゲーム道場を開く',
                 accent: 'border-[#B46914]/35 hover:border-[#B46914]',
                 badge: 'bg-[#B46914] text-[#FCF9F2]',
                 onClick: () => onStartDojo('select'),
               },
               {
-                num: '参',
+                num: '肆',
                 title: '情報量を選べる単語帳',
                 desc: '詳細・標準・一覧の3段階表示切替、第1〜7章絞り込み、品詞色分け、赤シート暗記に対応。',
                 action: '単語帳ページへ',
@@ -818,7 +923,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 onClick: onOpenWordbook,
               },
               {
-                num: '肆',
+                num: '伍',
                 title: '学習分析ダッシュボード',
                 desc: '日々の学習語数推移や章別・品詞別の習得バランス、ゲームで間違えた苦手語をグラフで確認できます。',
                 action: '学習分析ページへ',
@@ -853,8 +958,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </section>
 
-        {/* Quick Secondary Action Links (History, Settings, Admin Editor) */}
+        {/* Quick Secondary Action Links (Friends, History, Settings, Admin Editor) */}
         <section className="flex flex-wrap items-center justify-center gap-2.5 pt-1 animate-wa-rise" style={{ animationDelay: '160ms' }}>
+          <button
+            type="button"
+            onClick={onOpenFriends}
+            className="min-h-[42px] px-4 py-2 rounded-xl border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs font-semibold text-[#1F1B18] flex items-center gap-2 cursor-pointer"
+          >
+            <Users className="w-4 h-4 text-[#B83B2A]" />
+            <span>友達を追加・学習状況を見る</span>
+          </button>
+
           <button
             type="button"
             onClick={onOpenHistory}

@@ -5,7 +5,6 @@ import {
   Search,
   Save,
   Trash2,
-  Volume2,
   Check,
   AlertCircle,
   Copy,
@@ -37,7 +36,6 @@ import {
   getSessionAdminPass,
 } from '../utils/admin';
 import { clearAllStoredSessions } from '../utils/history';
-import { speakWord } from '../utils/audio';
 import { parseCsv, generateCsvString } from '../utils/csv';
 import {
   DEFAULT_GOOGLE_SHEET_URL,
@@ -286,7 +284,6 @@ export const EditorPage: React.FC<EditorPageProps> = ({
           meanings: cleanedMeanings,
           notes: formNotes.trim(),
           relatedForms: cleanedRelated,
-          reading: formWord.trim(),
         });
         setEditingMode('edit');
         if (!res || res.gasSynced) {
@@ -700,23 +697,13 @@ export const EditorPage: React.FC<EditorPageProps> = ({
 
                   <div className="sm:col-span-5 space-y-1">
                     <label className="text-xs font-bold text-[#5C544B] block">① 単語（必須）</label>
-                    <div className="flex gap-1.5">
-                      <input
-                        type="text"
-                        value={formWord}
-                        onChange={e => setFormWord(e.target.value)}
-                        placeholder="例: をかし"
-                        className="flex-1 min-w-0 h-11 bg-[#F5F0E6] border border-[#CFC5B0] rounded-xl px-3 font-mincho font-bold text-sm text-[#1F1B18]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => formWord && speakWord(formWord, formWord)}
-                        className="min-h-[44px] min-w-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1E3F5A] flex items-center justify-center cursor-pointer"
-                        title="音声テスト"
-                      >
-                        <Volume2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    <input
+                      type="text"
+                      value={formWord}
+                      onChange={e => setFormWord(e.target.value)}
+                      placeholder="例: をかし"
+                      className="w-full h-11 bg-[#F5F0E6] border border-[#CFC5B0] rounded-xl px-3 font-mincho font-bold text-sm text-[#1F1B18]"
+                    />
                   </div>
 
                   <div className="sm:col-span-4 space-y-1">

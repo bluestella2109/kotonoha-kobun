@@ -397,7 +397,6 @@ export async function fetchAuthorizedGoogleSheetWords(params: {
       meanings: parsedMeanings,
       notes,
       relatedForms: parseRelatedForms(relatedRaw),
-      reading: c1,
     });
     idCounter = id + 1;
   }

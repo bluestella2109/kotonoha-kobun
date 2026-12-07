@@ -5,8 +5,6 @@ import {
   Settings,
   Clock,
   Eye,
-  Volume2,
-  VolumeX,
   RotateCw,
   Sparkles,
   AlertTriangle,
@@ -20,6 +18,7 @@ import {
   Target,
   ArrowLeftRight,
   ListChecks,
+  FileCheck2,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, KOBUN_CHAPTERS } from '../types';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
@@ -27,17 +26,18 @@ import { getDailyOmikujiWord, getGamificationStats } from '../utils/gamification
 import { getWordBookmarks, getMasteredWords } from '../utils/wordbook';
 import { getForgettingCurveSummary } from '../utils/forgettingCurve';
 import { hasBoldMeaning } from '../utils/meaning';
-import { speakWord } from '../utils/audio';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
 import { UmeBlossomSvg } from './JapaneseDecorations';
 import { DojoMode } from './PracticeDojoScreen';
+import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 
 interface StudyConsolePageProps {
   settings: TimerSettings;
   words: WordItem[];
   onBackToHome: () => void;
   onStart: () => void;
+  onOpenTest: () => void;
   onStartExamTimer: () => void;
   onStartTodayReview10: (target?: 'timer' | DojoMode) => void;
   onStartDojo: (mode: DojoMode) => void;
@@ -46,7 +46,6 @@ interface StudyConsolePageProps {
   onQuickIntervalChange: (sec: number) => void;
   onQuickRangeChange: (start: number, end: number) => void;
   onDisplayModeChange: (mode: ScreenDisplayMode) => void;
-  onToggleSpeech: () => void;
   isSyncingSheet?: boolean;
   hasCustomSheetUrl?: boolean;
   onSyncSheet?: () => void;
@@ -57,6 +56,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   words,
   onBackToHome,
   onStart,
+  onOpenTest,
   onStartExamTimer,
   onStartTodayReview10,
   onStartDojo,
@@ -65,7 +65,6 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   onQuickIntervalChange,
   onQuickRangeChange,
   onDisplayModeChange,
-  onToggleSpeech,
   isSyncingSheet,
   hasCustomSheetUrl,
   onSyncSheet,
@@ -300,20 +299,9 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onToggleSpeech}
-              className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-medium text-[#1E3F5A] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              title="読み上げ音声の切り替え"
-            >
-              {settings.speechEnabled ? (
-                <Volume2 className="w-4 h-4" />
-              ) : (
-                <VolumeX className="w-4 h-4 text-[#8C8378]" />
-              )}
-              <span className="hidden sm:inline">音声: {settings.speechEnabled ? '入' : '切'}</span>
-            </button>
-
+            <div className="hidden lg:block">
+              <ThemeSwitcherBar compact />
+            </div>
             {hasCustomSheetUrl && onSyncSheet && (
               <button
                 type="button"
@@ -404,7 +392,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
               </div>
               <p className="text-[11px] sm:text-xs text-[#6B635B]">
                 {settings.displayMode === 'word_and_timer'
-                  ? '画面に「単語・漢字・品詞・活用・番号付き意味・派生語」とタイマーを表示し、日本語で発声します。'
+                  ? '画面に「単語・漢字・品詞・活用・番号付き意味・派生語」とタイマーを表示します。'
                   : '画面にはタイマーと単語番号のみを表示します（お手元の紙の単語帳を使う学習向け）。'}
               </p>
             </div>
@@ -596,14 +584,6 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => speakWord(dailyWord.word, dailyWord.reading || dailyWord.word)}
-                      className="min-h-[36px] min-w-[36px] rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-[#1E3F5A] flex items-center justify-center cursor-pointer"
-                      title="音声再生"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" />
-                    </button>
                     <button
                       type="button"
                       onClick={() => setOmikujiRevealed(r => !r)}
@@ -863,18 +843,27 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenTest}
+                  disabled={words.length === 0}
+                  className="min-h-[44px] py-2.5 px-2.5 rounded-xl border border-[#1E3F5A]/45 bg-[#F0F4F8] hover:bg-[#E2EAF2] disabled:opacity-45 text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>本格テスト</span>
+                </button>
                 <button
                   type="button"
                   onClick={onOpenWordbook}
-                  className="min-h-[44px] py-2.5 px-3 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] py-2.5 px-2.5 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  単語帳・個別選択
+                  単語帳・選択
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenSettings('display')}
-                  className="min-h-[44px] py-2.5 px-3 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] py-2.5 px-2.5 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Settings className="w-3.5 h-3.5 text-[#5C544B]" />
                   <span>詳細設定</span>

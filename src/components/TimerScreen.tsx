@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { TimerSettings, WordItem, TimerPhase, getKobunPart } from '../types';
 import { formatWordTimer, formatTotalTime } from '../utils/timer';
-import { playAlertSound, speakWord } from '../utils/audio';
+import { playAlertSound } from '../utils/audio';
 import { recordLearningSession } from '../utils/history';
 import {
   getWordBookmarks,
@@ -64,7 +64,6 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const [totalElapsedTime, setTotalElapsedTime] = useState<number>(0);
 
   const [isMuted, setIsMuted] = useState(!settings.soundEnabled);
-  const [isSpeechActive, setIsSpeechActive] = useState(settings.speechEnabled);
   const [isManualMeaningRevealed, setIsManualMeaningRevealed] = useState(false);
 
   const [bookmarks, setBookmarks] = useState<Set<number>>(() => getWordBookmarks());
@@ -112,27 +111,6 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     setMastered(new Set(getMasteredWords()));
   }, []);
 
-  const triggerPronounce = useCallback(
-    (item: WordItem | null) => {
-      if (isSpeechActive && item && (item.reading || item.word)) {
-        speakWord(item.word, item.reading || item.word);
-      }
-    },
-    [isSpeechActive]
-  );
-
-  const hasPronouncedInitialRef = useRef(false);
-  useEffect(() => {
-    if (
-      !hasPronouncedInitialRef.current &&
-      words.length > 0 &&
-      effectiveDisplayMode === 'word_and_timer'
-    ) {
-      hasPronouncedInitialRef.current = true;
-      triggerPronounce(words[0]);
-    }
-  }, [words, effectiveDisplayMode, triggerPronounce]);
-
   const advanceToNextWord = useCallback(() => {
     if (currentIndex + 1 < words.length) {
       const nextIdx = currentIndex + 1;
@@ -140,31 +118,17 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       setPhase('word');
       setWordTimeRemaining(safeInterval);
       setCooldownTimeRemaining(safeCooldown);
-      if (effectiveDisplayMode === 'word_and_timer') {
-        triggerPronounce(words[nextIdx]);
-      }
     } else {
       if (settings.loop && words.length > 0) {
         setCurrentIndex(0);
         setPhase('word');
         setWordTimeRemaining(safeInterval);
         setCooldownTimeRemaining(safeCooldown);
-        if (effectiveDisplayMode === 'word_and_timer') {
-          triggerPronounce(words[0]);
-        }
       } else {
         setPhase('finished');
       }
     }
-  }, [
-    currentIndex,
-    words,
-    safeInterval,
-    safeCooldown,
-    settings.loop,
-    effectiveDisplayMode,
-    triggerPronounce,
-  ]);
+  }, [currentIndex, words.length, safeInterval, safeCooldown, settings.loop]);
 
   const goToPreviousWord = useCallback(() => {
     if (currentIndex > 0) {
@@ -173,22 +137,16 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       setPhase('word');
       setWordTimeRemaining(safeInterval);
       setCooldownTimeRemaining(safeCooldown);
-      if (effectiveDisplayMode === 'word_and_timer') {
-        triggerPronounce(words[prevIdx]);
-      }
     } else {
       setWordTimeRemaining(safeInterval);
     }
-  }, [currentIndex, words, safeInterval, safeCooldown, effectiveDisplayMode, triggerPronounce]);
+  }, [currentIndex, safeInterval, safeCooldown]);
 
   const restartCurrentWord = useCallback(() => {
     setPhase('word');
     setWordTimeRemaining(safeInterval);
     setCooldownTimeRemaining(safeCooldown);
-    if (effectiveDisplayMode === 'word_and_timer' && currentWord) {
-      triggerPronounce(currentWord);
-    }
-  }, [safeInterval, safeCooldown, effectiveDisplayMode, triggerPronounce, currentWord]);
+  }, [safeInterval, safeCooldown]);
 
   const sessionSavedRef = useRef(false);
 
@@ -213,9 +171,6 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   );
 
   const handleExitWithSave = useCallback(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
     saveCurrentSession(phase === 'finished');
     onExit();
   }, [saveCurrentSession, phase, onExit]);
@@ -229,18 +184,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     setWordTimeRemaining(safeInterval);
     setCooldownTimeRemaining(safeCooldown);
     setTotalElapsedTime(0);
-    if (words.length > 0 && effectiveDisplayMode === 'word_and_timer') {
-      triggerPronounce(words[0]);
-    }
-  }, [
-    saveCurrentSession,
-    phase,
-    safeInterval,
-    safeCooldown,
-    effectiveDisplayMode,
-    words,
-    triggerPronounce,
-  ]);
+  }, [saveCurrentSession, phase, safeInterval, safeCooldown]);
 
   // Smooth 60fps Clock Loop
   useEffect(() => {
@@ -352,9 +296,6 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       } else if (e.code === 'KeyR') {
         e.preventDefault();
         restartCurrentWord();
-      } else if (e.code === 'KeyP') {
-        e.preventDefault();
-        speakWord(currentWord.word, currentWord.reading || currentWord.word);
       } else if (e.code === 'KeyB') {
         e.preventDefault();
         handleToggleBookmark(currentWord.id);
@@ -557,27 +498,8 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           )}
         </div>
 
-        {/* Audio & Speech Quick Toggles */}
+        {/* Alert Sound Quick Toggle */}
         <div className="flex items-center gap-1.5">
-          {effectiveDisplayMode === 'word_and_timer' && (
-            <button
-              onClick={() => {
-                const next = !isSpeechActive;
-                setIsSpeechActive(next);
-                if (next && currentWord) {
-                  speakWord(currentWord.word, currentWord.reading || currentWord.word);
-                }
-              }}
-              className={`px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                isSpeechActive
-                  ? 'border-[#1E3F5A] bg-[#1E3F5A] text-[#FCF9F2]'
-                  : 'border-[#CFC5B0] bg-[#F5F0E6] text-[#5C544B] hover:text-[#1F1B18]'
-              }`}
-              title="日本語の自動読み上げ切替"
-            >
-              音声: {isSpeechActive ? '入' : '切'}
-            </button>
-          )}
           <button
             onClick={() => setIsMuted(m => !m)}
             className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
@@ -720,9 +642,9 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
               </div>
             ) : (
               /* Tanzaku Washi Word Card */
-              <div className="w-full wa-card rounded-xl px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col items-center text-center">
+              <div className="w-full wa-card rounded-xl px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col items-center text-center max-h-[56dvh] sm:max-h-[62dvh] overflow-y-auto">
                 {/* Top Metadata */}
-                <div className="w-full flex items-center justify-between pb-1.5 border-b border-[#E5DEC9] text-xs text-[#5C544B]">
+                <div className="w-full flex items-center justify-between pb-1.5 border-b border-[#E5DEC9] text-xs text-[#5C544B] shrink-0">
                   <div className="flex items-center gap-2 font-mono tabular-nums">
                     <span className="font-semibold text-[#1F1B18]">No. {currentWord.id}</span>
                     {partInfo && (
@@ -732,23 +654,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                       </>
                     )}
                   </div>
-                  <button
-                    onClick={() => speakWord(currentWord.word, currentWord.reading || currentWord.word)}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F5F0E6] hover:bg-[#EFE8D8] border border-[#D4CBB8] text-xs font-medium text-[#1E3F5A] transition-colors cursor-pointer"
-                    title="日本語で音声再生 (P)"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>読み上げ</span>
-                  </button>
                 </div>
 
                 {/* ① 単語 + ② 漢字等 + ③ 品詞・④ 活用の種類 */}
-                <div className="py-1.5 sm:py-2 flex flex-col items-center justify-center w-full">
-                  <h2
-                    onClick={() => speakWord(currentWord.word, currentWord.reading || currentWord.word)}
-                    className="font-mincho text-2xl sm:text-4xl font-bold tracking-wide text-[#1F1B18] cursor-pointer hover:text-[#B83B2A] transition-colors break-words max-w-full leading-tight"
-                    title="クリックで読み上げ"
-                  >
+                <div className="py-1.5 sm:py-2 flex flex-col items-center justify-center w-full shrink-0">
+                  <h2 className="font-mincho text-2xl sm:text-4xl font-bold tracking-wide text-[#1F1B18] break-words max-w-full leading-tight">
                     {currentWord.word}
                   </h2>
 
@@ -773,7 +683,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 {settings.showMeaning && (
                   <div className="w-full pt-2 border-t border-[#E5DEC9] min-h-[2.5rem] flex flex-col items-center justify-center gap-1">
                     {isMeaningVisible ? (
-                      <>
+                      <div className="w-full flex flex-col items-center gap-1 animate-tanzaku-unfold">
                         <MeaningDisplay
                           meaning={currentWord.meaning}
                           meanings={currentWord.meanings}
@@ -787,31 +697,48 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                           </p>
                         )}
                         {hasRelated && (
-                          <div className="w-full mt-1 pt-1 border-t border-[#EFE8D8] flex flex-wrap items-center justify-center gap-1.5">
-                            {currentWord.relatedForms!.slice(0, 2).map((rel, rIdx) => (
-                              <div
-                                key={rIdx}
-                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F5F0E6] border border-[#DDD4C0] text-[11px] max-w-full"
-                              >
-                                <span className="px-1 py-0.2 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold shrink-0">
+                          <div className="w-full mt-2.5 pt-2.5 border-t border-dashed border-[#D4CBB8] space-y-3">
+                            {currentWord.relatedForms!.map((rel, rIdx) => (
+                              <div key={rIdx} className="flex flex-col items-center text-center w-full">
+                                <span className="inline-block px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold tracking-wider mb-1">
                                   {rel.relationType || '関連語'}
                                 </span>
-                                <span className="font-mincho font-bold text-[#1F1B18] shrink-0">
+                                <div className="font-mincho text-2xl sm:text-4xl font-bold tracking-wide text-[#1F1B18] break-words max-w-full leading-tight">
                                   {rel.word}
-                                </span>
-                                {rel.kanji && (
-                                  <span className="text-[#5C544B] shrink-0">【{rel.kanji}】</span>
+                                </div>
+                                {settings.showKanji !== false && rel.kanji && (
+                                  <div className="mt-0.5 text-xs sm:text-sm font-mincho text-[#5C544B] tracking-wider">
+                                    【{rel.kanji}】
+                                  </div>
                                 )}
-                                <MeaningDisplay
-                                  meaning=""
-                                  meanings={rel.meanings}
-                                  compact
-                                />
+                                {settings.showConjugation !== false && (rel.partOfSpeech || rel.conjugation) && (
+                                  <div className="mt-1.5 flex items-center justify-center">
+                                    <PartOfSpeechBadge
+                                      partOfSpeech={rel.partOfSpeech}
+                                      conjugation={rel.conjugation}
+                                      size="md"
+                                    />
+                                  </div>
+                                )}
+                                <div className="w-full pt-2 mt-1.5 border-t border-[#E5DEC9] flex flex-col items-center gap-1">
+                                  <MeaningDisplay
+                                    meaning=""
+                                    meanings={rel.meanings}
+                                    compact
+                                    centered
+                                    boldOnly={boldOnly}
+                                  />
+                                  {settings.showNotes !== false && rel.notes && (
+                                    <p className="text-[11px] text-[#6B635B] leading-snug max-w-lg">
+                                      備考：{rel.notes}
+                                    </p>
+                                  )}
+                                </div>
                               </div>
                             ))}
                           </div>
                         )}
-                      </>
+                      </div>
                     ) : (
                       <button
                         type="button"
@@ -925,17 +852,6 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
               <RotateCcw className="w-4 h-4 mb-0.5" />
               <span className="text-[11px] font-semibold whitespace-nowrap">やり直し</span>
             </button>
-
-            {effectiveDisplayMode === 'word_and_timer' && (
-              <button
-                onClick={() => speakWord(currentWord.word, currentWord.reading || currentWord.word)}
-                className="flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[#1E3F5A] flex flex-col items-center justify-center transition-colors cursor-pointer"
-                title="日本語で読み上げ (P)"
-              >
-                <Volume2 className="w-4 h-4 mb-0.5" />
-                <span className="text-[11px] font-semibold whitespace-nowrap">音声</span>
-              </button>
-            )}
           </aside>
         </div>
       </main>

@@ -21,7 +21,7 @@ import {
   SoundType,
   KOBUN_CHAPTERS,
 } from '../types';
-import { playAlertSound, speakWord } from '../utils/audio';
+import { playAlertSound, playQuizPinponSound, playQuizBubuuSound } from '../utils/audio';
 import { parseCsv } from '../utils/csv';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
 
@@ -233,7 +233,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               { id: 'display', label: '表示設定', icon: Tv },
               { id: 'time', label: '時間設定', icon: Clock },
               { id: 'range', label: '出題範囲', icon: BookOpen },
-              { id: 'audio', label: '音声設定', icon: Volume2 },
+              { id: 'audio', label: '効果音設定', icon: Volume2 },
             ].map(tab => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -291,7 +291,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         )}
                       </div>
                       <p className="text-xs text-[#5C544B] mt-1">
-                        画面上に古文単語・漢字・品詞・活用の種類・番号付き意味・派生語を表示し、日本語で発声します。
+                        画面上に古文単語・漢字・品詞・活用の種類・番号付き意味・派生語を表示します。
                       </p>
                     </div>
                   </button>
@@ -717,42 +717,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             )}
 
-            {/* TAB 4: 音声設定 */}
+            {/* TAB 4: 効果音設定 */}
             {activeTab === 'audio' && (
               <div className="space-y-4">
-                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-4 sm:p-5 space-y-3.5">
-                  <label className="flex items-center justify-between gap-4 cursor-pointer min-h-[44px]">
-                    <div>
-                      <h3 className="font-semibold text-[#1F1B18] text-sm">日本語音声読み上げ</h3>
-                      <p className="text-xs text-[#5C544B] mt-0.5">
-                        学習モードで単語が切り替わった際、見出し語をもとに日本語で発音します。
-                      </p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={localSettings.speechEnabled}
-                      onChange={e => setLocalSettings(prev => ({ ...prev, speechEnabled: e.target.checked }))}
-                      className="w-5 h-5 rounded accent-[#B83B2A] cursor-pointer shrink-0"
-                    />
-                  </label>
-                  <div className="pt-3 border-t border-[#E5DEC9] flex items-center justify-between gap-3">
-                    <span className="text-xs text-[#5C544B]">例：「をかし」「すく（好く）」</span>
-                    <button
-                      type="button"
-                      onClick={() => speakWord('をかし', 'をかし')}
-                      className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#FCF9F2] border border-[#CFC5B0] hover:bg-[#EFE8D8] text-xs font-medium text-[#1E3F5A] flex items-center gap-1.5 cursor-pointer shrink-0"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" />
-                      <span>読み上げテスト</span>
-                    </button>
-                  </div>
-                </div>
-
                 <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-4 sm:p-5 space-y-4">
                   <label className="flex items-center justify-between gap-4 cursor-pointer min-h-[44px]">
                     <div>
-                      <h3 className="font-semibold text-[#1F1B18] text-sm">タイムアップ時の合図音</h3>
-                      <p className="text-xs text-[#5C544B] mt-0.5">1単語の持ち時間が終わった際に音を鳴らします</p>
+                      <h3 className="font-semibold text-[#1F1B18] text-sm">合図音・効果音を有効にする</h3>
+                      <p className="text-xs text-[#5C544B] mt-0.5">タイマー終了時の合図音およびゲーム道場の正解・不正解効果音を鳴らします</p>
                     </div>
                     <input
                       type="checkbox"
@@ -764,6 +736,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
                   {localSettings.soundEnabled && (
                     <div className="space-y-4 pt-3.5 border-t border-[#E5DEC9]">
+                      <div className="space-y-2">
+                        <label className="text-xs font-medium text-[#5C544B] block">ゲーム効果音の試聴</label>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => playQuizPinponSound(localSettings.soundVolume)}
+                            className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#2F5D46]/40 bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#2F5D46] flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                            <span>正解：ピンポーン</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => playQuizBubuuSound(localSettings.soundVolume)}
+                            className="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#B83B2A]/40 bg-[#FDF2F0] hover:bg-[#FCE6E2] text-[#B83B2A] flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                            <span>不正解：ブブー</span>
+                          </button>
+                        </div>
+                      </div>
                       <div className="space-y-2">
                         <label className="text-xs font-medium text-[#5C544B] block">音色を選択</label>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">

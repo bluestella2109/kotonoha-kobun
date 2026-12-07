@@ -17,7 +17,6 @@ import {
   BookOpen,
   Flame,
   Play,
-  Volume2,
   Award,
   Sparkles,
   CalendarCheck,
@@ -29,7 +28,6 @@ import { getWordBookmarks, getMasteredWords } from '../utils/wordbook';
 import { getGamificationStats } from '../utils/gamification';
 import { getForgettingCurveSummary } from '../utils/forgettingCurve';
 import { POS_LEGEND_ITEMS, getPartOfSpeechInfo } from '../utils/pos';
-import { speakWord } from '../utils/audio';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { UmeBlossomSvg } from './JapaneseDecorations';
 import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../utils/meaning';
@@ -574,14 +572,6 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
                     {isBookmarked ? '★ 要復習' : ''}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => speakWord(item.word, item.reading)}
-                  className="min-h-[34px] min-w-[34px] p-1.5 rounded-lg bg-[#F5F0E6] border border-[#CFC5B0] text-[#1E3F5A] hover:bg-[#EFE8D8] cursor-pointer shrink-0"
-                  title="音声再生"
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                </button>
               </div>
             ))}
           </div>

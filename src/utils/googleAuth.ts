@@ -1,19 +1,14 @@
-import { initializeApp, getApps } from 'firebase/app';
 import {
-  getAuth,
   signInWithPopup,
   GoogleAuthProvider,
   onAuthStateChanged,
   User,
 } from 'firebase/auth';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { auth } from './firebaseClient';
 
 export const GOOGLE_SHEETS_SCOPES = [
   'https://www.googleapis.com/auth/spreadsheets',
 ];
-
-const app = getApps().length > 0 ? getApps()[0] : initializeApp(firebaseConfig);
-const auth = getAuth(app);
 
 const provider = new GoogleAuthProvider();
 for (const scope of GOOGLE_SHEETS_SCOPES) {
@@ -25,16 +20,14 @@ let isSigningIn = false;
 let cachedAccessToken: string | null = null;
 
 export const initGoogleAuth = (
-  onAuthSuccess?: (user: User, token: string) => void,
+  onAuthSuccess?: (user: User, token: string | null) => void,
   onAuthFailure?: () => void
 ) => {
   return onAuthStateChanged(auth, async (user: User | null) => {
-    if (user && cachedAccessToken) {
+    if (user) {
       if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
     } else if (!isSigningIn) {
-      if (!user) {
-        cachedAccessToken = null;
-      }
+      cachedAccessToken = null;
       if (onAuthFailure) onAuthFailure();
     }
   });
