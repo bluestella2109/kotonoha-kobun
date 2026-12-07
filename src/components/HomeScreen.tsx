@@ -17,6 +17,7 @@ import {
   Grid2x2,
   BarChart3,
   ChevronRight,
+  ChevronDown,
   Flame,
   Trophy,
   CalendarCheck,
@@ -83,8 +84,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [logoError, setLogoError] = useState(false);
   const [heroImgError, setHeroImgError] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isKeikoMenuOpen, setIsKeikoMenuOpen] = useState(false);
+  const [isDojoMenuOpen, setIsDojoMenuOpen] = useState(false);
   const [showRankUpCelebration, setShowRankUpCelebration] = useState(false);
   const [stampAnimSeed, setStampAnimSeed] = useState(1);
+
+  const closeMenuDrawer = useCallback(() => {
+    setIsMenuOpen(false);
+    setIsKeikoMenuOpen(false);
+    setIsDojoMenuOpen(false);
+  }, []);
 
   useEffect(() => {
     const handleLogoUpdated = () => {
@@ -215,7 +224,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {/* Slide-Over Hamburger Menu Drawer (Available on ALL Screen Sizes) */}
       {isMenuOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-[#1A1614]/55 backdrop-blur-xs">
-          <div className="flex-1" onClick={() => setIsMenuOpen(false)} aria-hidden="true" />
+          <div className="flex-1" onClick={closeMenuDrawer} aria-hidden="true" />
           <nav
             className="w-80 max-w-[88vw] h-full bg-[#FCF9F2] border-l border-[#D4CBB8] shadow-2xl flex flex-col justify-between p-5 animate-wa-rise overflow-y-auto"
             aria-label="メインメニュー"
@@ -228,7 +237,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsMenuOpen(false)}
+                  onClick={closeMenuDrawer}
                   className="min-h-[40px] min-w-[40px] rounded-lg hover:bg-[#EFE8D8] flex items-center justify-center cursor-pointer"
                   aria-label="メニューを閉じる"
                 >
@@ -237,27 +246,128 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
 
               <div className="space-y-1.5">
+                {/* Level 1 Parent: 稽古 */}
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    aria-expanded={isKeikoMenuOpen}
+                    onClick={() => {
+                      setIsKeikoMenuOpen(prev => {
+                        const next = !prev;
+                        if (!next) setIsDojoMenuOpen(false);
+                        return next;
+                      });
+                    }}
+                    className={`w-full min-h-[44px] px-3.5 py-2 rounded-xl text-left text-xs font-bold flex items-center justify-between gap-2 cursor-pointer border transition-colors ${
+                      isKeikoMenuOpen
+                        ? 'bg-[#FDF2F0] border-[#B83B2A]/45 text-[#8C2A1C]'
+                        : 'bg-[#F5F0E6] border-[#E5DEC9] text-[#1F1B18] hover:bg-[#EFE8D8]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Play className="w-4 h-4 shrink-0 text-[#B83B2A]" />
+                      <span className="font-mincho text-sm">稽古</span>
+                    </span>
+                    {isKeikoMenuOpen ? (
+                      <ChevronDown className="w-4 h-4 shrink-0 text-[#8C2A1C]" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 shrink-0 text-[#6B635B]" />
+                    )}
+                  </button>
+
+                  {isKeikoMenuOpen && (
+                    <div className="ml-3 pl-2.5 border-l-2 border-[#C6A463]/65 space-y-1.5 animate-wa-rise">
+                      {[
+                        { label: 'タイマー稽古台へ', icon: Clock, onClick: onOpenConsole },
+                        {
+                          label: `今日の復習10語（要復習 ${memorySummary.dueWords.length}語）`,
+                          icon: CalendarCheck,
+                          onClick: () => onStartTodayReview10('timer'),
+                        },
+                        {
+                          label: `試験直前モード（太字限定 ${boldWordsCount}語）`,
+                          icon: Target,
+                          onClick: onStartExamTimer,
+                        },
+                      ].map(sub => {
+                        const SubIcon = sub.icon;
+                        return (
+                          <button
+                            key={sub.label}
+                            type="button"
+                            onClick={() => {
+                              closeMenuDrawer();
+                              sub.onClick();
+                            }}
+                            className="w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 cursor-pointer border bg-[#FCF9F2] border-[#E5DEC9] text-[#1F1B18] hover:bg-[#EFE8D8] transition-colors"
+                          >
+                            <SubIcon className="w-4 h-4 shrink-0 text-[#5C544B]" />
+                            <span>{sub.label}</span>
+                          </button>
+                        );
+                      })}
+
+                      {/* Level 2 Nested Parent: ゲーム道場 */}
+                      <div className="space-y-1.5">
+                        <button
+                          type="button"
+                          aria-expanded={isDojoMenuOpen}
+                          onClick={() => setIsDojoMenuOpen(prev => !prev)}
+                          className={`w-full min-h-[42px] px-3 py-2 rounded-xl text-left text-xs font-bold flex items-center justify-between gap-2 cursor-pointer border transition-colors ${
+                            isDojoMenuOpen
+                              ? 'bg-[#FEF8EC] border-[#B46914]/45 text-[#92400E]'
+                              : 'bg-[#FCF9F2] border-[#E5DEC9] text-[#1F1B18] hover:bg-[#EFE8D8]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5">
+                            <Trophy className="w-4 h-4 shrink-0 text-[#B46914]" />
+                            <span>ゲーム道場</span>
+                          </span>
+                          {isDojoMenuOpen ? (
+                            <ChevronDown className="w-4 h-4 shrink-0 text-[#92400E]" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4 shrink-0 text-[#6B635B]" />
+                          )}
+                        </button>
+
+                        {isDojoMenuOpen && (
+                          <div className="ml-2.5 pl-2.5 border-l-2 border-[#B46914]/45 space-y-1.5 animate-wa-rise">
+                            {[
+                              { label: '道場トップ（種目選択）', icon: Trophy, mode: 'select' as DojoMode },
+                              { label: 'かるた四択道場', icon: Sparkles, mode: 'quiz' as DojoMode },
+                              { label: '太字意味限定かるた', icon: Target, mode: 'bold_quiz' as DojoMode },
+                              { label: '現代語→古語 逆引き', icon: ArrowLeftRight, mode: 'reverse_quiz' as DojoMode },
+                              { label: '多義語 全意味当て切り', icon: ListChecks, mode: 'polysemy_quiz' as DojoMode },
+                              { label: '60秒疾風アタック', icon: Zap, mode: 'timeattack' as DojoMode },
+                              { label: '古文神経衰弱（札合）', icon: Grid2x2, mode: 'memory' as DojoMode },
+                              { label: 'めくり札暗記', icon: Layers, mode: 'flashcard' as DojoMode },
+                            ].map(game => {
+                              const GameIcon = game.icon;
+                              return (
+                                <button
+                                  key={game.mode}
+                                  type="button"
+                                  onClick={() => {
+                                    closeMenuDrawer();
+                                    onStartDojo(game.mode);
+                                  }}
+                                  className="w-full min-h-[40px] px-3 py-1.5 rounded-xl text-left text-xs font-medium flex items-center gap-2.5 cursor-pointer border bg-[#FCF9F2] border-[#E5DEC9] text-[#1F1B18] hover:bg-[#EFE8D8] transition-colors"
+                                >
+                                  <GameIcon className="w-3.5 h-3.5 shrink-0 text-[#8C2A1C]" />
+                                  <span>{game.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Other Top-Level Menu Items */}
                 {[
-                  { label: 'タイマー稽古台へ', icon: Clock, onClick: onOpenConsole },
-                  {
-                    label: `今日の復習10語（要復習 ${memorySummary.dueWords.length}語）`,
-                    icon: CalendarCheck,
-                    onClick: () => onStartTodayReview10('timer'),
-                  },
-                  {
-                    label: `試験直前モード（太字限定 ${boldWordsCount}語）`,
-                    icon: Target,
-                    onClick: onStartExamTimer,
-                  },
                   { label: '古文単語帳一覧', icon: BookOpen, onClick: onOpenWordbook },
-                  { label: 'ゲーム道場（種目を選ぶ）', icon: Trophy, onClick: () => onStartDojo('select') },
-                  { label: 'かるた四択道場', icon: Sparkles, onClick: () => onStartDojo('quiz') },
-                  { label: '太字意味限定かるた', icon: Target, onClick: () => onStartDojo('bold_quiz') },
-                  { label: '現代語→古語 逆引き', icon: ArrowLeftRight, onClick: () => onStartDojo('reverse_quiz') },
-                  { label: '多義語 全意味当て切り', icon: ListChecks, onClick: () => onStartDojo('polysemy_quiz') },
-                  { label: '60秒疾風アタック', icon: Zap, onClick: () => onStartDojo('timeattack') },
-                  { label: '古文神経衰弱（札合）', icon: Grid2x2, onClick: () => onStartDojo('memory') },
-                  { label: 'めくり札暗記', icon: Layers, onClick: () => onStartDojo('flashcard') },
                   { label: '学習分析・忘却曲線', icon: BarChart3, onClick: onOpenAnalytics },
                   { label: '学習履歴・朱印帳', icon: Award, onClick: onOpenHistory },
                   { label: '詳細設定（時間・表示・音声）', icon: Settings, onClick: () => onOpenSettings('display') },
@@ -275,7 +385,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       key={item.label}
                       type="button"
                       onClick={() => {
-                        setIsMenuOpen(false);
+                        closeMenuDrawer();
                         item.onClick();
                       }}
                       className={`w-full min-h-[44px] px-3.5 py-2 rounded-xl text-left text-xs font-semibold flex items-center gap-3 cursor-pointer border transition-colors ${
