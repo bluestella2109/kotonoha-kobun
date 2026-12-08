@@ -10,12 +10,22 @@ import {
   X,
   Home,
   History,
-  Eye,
   Star,
   CheckCircle,
-  BookOpen,
 } from 'lucide-react';
 import { TimerSettings, WordItem, TimerPhase, getKobunPart } from '../types';
+import {
+  JodoshiEntry,
+  JodoshiProgress,
+  loadJodoshiProgress,
+  toggleJodoshiMastered,
+  toggleJodoshiReview,
+} from '../data/jodoshiData';
+import {
+  HorizontalConjugationTable,
+  JodoshiMeaningLines,
+  UnderlinedSentence,
+} from './JodoshiSharedViews';
 import { formatWordTimer, formatTotalTime } from '../utils/timer';
 import { playAlertSound } from '../utils/audio';
 import { recordLearningSession } from '../utils/history';
@@ -27,8 +37,6 @@ import {
 } from '../utils/wordbook';
 import { recordWordStudied } from '../utils/gamification';
 import confetti from 'canvas-confetti';
-import { PartOfSpeechBadge } from './PartOfSpeechBadge';
-import { MeaningDisplay } from './MeaningDisplay';
 import { WordWithRelatedDisplay } from './WordWithRelatedDisplay';
 import { getWordKnowledge } from '../utils/wordKnowledge';
 import { UmeBlossomSvg } from './JapaneseDecorations';
@@ -40,6 +48,8 @@ interface TimerScreenProps {
   settings: TimerSettings;
   isCustomSelection?: boolean;
   boldOnly?: boolean;
+  jodoshiEntries?: JodoshiEntry[] | null;
+  jodoshiRangeLabel?: string;
   onExit: () => void;
   onOpenHistory?: () => void;
 }
@@ -50,9 +60,13 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   settings,
   isCustomSelection = false,
   boldOnly = false,
+  jodoshiEntries = null,
+  jodoshiRangeLabel = '',
   onExit,
   onOpenHistory,
 }) => {
+  const isJodoshiMode = Boolean(jodoshiEntries && jodoshiEntries.length > 0);
+  const activeCount = isJodoshiMode ? (jodoshiEntries?.length ?? 0) : words.length;
   const effectiveDisplayMode = boldOnly ? 'word_and_timer' : settings.displayMode;
   const safeInterval = Math.max(0.5, settings.intervalSeconds || 10);
   const safeCooldown = Math.max(0.1, settings.cooldownSeconds || 1.0);
@@ -70,30 +84,42 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
   const [bookmarks, setBookmarks] = useState<Set<number>>(() => getWordBookmarks());
   const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
+  const [jodoshiProgress, setJodoshiProgress] = useState<JodoshiProgress>(() =>
+    loadJodoshiProgress()
+  );
 
   useEffect(() => {
     setIsManualMeaningRevealed(false);
   }, [currentIndex]);
 
   useEffect(() => {
-    if (words.length > 0 && currentIndex >= words.length) {
+    if (activeCount > 0 && currentIndex >= activeCount) {
       setCurrentIndex(0);
     }
-  }, [words.length, currentIndex]);
+  }, [activeCount, currentIndex]);
 
   const lastTimeRef = useRef<number>(performance.now());
   const rafRef = useRef<number | null>(null);
   const studiedWordIdsRef = useRef<Set<number>>(new Set());
 
-  const currentWord: WordItem | null = words[currentIndex] || null;
+  const currentWord: WordItem | null = !isJodoshiMode ? words[currentIndex] || null : null;
+  const currentJodoshi: JodoshiEntry | null =
+    isJodoshiMode && jodoshiEntries ? jodoshiEntries[currentIndex] || null : null;
+
   useEffect(() => {
-    if (currentWord && phase === 'word' && !studiedWordIdsRef.current.has(currentWord.id)) {
+    if (
+      !isJodoshiMode &&
+      currentWord &&
+      phase === 'word' &&
+      !studiedWordIdsRef.current.has(currentWord.id)
+    ) {
       studiedWordIdsRef.current.add(currentWord.id);
       recordWordStudied(currentWord.id);
     }
-  }, [currentWord, phase]);
+  }, [isJodoshiMode, currentWord, phase]);
+
   const nextWord =
-    words.length > 0
+    !isJodoshiMode && words.length > 0
       ? currentIndex + 1 < words.length
         ? words[currentIndex + 1]
         : settings.loop
@@ -101,27 +127,50 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
         : null
       : null;
 
-  const handleToggleBookmark = useCallback((id: number) => {
-    toggleWordBookmark(id);
-    setBookmarks(new Set(getWordBookmarks()));
-    setMastered(new Set(getMasteredWords()));
-  }, []);
+  const nextJodoshi =
+    isJodoshiMode && jodoshiEntries && jodoshiEntries.length > 0
+      ? currentIndex + 1 < jodoshiEntries.length
+        ? jodoshiEntries[currentIndex + 1]
+        : settings.loop
+        ? jodoshiEntries[0]
+        : null
+      : null;
 
-  const handleToggleMastered = useCallback((id: number) => {
-    toggleWordMastered(id);
-    setBookmarks(new Set(getWordBookmarks()));
-    setMastered(new Set(getMasteredWords()));
-  }, []);
+  const handleToggleBookmark = useCallback(
+    (id: number) => {
+      if (isJodoshiMode) {
+        setJodoshiProgress(toggleJodoshiReview(id));
+        return;
+      }
+      toggleWordBookmark(id);
+      setBookmarks(new Set(getWordBookmarks()));
+      setMastered(new Set(getMasteredWords()));
+    },
+    [isJodoshiMode]
+  );
+
+  const handleToggleMastered = useCallback(
+    (id: number) => {
+      if (isJodoshiMode) {
+        setJodoshiProgress(toggleJodoshiMastered(id));
+        return;
+      }
+      toggleWordMastered(id);
+      setBookmarks(new Set(getWordBookmarks()));
+      setMastered(new Set(getMasteredWords()));
+    },
+    [isJodoshiMode]
+  );
 
   const advanceToNextWord = useCallback(() => {
-    if (currentIndex + 1 < words.length) {
+    if (currentIndex + 1 < activeCount) {
       const nextIdx = currentIndex + 1;
       setCurrentIndex(nextIdx);
       setPhase('word');
       setWordTimeRemaining(safeInterval);
       setCooldownTimeRemaining(safeCooldown);
     } else {
-      if (settings.loop && words.length > 0) {
+      if (settings.loop && activeCount > 0) {
         setCurrentIndex(0);
         setPhase('word');
         setWordTimeRemaining(safeInterval);
@@ -130,7 +179,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
         setPhase('finished');
       }
     }
-  }, [currentIndex, words.length, safeInterval, safeCooldown, settings.loop]);
+  }, [currentIndex, activeCount, safeInterval, safeCooldown, settings.loop]);
 
   const goToPreviousWord = useCallback(() => {
     if (currentIndex > 0) {
@@ -154,7 +203,20 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
   const saveCurrentSession = useCallback(
     (completed: boolean) => {
-      if (totalElapsedTime >= 2 && !sessionSavedRef.current && words.length > 0) {
+      if (totalElapsedTime >= 2 && !sessionSavedRef.current && activeCount > 0) {
+        if (isJodoshiMode && jodoshiEntries) {
+          const ids = jodoshiEntries.map(e => e.id);
+          recordLearningSession({
+            durationSeconds: totalElapsedTime,
+            wordsCount: completed ? jodoshiEntries.length : Math.max(1, currentIndex + 1),
+            rangeStart: Math.min(...ids),
+            rangeEnd: Math.max(...ids),
+            displayMode: settings.displayMode,
+            completed,
+          });
+          sessionSavedRef.current = true;
+          return;
+        }
         const ids = words.map(w => w.id);
         const minId = Math.min(...ids);
         const maxId = Math.max(...ids);
@@ -169,7 +231,16 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
         sessionSavedRef.current = true;
       }
     },
-    [totalElapsedTime, words, currentIndex, settings, isCustomSelection]
+    [
+      totalElapsedTime,
+      activeCount,
+      isJodoshiMode,
+      jodoshiEntries,
+      words,
+      currentIndex,
+      settings,
+      isCustomSelection,
+    ]
   );
 
   const handleExitWithSave = useCallback(() => {
@@ -190,7 +261,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
   // Smooth 60fps Clock Loop
   useEffect(() => {
-    if (words.length === 0) return;
+    if (activeCount === 0) return;
     lastTimeRef.current = performance.now();
 
     const loop = (now: number) => {
@@ -238,7 +309,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       }
     };
   }, [
-    words.length,
+    activeCount,
     isPaused,
     phase,
     isMuted,
@@ -265,9 +336,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   }, [phase, saveCurrentSession]);
 
   // Keyboard shortcuts
+  const activeItemId = isJodoshiMode ? currentJodoshi?.id : currentWord?.id;
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!currentWord) {
+      if (!activeItemId) {
         if (e.code === 'Escape') {
           e.preventDefault();
           onExit();
@@ -300,10 +373,10 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
         restartCurrentWord();
       } else if (e.code === 'KeyB') {
         e.preventDefault();
-        handleToggleBookmark(currentWord.id);
+        handleToggleBookmark(activeItemId);
       } else if (e.code === 'KeyK') {
         e.preventDefault();
-        handleToggleMastered(currentWord.id);
+        handleToggleMastered(activeItemId);
       } else if (e.code === 'KeyM') {
         e.preventDefault();
         setIsMuted(m => !m);
@@ -323,7 +396,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     restartSession,
     handleExitWithSave,
     onExit,
-    currentWord,
+    activeItemId,
     handleToggleBookmark,
     handleToggleMastered,
   ]);
@@ -338,7 +411,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const activeBarPercent =
     phase === 'cooldown' ? cooldownProgressRatio * 100 : wordProgressRatio * 100;
 
-  const totalProgressPercent = words.length > 0 ? ((currentIndex + 1) / words.length) * 100 : 0;
+  const totalProgressPercent = activeCount > 0 ? ((currentIndex + 1) / activeCount) * 100 : 0;
 
   const isMeaningVisible = useMemo(() => {
     if (effectiveDisplayMode !== 'word_and_timer' || !settings.showMeaning) return false;
@@ -367,16 +440,21 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     isManualMeaningRevealed,
   ]);
 
-  if (!currentWord) {
+  const currentKnowledge = useMemo(
+    () => (!isJodoshiMode && currentWord ? getWordKnowledge(currentWord, words) : null),
+    [isJodoshiMode, currentWord, words]
+  );
+
+  if (!activeItemId) {
     return (
       <div className="fixed inset-0 h-[100dvh] overflow-hidden washi-canvas text-[#1F1B18] flex flex-col items-center justify-center p-6 select-none z-50">
         <div className="w-full max-w-md wa-card rounded-xl p-8 flex flex-col items-center text-center space-y-4">
           <SiteLogo className="w-12 h-12" />
           <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">
-            学習対象の古文単語がありません
+            {isJodoshiMode ? '学習対象の助動詞がありません' : '学習対象の古文単語がありません'}
           </h2>
           <p className="text-xs text-[#5C544B]">
-            スプレッドシートに単語を追加するか、ホーム画面で出題範囲を確認してください。
+            範囲設定を確認してもう一度開始してください。
           </p>
           <button
             onClick={onExit}
@@ -389,13 +467,15 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     );
   }
 
-  const partInfo = getKobunPart(currentWord.id, totalMasterWords);
-  const isCurrentBookmarked = bookmarks.has(currentWord.id);
-  const isCurrentMastered = mastered.has(currentWord.id);
-  const hasRelated = Boolean(currentWord.relatedForms && currentWord.relatedForms.length > 0);
-  const currentKnowledge = useMemo(
-    () => (currentWord ? getWordKnowledge(currentWord, words) : null),
-    [currentWord, words]
+  const partInfo = !isJodoshiMode && currentWord ? getKobunPart(currentWord.id, totalMasterWords) : null;
+  const isCurrentBookmarked = isJodoshiMode
+    ? jodoshiProgress.reviewIds.includes(activeItemId)
+    : bookmarks.has(activeItemId);
+  const isCurrentMastered = isJodoshiMode
+    ? jodoshiProgress.masteredIds.includes(activeItemId)
+    : mastered.has(activeItemId);
+  const hasRelated = Boolean(
+    !isJodoshiMode && currentWord?.relatedForms && currentWord.relatedForms.length > 0
   );
 
   // FINISHED STATE
@@ -410,10 +490,16 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           <div className="w-24 wagara-divider" aria-hidden="true" />
           <div>
             <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18] tracking-tight">
-              {boldOnly ? '試験直前モード 稽古完了' : '古文単語の稽古 完了'}
+              {isJodoshiMode
+                ? '助動詞タイマー稽古 完了'
+                : boldOnly
+                ? '試験直前モード 稽古完了'
+                : '古文単語の稽古 完了'}
             </h2>
             <p className="text-xs sm:text-sm text-[#5C544B] mt-1">
-              {boldOnly
+              {isJodoshiMode
+                ? `${jodoshiRangeLabel || '選択範囲'}（全 ${activeCount} 助動詞）を確認し切りました。`
+                : boldOnly
                 ? `太字重要意味（全 ${words.length} 語）を確認し切りました。`
                 : `${isCustomSelection ? '選択した単語' : '指定範囲'}（全 ${words.length} 単語）を最後まで走り切りました。`}
             </p>
@@ -473,17 +559,22 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           </button>
           <SiteLogo className="w-7 h-7" />
           <span className="text-xs font-mono tabular-nums text-[#5C544B]">
-            {currentIndex + 1} / {words.length} 語
+            {currentIndex + 1} / {activeCount} 語
           </span>
-          {boldOnly && (
+          {isJodoshiMode ? (
+            <span className="px-2 py-0.5 rounded bg-[#FDF2F0] border border-[#9E5B63]/45 text-[11px] text-[#7A3540] font-bold whitespace-nowrap">
+              助動詞タイマー{jodoshiRangeLabel ? `｜${jodoshiRangeLabel}` : ''}
+            </span>
+          ) : boldOnly ? (
             <span className="px-2 py-0.5 rounded bg-[#FDF2F0] border border-[#B83B2A]/40 text-[11px] text-[#B83B2A] font-bold whitespace-nowrap">
               試験直前｜太字限定
             </span>
-          )}
-          {!boldOnly && isCustomSelection && (
-            <span className="hidden sm:inline text-xs text-[#1E3F5A] font-medium">
-              ｜ 個別選択
-            </span>
+          ) : (
+            isCustomSelection && (
+              <span className="hidden sm:inline text-xs text-[#1E3F5A] font-medium">
+                ｜ 個別選択
+              </span>
+            )
           )}
         </div>
 
@@ -569,14 +660,18 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 </div>
               </div>
 
-                <div className="h-4 mt-0.5 flex items-center justify-center">
-                {phase === 'cooldown' && nextWord && (
+              <div className="h-4 mt-0.5 flex items-center justify-center">
+                {phase === 'cooldown' && (nextWord || nextJodoshi) && (
                   <p className="text-[11px] text-[#5C544B] font-mono leading-none">
-                    次: <span className="text-[#1F1B18] font-bold">No. {nextWord.id}</span>
+                    次:{' '}
+                    <span className="text-[#1F1B18] font-bold">
+                      No. {nextJodoshi ? nextJodoshi.id : nextWord!.id}
+                    </span>
                     {effectiveDisplayMode === 'word_and_timer' && (
                       <span className="text-[#1E3F5A] ml-1.5 font-sans font-semibold">
-                        {nextWord.word}
-                        {nextWord.kanji ? `（${nextWord.kanji}）` : ''}
+                        {nextJodoshi
+                          ? `${nextJodoshi.word}（${nextJodoshi.connectionGroup}）`
+                          : `${nextWord!.word}${nextWord!.kanji ? `（${nextWord!.kanji}）` : ''}`}
                       </span>
                     )}
                   </p>
@@ -588,12 +683,19 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             {effectiveDisplayMode === 'timer_only' ? (
               <div className="w-full wa-card rounded-xl p-4 sm:p-6 flex flex-col items-center text-center">
                 <div className="flex items-center gap-2 text-xs font-mono text-[#6B635B] mb-2">
-                  <span>古文単語番号</span>
-                  {partInfo && (
+                  <span>{isJodoshiMode ? '助動詞番号' : '古文単語番号'}</span>
+                  {isJodoshiMode && currentJodoshi ? (
                     <>
                       <span aria-hidden="true">｜</span>
-                      <span>{partInfo.shortName}</span>
+                      <span>{currentJodoshi.connectionGroup}接続</span>
                     </>
+                  ) : (
+                    partInfo && (
+                      <>
+                        <span aria-hidden="true">｜</span>
+                        <span>{partInfo.shortName}</span>
+                      </>
+                    )
                   )}
                 </div>
                 <div className="flex items-baseline justify-center gap-3">
@@ -602,10 +704,16 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                   </span>
                   <div className="relative inline-flex items-center justify-center font-7seg select-none px-4 py-1 rounded-lg urushi-surface">
                     <span className="text-[#2D2622] font-bold text-4xl sm:text-5xl italic tracking-wider select-none pointer-events-none leading-none">
-                      {currentWord.id < 10 ? '8' : currentWord.id < 100 ? '88' : currentWord.id < 1000 ? '888' : '8888'}
+                      {activeItemId < 10
+                        ? '8'
+                        : activeItemId < 100
+                        ? '88'
+                        : activeItemId < 1000
+                        ? '888'
+                        : '8888'}
                     </span>
                     <span className="absolute inset-0 flex items-center justify-center font-bold text-4xl sm:text-5xl italic tracking-wider text-[#FCF9F2] digital-glow-white leading-none">
-                      {currentWord.id}
+                      {activeItemId}
                     </span>
                   </div>
                   <span className="font-mincho text-lg sm:text-xl font-bold text-[#5C544B]">
@@ -613,13 +721,16 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-[#5C544B] mt-3">
-                  お手元の単語帳 <strong className="text-[#1F1B18]">No. {currentWord.id}</strong> を確認してください
+                  {isJodoshiMode
+                    ? 'お手元の助動詞表 '
+                    : 'お手元の単語帳 '}
+                  <strong className="text-[#1F1B18]">No. {activeItemId}</strong> を確認してください
                 </p>
 
                 <div className="w-full mt-4 pt-3 border-t border-[#E5DEC9] flex items-center justify-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => handleToggleBookmark(currentWord.id)}
+                    onClick={() => handleToggleBookmark(activeItemId)}
                     className={`px-3.5 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                       isCurrentBookmarked
                         ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E]'
@@ -627,13 +738,15 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                     }`}
                     title="要復習に切り替え (B)"
                   >
-                    <Star className={`w-3.5 h-3.5 ${isCurrentBookmarked ? 'fill-[#B46914] text-[#B46914]' : ''}`} />
+                    <Star
+                      className={`w-3.5 h-3.5 ${isCurrentBookmarked ? 'fill-[#B46914] text-[#B46914]' : ''}`}
+                    />
                     <span>{isCurrentBookmarked ? '要復習 (選択中)' : '要復習'}</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => handleToggleMastered(currentWord.id)}
+                    onClick={() => handleToggleMastered(activeItemId)}
                     className={`px-3.5 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                       isCurrentMastered
                         ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#2F5D46]'
@@ -646,13 +759,125 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                   </button>
                 </div>
               </div>
+            ) : isJodoshiMode && currentJodoshi ? (
+              /* Dedicated Auxiliary Verb Card inside Timer Screen */
+              <div className="w-full wa-card rounded-xl px-4 py-3 sm:px-6 sm:py-4 flex flex-col items-center text-center max-h-[58dvh] sm:max-h-[64dvh] overflow-y-auto space-y-3">
+                <div className="w-full flex items-center justify-between pb-1.5 border-b border-[#E5DEC9] text-xs text-[#5C544B] shrink-0">
+                  <div className="flex items-center gap-2 font-mono tabular-nums">
+                    <span className="font-semibold text-[#1F1B18]">No. {currentJodoshi.id}</span>
+                    <span aria-hidden="true">｜</span>
+                    <span className="px-2 py-0.5 rounded bg-[#EAE2D0] text-[#1F1B18] font-bold">
+                      {currentJodoshi.connectionGroup}接続
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] font-bold">
+                      {currentJodoshi.conjugationType}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="py-1 space-y-1">
+                  <h2 className="font-mincho text-4xl sm:text-5xl font-bold text-[#1F1B18] tracking-wide">
+                    {currentJodoshi.word}
+                  </h2>
+                  <p className="text-xs text-[#5C544B]">
+                    接続：{currentJodoshi.connectionDetail}
+                  </p>
+                </div>
+
+                {settings.showMeaning && (
+                  <div className="w-full">
+                    {!isMeaningVisible ? (
+                      <button
+                        type="button"
+                        onClick={() => setIsManualMeaningRevealed(true)}
+                        className="w-full py-5 px-4 rounded-xl border border-dashed border-[#CFC5B0] bg-[#F5F0E6]/70 hover:bg-[#EFE8D8] text-xs sm:text-sm font-semibold text-[#5C544B] cursor-pointer transition-colors"
+                      >
+                        {settings.meaningTimingMode === 'after_delay'
+                          ? '意味・活用を想起中（タップで即時表示）'
+                          : settings.meaningTimingMode === 'last_seconds'
+                          ? `残り${Math.max(
+                              1,
+                              Math.round(wordTimeRemaining - (settings.meaningDelaySeconds || 2))
+                            )}秒で意味・活用を表示`
+                          : 'タップして意味・活用・例文を表示'}
+                      </button>
+                    ) : (
+                      <div className="space-y-3 text-left animate-tanzaku-unfold">
+                        <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
+                          <JodoshiMeaningLines meanings={currentJodoshi.meanings} size="md" />
+                        </div>
+
+                        {settings.showConjugation !== false && (
+                          <HorizontalConjugationTable entry={currentJodoshi} compact />
+                        )}
+
+                        {currentJodoshi.examples[0] && (
+                          <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#DDD4C0] space-y-1 text-xs">
+                            <div className="font-mincho text-sm font-bold text-[#1F1B18]">
+                              <UnderlinedSentence
+                                sentence={currentJodoshi.examples[0].sentence}
+                                underlineText={currentJodoshi.examples[0].underlineText}
+                                underlineIndex={currentJodoshi.examples[0].underlineIndex}
+                              />
+                            </div>
+                            <div className="text-[11px] text-[#5C544B]">
+                              訳：{currentJodoshi.examples[0].translation}
+                            </div>
+                          </div>
+                        )}
+
+                        {settings.showNotes !== false && (
+                          <div className="p-2.5 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] text-[11px] text-[#6B4A12] dark:text-[#EBB862] leading-relaxed">
+                            <strong>覚え方：</strong>
+                            {currentJodoshi.mnemonic}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="w-full pt-2 border-t border-[#E5DEC9] flex items-center justify-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleBookmark(currentJodoshi.id)}
+                    className={`px-3.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                      isCurrentBookmarked
+                        ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E]'
+                        : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18] hover:bg-[#EFE8D8]'
+                    }`}
+                    title="要復習に切り替え (B)"
+                  >
+                    <Star
+                      className={`w-3.5 h-3.5 ${isCurrentBookmarked ? 'fill-[#B46914] text-[#B46914]' : ''}`}
+                    />
+                    <span>{isCurrentBookmarked ? '要復習 (選択中)' : '要復習'}</span>
+                    <kbd className="hidden sm:inline text-[10px] opacity-70 font-mono ml-0.5">B</kbd>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleMastered(currentJodoshi.id)}
+                    className={`px-3.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                      isCurrentMastered
+                        ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#2F5D46]'
+                        : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18] hover:bg-[#EFE8D8]'
+                    }`}
+                    title="習得済みに切り替え (K)"
+                  >
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    <span>{isCurrentMastered ? '習得済み (選択中)' : '習得済み'}</span>
+                    <kbd className="hidden sm:inline text-[10px] opacity-70 font-mono ml-0.5">K</kbd>
+                  </button>
+                </div>
+              </div>
             ) : (
               /* Tanzaku Washi Word Card */
               <div className="w-full wa-card rounded-xl px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col items-center text-center max-h-[56dvh] sm:max-h-[62dvh] overflow-y-auto">
                 {/* Top Metadata */}
                 <div className="w-full flex items-center justify-between pb-1.5 border-b border-[#E5DEC9] text-xs text-[#5C544B] shrink-0">
                   <div className="flex items-center gap-2 font-mono tabular-nums">
-                    <span className="font-semibold text-[#1F1B18]">No. {currentWord.id}</span>
+                    <span className="font-semibold text-[#1F1B18]">No. {currentWord!.id}</span>
                     {partInfo && (
                       <>
                         <span aria-hidden="true">｜</span>
@@ -665,7 +890,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 {/* ① 見出し語 + 派生語（意味表示前から右横に同一レイアウトで表示） & 意味・備考・覚え方 */}
                 <div className="w-full py-1.5 sm:py-2">
                   <WordWithRelatedDisplay
-                    word={currentWord}
+                    word={currentWord!}
                     showKanji={settings.showKanji !== false}
                     showConjugation={settings.showConjugation !== false}
                     showMeanings={settings.showMeaning && isMeaningVisible}
@@ -691,7 +916,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 <div className="w-full mt-2 pt-2 border-t border-[#E5DEC9] flex items-center justify-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => handleToggleBookmark(currentWord.id)}
+                    onClick={() => handleToggleBookmark(currentWord!.id)}
                     className={`px-3.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                       isCurrentBookmarked
                         ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E]'
@@ -706,7 +931,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => handleToggleMastered(currentWord.id)}
+                    onClick={() => handleToggleMastered(currentWord!.id)}
                     className={`px-3.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                       isCurrentMastered
                         ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#2F5D46]'
@@ -795,11 +1020,13 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2 font-mono tabular-nums text-[#5C544B]">
               <span>
-                進捗 <strong className="text-[#1F1B18]">{currentIndex + 1}</strong> / {words.length}
+                進捗 <strong className="text-[#1F1B18]">{currentIndex + 1}</strong> / {activeCount}
               </span>
               <span className="text-[#6B635B]">({Math.round(totalProgressPercent)}%)</span>
               <span className="hidden sm:inline text-[#B8AFA0]">｜</span>
-              <span className="hidden sm:inline">残り {Math.max(0, words.length - (currentIndex + 1))} 語</span>
+              <span className="hidden sm:inline">
+                残り {Math.max(0, activeCount - (currentIndex + 1))} 語
+              </span>
             </div>
 
             <div className="flex items-center gap-2">

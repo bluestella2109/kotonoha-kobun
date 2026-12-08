@@ -52,6 +52,7 @@ import { SiteLogo } from './SiteLogo';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { WordSetQuickBar } from './WordSetQuickBar';
 import { SavedWordSet } from '../utils/wordSets';
+import { JODOSHI_ENTRIES, JodoshiEntry } from '../data/jodoshiData';
 import heroSakuraTreeImg from '../assets/images/sakura_hero_tree_1796640461580.jpg';
 import heroAobaTreeImg from '../assets/images/aoba_hero_tree_1796640463903.jpg';
 import heroMomijiTreeImg from '../assets/images/momiji_hero_tree_1796640461661.jpg';
@@ -80,6 +81,7 @@ interface HomeScreenProps {
   onOpenNickname: () => void;
   onOpenWordbook: () => void;
   onOpenJodoshi: () => void;
+  onStartJodoshiTimer?: (entries: JodoshiEntry[], label: string) => void;
   onOpenAdmin: () => void;
   isSyncingSheet?: boolean;
   hasCustomSheetUrl?: boolean;
@@ -102,6 +104,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenNickname,
   onOpenWordbook,
   onOpenJodoshi,
+  onStartJodoshiTimer,
   onOpenAdmin,
   isSyncingSheet,
   hasCustomSheetUrl,
@@ -318,6 +321,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <div className="ml-3 pl-2.5 border-l-2 border-[#C6A463]/65 space-y-1.5 animate-wa-rise">
                       {[
                         { label: 'タイマー稽古台へ', icon: Clock, onClick: onOpenConsole },
+                        ...(onStartJodoshiTimer
+                          ? [
+                              {
+                                label: '助動詞タイマー稽古（全28語）',
+                                icon: ScrollText,
+                                onClick: () =>
+                                  onStartJodoshiTimer(JODOSHI_ENTRIES, '全28語（1〜28）'),
+                              },
+                            ]
+                          : []),
                         { label: '本格確認テスト（古→現・現→古）', icon: FileCheck2, onClick: onOpenTest },
                         {
                           label: `今日の復習10語（要復習 ${memorySummary.dueWords.length}語）`,

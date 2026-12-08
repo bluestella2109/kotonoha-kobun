@@ -58,6 +58,7 @@ import { SeriousTestScreen } from './components/SeriousTestScreen';
 import { WordOverridePatch } from './components/AdminDebugPanel';
 import { WordbookScreen } from './components/WordbookScreen';
 import { JodoshiScreen } from './components/JodoshiScreen';
+import { JodoshiEntry } from './data/jodoshiData';
 import { SheetWriteConfirmModal } from './components/SheetWriteConfirmModal';
 import { WaAmbientBackdrop, WaTouchRippleLayer } from './components/JapaneseDecorations';
 import { SavedWordSet, resolveWordSetWords } from './utils/wordSets';
@@ -133,6 +134,8 @@ export default function App() {
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
   const [activeWordSetId, setActiveWordSetId] = useState<string | null>(null);
   const [timerBoldOnly, setTimerBoldOnly] = useState(false);
+  const [timerJodoshiEntries, setTimerJodoshiEntries] = useState<JodoshiEntry[] | null>(null);
+  const [timerJodoshiLabel, setTimerJodoshiLabel] = useState<string>('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTabId>('display');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -412,6 +415,8 @@ export default function App() {
     setActiveWordSetId(null);
     setCustomSessionWordIds(null);
     setTimerBoldOnly(false);
+    setTimerJodoshiEntries(null);
+    setTimerJodoshiLabel('');
     setSettings(prev => ({
       ...prev,
       rangeStart: start,
@@ -424,6 +429,8 @@ export default function App() {
     if (wordIds.length === 0) return;
     setActiveWordSetId(null);
     setTimerBoldOnly(false);
+    setTimerJodoshiEntries(null);
+    setTimerJodoshiLabel('');
     setCustomSessionWordIds(wordIds);
     setView('timer');
   }, []);
@@ -800,6 +807,8 @@ export default function App() {
       }
 
       if (target === 'timer') {
+        setTimerJodoshiEntries(null);
+        setTimerJodoshiLabel('');
         setView('timer');
       } else if (target === 'test') {
         setView('test');
@@ -815,6 +824,8 @@ export default function App() {
   );
 
   const handleStart = useCallback(() => {
+    setTimerJodoshiEntries(null);
+    setTimerJodoshiLabel('');
     if (activeWordSetId && customSessionWordIds && customSessionWordIds.length > 0) {
       setTimerBoldOnly(false);
       setView('timer');
@@ -829,8 +840,27 @@ export default function App() {
     setView('timer');
   }, [activeWordSetId, customSessionWordIds, masterWords, settings.rangeStart, settings.rangeEnd]);
 
+  const handleStartJodoshiTimer = useCallback(
+    (entries: JodoshiEntry[], label: string) => {
+      if (entries.length === 0) return;
+      const list =
+        settings.shuffle && entries.length > 1
+          ? [...entries].sort(() => Math.random() - 0.5)
+          : entries;
+      setActiveWordSetId(null);
+      setCustomSessionWordIds(null);
+      setTimerBoldOnly(false);
+      setTimerJodoshiEntries(list);
+      setTimerJodoshiLabel(label);
+      setView('timer');
+    },
+    [settings.shuffle]
+  );
+
   const handleStartExamTimer = useCallback(() => {
     setActiveWordSetId(null);
+    setTimerJodoshiEntries(null);
+    setTimerJodoshiLabel('');
     const rangedBold = masterWords.filter(
       w => w.id >= settings.rangeStart && w.id <= settings.rangeEnd && hasBoldMeaning(w)
     );
@@ -861,6 +891,8 @@ export default function App() {
       setCustomSessionWordIds(picks.map(w => w.id));
       setTimerBoldOnly(false);
       if (target === 'timer') {
+        setTimerJodoshiEntries(null);
+        setTimerJodoshiLabel('');
         setView('timer');
       } else {
         setDojoMode(target);
@@ -875,6 +907,8 @@ export default function App() {
       setCustomSessionWordIds(null);
     }
     setTimerBoldOnly(false);
+    setTimerJodoshiEntries(null);
+    setTimerJodoshiLabel('');
     setView('home');
   }, [activeWordSetId]);
 
@@ -987,6 +1021,7 @@ export default function App() {
           onOpenNickname={handleOpenNickname}
           onOpenWordbook={handleOpenWordbook}
           onOpenJodoshi={() => setView('jodoshi')}
+          onStartJodoshiTimer={handleStartJodoshiTimer}
           onOpenAdmin={handleOpenAdmin}
           isSyncingSheet={isSyncingSheet}
           hasCustomSheetUrl={Boolean(sheetUrl || isValidGasWebAppUrl(gasUrl))}
@@ -1009,6 +1044,7 @@ export default function App() {
           onOpenSettings={handleOpenSettings}
           onOpenWordbook={handleOpenWordbook}
           onOpenJodoshi={() => setView('jodoshi')}
+          onStartJodoshiTimer={handleStartJodoshiTimer}
           onQuickIntervalChange={handleQuickIntervalChange}
           onQuickRangeChange={handleQuickRangeChange}
           onDisplayModeChange={handleDisplayModeChange}
@@ -1048,6 +1084,8 @@ export default function App() {
           settings={settings}
           isCustomSelection={Boolean(customSessionWordIds && customSessionWordIds.length > 0)}
           boldOnly={timerBoldOnly}
+          jodoshiEntries={timerJodoshiEntries}
+          jodoshiRangeLabel={timerJodoshiLabel}
           onExit={handleExit}
           onOpenHistory={handleOpenHistory}
         />
@@ -1075,6 +1113,7 @@ export default function App() {
           settings={settings}
           onBackToHome={() => setView('home')}
           onOpenWordbook={handleOpenWordbook}
+          onStartJodoshiTimer={handleStartJodoshiTimer}
         />
       )}
 
