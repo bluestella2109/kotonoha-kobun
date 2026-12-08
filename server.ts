@@ -50,7 +50,9 @@ app.get('/api/sheet', async (req, res) => {
       method: 'GET',
       cache: 'no-store',
       headers: {
-        Accept: 'text/csv, text/plain, */*',
+        Accept: rawUrl.includes('/pubhtml')
+          ? 'text/html, text/plain, */*'
+          : 'text/csv, text/plain, text/html, */*',
         'Cache-Control': 'no-cache',
       },
     });
@@ -60,10 +62,15 @@ app.get('/api/sheet', async (req, res) => {
       return;
     }
 
-    const csvText = await response.text();
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    const bodyText = await response.text();
+    const upstreamType = response.headers.get('content-type') || '';
+    const isHtml = rawUrl.includes('/pubhtml') || upstreamType.includes('text/html');
+    res.setHeader(
+      'Content-Type',
+      isHtml ? 'text/html; charset=utf-8' : 'text/csv; charset=utf-8'
+    );
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    res.send(csvText);
+    res.send(bodyText);
   } catch (err) {
     console.error('Failed to proxy Google Sheet:', err);
     res.status(502).json({ error: 'スプレッドシートの取得に失敗しました。' });

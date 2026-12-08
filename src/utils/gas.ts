@@ -140,7 +140,7 @@ function normalizeGasRows(rows: GasWordRow[]): WordItem[] {
  * GET helper: Try same-origin /api/gas first, then fall back to direct CORS request to GAS Web App
  * so iPad Safari / PWA standalone / static previews stay resilient.
  */
-async function gasGetJson<T>(gasUrl: string): Promise<T> {
+export async function gasGetJson<T>(gasUrl: string): Promise<T> {
   const cleanUrl = gasUrl.trim();
   let lastError: Error | null = null;
 
@@ -183,7 +183,7 @@ async function gasGetJson<T>(gasUrl: string): Promise<T> {
 /**
  * POST helper: Try same-origin /api/gas first, with direct CORS fallback for iPad/PWA edge cases
  */
-async function gasPostJson<T extends { ok?: boolean; error?: string }>(
+export async function gasPostJson<T extends { ok?: boolean; error?: string }>(
   gasUrl: string,
   payload: unknown
 ): Promise<T> {
@@ -416,30 +416,51 @@ export async function syncAllWordsViaGas(
  * Google Apps Script (コード.gs) テンプレート
  * スプレッドシートの「拡張機能 > Apps Script」に貼り付けて「ウェブアプリ」としてデプロイしてください。
  */
-export const GOOGLE_APPS_SCRIPT_TEMPLATE = `// 古文単語「ことのは時計」リアルタイム双方向連携 Google Apps Script (コード.gs)
-// 対応スプレッドシート列:
-// A: No. | B: 単語 | C: 漢字等 | D: 品詞 | E: 活用の種類 | F: 意味 | G: 備考・補足 | H: 派生語・同音異義語
+export const GOOGLE_APPS_SCRIPT_TEMPLATE = `// 古文単語・助動詞・例文「ことのは時計」リアルタイム双方向連携 Google Apps Script (コード.gs)
+// ① 古文単語タブ (gid=0):
+//    A: No. | B: 単語 | C: 漢字等 | D: 品詞 | E: 活用の種類 | F: 意味 | G: 備考・補足 | H: 派生語・同音異義語
+// ② 助動詞タブ (gid=1759288610):
+//    A: No. | B: 助動詞 | C: 接続 | D: 意味 | E: 未然形 | F: 連用形 | G: 終止形 | H: 連体形 | I: 已然形 | J: 命令形 | K: 活用の型 | L: 接続詳細 | M: 備考・覚え方 | N: 見分け方 | O: 意味ごとの覚え方
+// ③ 例文タブ (タブ名「例文」※未作成なら自動作成):
+//    A: 例文ID | B: 助動詞No. | C: 基本形 | D: 例文([]付き) | E: 文中の意味 | F: 活用形 | G: 現代語訳 | H: 出典 | I: 文法解説 | J: 別解
 
-const SHEET_GID = 0; // 対象シートの gid（通常は 0、最初のシート）
-const HEADERS = ['No.', '単語', '漢字等', '品詞', '活用の種類', '意味', '備考・補足', '派生語・同音異義語'];
+const SHEET_GID_WORDS = 0;
+const SHEET_GID_JODOSHI = 1759288610;
+const WORD_HEADERS = ['No.', '単語', '漢字等', '品詞', '活用の種類', '意味', '備考・補足', '派生語・同音異義語'];
+const JODOSHI_HEADERS = ['No.', '助動詞', '接続', '意味', '未然形', '連用形', '終止形', '連体形', '已然形', '命令形', '活用の型', '接続詳細', '備考・覚え方', '見分け方', '意味ごとの覚え方'];
+const EXAMPLES_HEADERS = ['例文ID', '助動詞No.', '基本形', '例文([]付き)', '文中の意味', '活用形', '現代語訳', '出典', '文法解説', '別解'];
 
-function getTargetSheet_() {
+function getSheetByGid_(gid, fallbackIndex) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheets = ss.getSheets();
   const matched = sheets.find(function (s) {
-    return s.getSheetId() === SHEET_GID;
+    return s.getSheetId() === gid;
   });
-  return matched || sheets[0];
+  return matched || sheets[fallbackIndex] || sheets[0];
 }
 
-function ensureHeader_(sheet) {
+function getOrCreateExamplesSheet_(createIfMissing) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheets = ss.getSheets();
+  var found = sheets.find(function (s) {
+    var n = s.getName();
+    return n === '例文' || n === '助動詞例文' || n.indexOf('例文') !== -1;
+  });
+  if (!found && createIfMissing) {
+    found = ss.insertSheet('例文');
+    found.appendRow(EXAMPLES_HEADERS);
+  }
+  return found || null;
+}
+
+function ensureHeader_(sheet, headers) {
   if (sheet.getLastRow() === 0) {
-    sheet.appendRow(HEADERS);
+    sheet.appendRow(headers);
     return;
   }
-  const h1 = sheet.getRange(1, 8).getValue();
-  if (!h1) {
-    sheet.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
+  const lastHead = sheet.getRange(1, headers.length).getValue();
+  if (!lastHead) {
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   }
 }
 
@@ -448,10 +469,78 @@ function jsonOut_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// リアルタイム読込 (キャッシュなしで即座にシート内容を返却)
-function doGet() {
+// リアルタイム読込 (?type=jodoshi 助動詞 / ?type=examples 例文 / 未指定 古文単語)
+function doGet(e) {
   try {
-    const sheet = getTargetSheet_();
+    const reqType = (e && e.parameter && e.parameter.type) ? String(e.parameter.type) : 'words';
+    if (reqType === 'examples') {
+      const sheet = getOrCreateExamplesSheet_(false);
+      if (!sheet || sheet.getLastRow() === 0) {
+        return jsonOut_({ ok: true, examples: [], updatedAt: Date.now() });
+      }
+      const cols = Math.max(10, sheet.getLastColumn());
+      const values = sheet.getRange(1, 1, sheet.getLastRow(), cols).getValues();
+      const examples = [];
+      for (var i = 0; i < values.length; i++) {
+        var r = values[i];
+        var c0 = String(r[0] || '').trim();
+        var c3 = String(r[3] || '').trim();
+        if (i === 0 && (c0 === '例文ID' || c3.indexOf('例文') !== -1)) continue;
+        if (!c0 || !c3) continue;
+        examples.push({
+          id: c0,
+          jodoshiId: Number(r[1]) || 0,
+          baseForm: String(r[2] || '').trim(),
+          bracketedSentence: c3,
+          contextMeaning: String(r[4] || '').trim(),
+          conjugationForm: String(r[5] || '').trim(),
+          translation: String(r[6] || '').trim(),
+          source: String(r[7] || '').trim(),
+          grammarNote: String(r[8] || '').trim(),
+          aliases: String(r[9] || '').trim()
+        });
+      }
+      return jsonOut_({ ok: true, examples: examples, updatedAt: Date.now() });
+    }
+
+    if (reqType === 'jodoshi') {
+      const sheet = getSheetByGid_(SHEET_GID_JODOSHI, 1);
+      const lastRow = sheet.getLastRow();
+      if (lastRow === 0) {
+        return jsonOut_({ ok: true, jodoshi: [] });
+      }
+      const cols = Math.max(15, sheet.getLastColumn());
+      const values = sheet.getRange(1, 1, lastRow, cols).getValues();
+      const jodoshi = [];
+      for (var i = 0; i < values.length; i++) {
+        var r = values[i];
+        var c0 = String(r[0] || '').trim();
+        var c1 = String(r[1] || '').trim();
+        if (i === 0 && (c0 === 'No.' || c0.toLowerCase() === 'no' || c1 === '助動詞')) continue;
+        if (!c1 || c1 === '助動詞') continue;
+        var parsedId = Number(c0);
+        jodoshi.push({
+          id: isFinite(parsedId) && parsedId > 0 ? parsedId : jodoshi.length + 1,
+          word: c1,
+          connectionGroup: String(r[2] || '').trim(),
+          meaningsRaw: String(r[3] || '').trim(),
+          mizen: String(r[4] || '').trim(),
+          renyo: String(r[5] || '').trim(),
+          shushi: String(r[6] || '').trim(),
+          rentai: String(r[7] || '').trim(),
+          izen: String(r[8] || '').trim(),
+          meirei: String(r[9] || '').trim(),
+          conjugationType: String(r[10] || '').trim(),
+          connectionDetail: String(r[11] || '').trim(),
+          mnemonic: String(r[12] || '').trim(),
+          meaningTips: String(r[13] || '').trim(),
+          meaningMnemonics: String(r[14] || '').trim()
+        });
+      }
+      return jsonOut_({ ok: true, jodoshi: jodoshi, updatedAt: Date.now() });
+    }
+
+    const sheet = getSheetByGid_(SHEET_GID_WORDS, 0);
     const lastRow = sheet.getLastRow();
     if (lastRow === 0) {
       return jsonOut_({ ok: true, words: [] });
@@ -482,33 +571,61 @@ function doGet() {
   }
 }
 
-// サイトで編集・追加・削除した単語をリアルタイムでシートに反映
+// サイトで編集・追加・削除した単語・助動詞・例文をリアルタイムでシートに反映
 function doPost(e) {
   try {
     const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     const body = JSON.parse(raw);
-    const sheet = getTargetSheet_();
-    ensureHeader_(sheet);
-
+    const target = body.target || 'words';
     const action = body.action || 'upsert';
 
-    if (action === 'delete') {
-      const targetId = Number(body.id);
-      const lastRow = sheet.getLastRow();
-      if (lastRow >= 2 && isFinite(targetId)) {
-        const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-        for (var i = ids.length - 1; i >= 0; i--) {
-          if (Number(String(ids[i][0]).trim()) === targetId) {
-            sheet.deleteRow(i + 2);
-            return jsonOut_({ ok: true, action: 'deleted', deletedRow: i + 2 });
-          }
-        }
+    if (target === 'examples') {
+      const sheet = getOrCreateExamplesSheet_(true);
+      ensureHeader_(sheet, EXAMPLES_HEADERS);
+
+      if (action === 'delete') {
+        return deleteByStringId_(sheet, String(body.exampleId || body.id || '').trim());
       }
-      return jsonOut_({ ok: true, action: 'deleted' });
+      if (action === 'syncAll' && Array.isArray(body.examples)) {
+        const res = batchUpsertByStringId_(sheet, body.examples, toExampleRow_, 10);
+        return jsonOut_({ ok: true, updatedCount: res.updated, appendedCount: res.appended });
+      }
+      const ex = body.example || body;
+      if (!ex || !String(ex.id || '').trim() || !String(ex.bracketedSentence || '').trim()) {
+        return jsonOut_({ ok: false, error: '有効な例文データ(id, bracketedSentence)が必要です。' });
+      }
+      const res = upsertOneByStringId_(sheet, ex, toExampleRow_, 10);
+      return jsonOut_({ ok: true, action: res.action, rowNumber: res.rowNumber });
+    }
+
+    if (target === 'jodoshi') {
+      const sheet = getSheetByGid_(SHEET_GID_JODOSHI, 1);
+      ensureHeader_(sheet, JODOSHI_HEADERS);
+
+      if (action === 'delete') {
+        return deleteById_(sheet, Number(body.id));
+      }
+      if (action === 'syncAll' && Array.isArray(body.entries)) {
+        const res = batchUpsertGeneric_(sheet, body.entries, toJodoshiRow_, 15);
+        return jsonOut_({ ok: true, updatedCount: res.updated, appendedCount: res.appended });
+      }
+      const entry = body.entry || body;
+      if (!entry || !String(entry.word || '').trim() || !isFinite(Number(entry.id))) {
+        return jsonOut_({ ok: false, error: '有効な助動詞データ(id, word)が必要です。' });
+      }
+      const res = upsertOneGeneric_(sheet, entry, toJodoshiRow_, 15);
+      return jsonOut_({ ok: true, action: res.action, rowNumber: res.rowNumber });
+    }
+
+    const sheet = getSheetByGid_(SHEET_GID_WORDS, 0);
+    ensureHeader_(sheet, WORD_HEADERS);
+
+    if (action === 'delete') {
+      return deleteById_(sheet, Number(body.id));
     }
 
     if (action === 'syncAll' && Array.isArray(body.words)) {
-      const result = batchUpsert_(sheet, body.words);
+      const result = batchUpsertGeneric_(sheet, body.words, toWordRow_, 8);
       return jsonOut_({ ok: true, updatedCount: result.updated, appendedCount: result.appended });
     }
 
@@ -516,14 +633,42 @@ function doPost(e) {
     if (!w || !String(w.word || '').trim() || !isFinite(Number(w.id))) {
       return jsonOut_({ ok: false, error: '有効な単語データ(id, word)が必要です。' });
     }
-    const res = upsertOne_(sheet, w);
+    const res = upsertOneGeneric_(sheet, w, toWordRow_, 8);
     return jsonOut_({ ok: true, action: res.action, rowNumber: res.rowNumber });
   } catch (err) {
     return jsonOut_({ ok: false, error: String(err) });
   }
 }
 
-function toRow_(w) {
+function deleteById_(sheet, targetId) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2 && isFinite(targetId)) {
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (var i = ids.length - 1; i >= 0; i--) {
+      if (Number(String(ids[i][0]).trim()) === targetId) {
+        sheet.deleteRow(i + 2);
+        return jsonOut_({ ok: true, action: 'deleted', deletedRow: i + 2 });
+      }
+    }
+  }
+  return jsonOut_({ ok: true, action: 'deleted' });
+}
+
+function deleteByStringId_(sheet, targetId) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2 && targetId) {
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (var i = ids.length - 1; i >= 0; i--) {
+      if (String(ids[i][0]).trim() === targetId) {
+        sheet.deleteRow(i + 2);
+        return jsonOut_({ ok: true, action: 'deleted', deletedRow: i + 2 });
+      }
+    }
+  }
+  return jsonOut_({ ok: true, action: 'deleted' });
+}
+
+function toWordRow_(w) {
   return [
     Number(w.id),
     String(w.word || ''),
@@ -536,16 +681,51 @@ function toRow_(w) {
   ];
 }
 
-function upsertOne_(sheet, w) {
-  const targetId = Number(w.id);
+function toJodoshiRow_(j) {
+  return [
+    Number(j.id),
+    String(j.word || ''),
+    String(j.connectionGroup || ''),
+    String(j.meaningsRaw || ''),
+    String(j.mizen || ''),
+    String(j.renyo || ''),
+    String(j.shushi || ''),
+    String(j.rentai || ''),
+    String(j.izen || ''),
+    String(j.meirei || ''),
+    String(j.conjugationType || ''),
+    String(j.connectionDetail || ''),
+    String(j.mnemonic || ''),
+    String(j.meaningTips || ''),
+    String(j.meaningMnemonics || '')
+  ];
+}
+
+function toExampleRow_(ex) {
+  return [
+    String(ex.id || ''),
+    Number(ex.jodoshiId) || 0,
+    String(ex.baseForm || ''),
+    String(ex.bracketedSentence || ''),
+    String(ex.contextMeaning || ''),
+    String(ex.conjugationForm || ''),
+    String(ex.translation || ''),
+    String(ex.source || ''),
+    String(ex.grammarNote || ''),
+    String(ex.aliases || '')
+  ];
+}
+
+function upsertOneGeneric_(sheet, item, rowFn, colCount) {
+  const targetId = Number(item.id);
   const lastRow = sheet.getLastRow();
-  const rowValues = toRow_(w);
+  const rowValues = rowFn(item);
   if (lastRow >= 2) {
     const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
     for (var i = 0; i < ids.length; i++) {
       if (Number(String(ids[i][0]).trim()) === targetId) {
         var rowNum = i + 2;
-        sheet.getRange(rowNum, 1, 1, 8).setValues([rowValues]);
+        sheet.getRange(rowNum, 1, 1, colCount).setValues([rowValues]);
         return { action: 'updated', rowNumber: rowNum };
       }
     }
@@ -554,7 +734,25 @@ function upsertOne_(sheet, w) {
   return { action: 'appended', rowNumber: sheet.getLastRow() };
 }
 
-function batchUpsert_(sheet, words) {
+function upsertOneByStringId_(sheet, item, rowFn, colCount) {
+  const targetId = String(item.id || '').trim();
+  const lastRow = sheet.getLastRow();
+  const rowValues = rowFn(item);
+  if (lastRow >= 2 && targetId) {
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (var i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]).trim() === targetId) {
+        var rowNum = i + 2;
+        sheet.getRange(rowNum, 1, 1, colCount).setValues([rowValues]);
+        return { action: 'updated', rowNumber: rowNum };
+      }
+    }
+  }
+  sheet.appendRow(rowValues);
+  return { action: 'appended', rowNumber: sheet.getLastRow() };
+}
+
+function batchUpsertGeneric_(sheet, items, rowFn, colCount) {
   const lastRow = sheet.getLastRow();
   const idToRow = {};
   if (lastRow >= 2) {
@@ -567,13 +765,13 @@ function batchUpsert_(sheet, words) {
   var updated = 0;
   var appended = 0;
   var toAppend = [];
-  for (var j = 0; j < words.length; j++) {
-    var w = words[j];
-    var id = Number(w.id);
-    if (!String(w.word || '').trim() || !isFinite(id)) continue;
-    var rv = toRow_(w);
+  for (var j = 0; j < items.length; j++) {
+    var item = items[j];
+    var id = Number(item.id);
+    if (!String(item.word || '').trim() || !isFinite(id)) continue;
+    var rv = rowFn(item);
     if (idToRow[id]) {
-      sheet.getRange(idToRow[id], 1, 1, 8).setValues([rv]);
+      sheet.getRange(idToRow[id], 1, 1, colCount).setValues([rv]);
       updated++;
     } else {
       toAppend.push(rv);
@@ -581,7 +779,39 @@ function batchUpsert_(sheet, words) {
     }
   }
   if (toAppend.length > 0) {
-    sheet.getRange(sheet.getLastRow() + 1, 1, toAppend.length, 8).setValues(toAppend);
+    sheet.getRange(sheet.getLastRow() + 1, 1, toAppend.length, colCount).setValues(toAppend);
+  }
+  return { updated: updated, appended: appended };
+}
+
+function batchUpsertByStringId_(sheet, items, rowFn, colCount) {
+  const lastRow = sheet.getLastRow();
+  const idToRow = {};
+  if (lastRow >= 2) {
+    const ids = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (var i = 0; i < ids.length; i++) {
+      var sid = String(ids[i][0]).trim();
+      if (sid) idToRow[sid] = i + 2;
+    }
+  }
+  var updated = 0;
+  var appended = 0;
+  var toAppend = [];
+  for (var j = 0; j < items.length; j++) {
+    var item = items[j];
+    var sid = String(item.id || '').trim();
+    if (!sid || !String(item.bracketedSentence || '').trim()) continue;
+    var rv = rowFn(item);
+    if (idToRow[sid]) {
+      sheet.getRange(idToRow[sid], 1, 1, colCount).setValues([rv]);
+      updated++;
+    } else {
+      toAppend.push(rv);
+      appended++;
+    }
+  }
+  if (toAppend.length > 0) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, toAppend.length, colCount).setValues(toAppend);
   }
   return { updated: updated, appended: appended };
 }`;

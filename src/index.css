@@ -781,11 +781,22 @@ html.dark select {
 /* Vertical classical textbook chart utilities (助動詞縦書き活用表) */
 .wa-vertical-rl {
   writing-mode: vertical-rl;
+  -webkit-writing-mode: vertical-rl;
   text-orientation: mixed;
+  line-break: strict;
+}
+
+.wa-vertical-nowrap {
+  writing-mode: vertical-rl;
+  -webkit-writing-mode: vertical-rl;
+  text-orientation: mixed;
+  white-space: nowrap;
+  word-break: keep-all;
 }
 
 .wa-vertical-upright {
   writing-mode: vertical-rl;
+  -webkit-writing-mode: vertical-rl;
   text-orientation: upright;
 }
 
@@ -800,6 +811,47 @@ html.dark select {
 .wa-jodoshi-split-grid {
   direction: ltr;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
+
+.wa-jodoshi-sticky-col {
+  box-shadow: -3px 0 6px -2px rgba(31, 27, 24, 0.14);
+}
+
+:root.dark .wa-jodoshi-sticky-col {
+  box-shadow: -3px 0 8px -2px rgba(0, 0, 0, 0.45);
+}
+
+.wa-jodoshi-cell-bg {
+  background-color: #FCF9F2;
+}
+
+:root.dark .wa-jodoshi-cell-bg {
+  background-color: #211C18;
+}
+
+.wa-jodoshi-subhead-bg {
+  background-color: #F5F0E6;
+}
+
+:root.dark .wa-jodoshi-subhead-bg {
+  background-color: #2A231E;
+}
+
+.wa-jodoshi-head-bg {
+  background-color: #EAE2D0;
+}
+
+:root.dark .wa-jodoshi-head-bg {
+  background-color: #322A22;
+}
+
+.wa-jodoshi-rose-head-bg {
+  background-color: #E3D4CD;
+}
+
+:root.dark .wa-jodoshi-rose-head-bg {
+  background-color: #412826;
+}
+
 

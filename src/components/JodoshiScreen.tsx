@@ -23,11 +23,16 @@ import {
   PenLine,
   ScrollText,
   HelpCircle,
+  Maximize2,
+  Minimize2,
+  Check,
+  RotateCw,
 } from 'lucide-react';
 import {
   JODOSHI_ENTRIES,
   JodoshiEntry,
   JodoshiExample,
+  JodoshiMeaningItem,
   JodoshiProgress,
   JODOSHI_PROGRESS_UPDATED_EVENT,
   loadJodoshiProgress,
@@ -38,7 +43,7 @@ import {
 import {
   CONJUGATION_ROWS,
   VerticalConjugationCell,
-  HorizontalConjugationTable,
+  VerticalConjugationTable,
   UnderlinedSentence,
   JodoshiMeaningLines,
 } from './JodoshiSharedViews';
@@ -58,9 +63,12 @@ import { TimerSettings } from '../types';
 
 interface JodoshiScreenProps {
   settings: TimerSettings;
+  entries?: JodoshiEntry[];
   onBackToHome: () => void;
   onOpenWordbook: () => void;
   onStartJodoshiTimer?: (entries: JodoshiEntry[], label: string) => void;
+  isSyncingJodoshi?: boolean;
+  onSyncJodoshi?: () => void;
 }
 
 type JodoshiViewTab = 'chart' | 'dojo';
@@ -322,18 +330,141 @@ function formatSplitForText(raw: string): string {
   return `右欄：${left} ／ 左欄：${right}`;
 }
 
+function toVertDisplay(raw: string): string {
+  return (raw || '').replace(/\(/g, '（').replace(/\)/g, '）');
+}
+
+function splitChunkCleanly(text: string, maxLen: number): string[] {
+  const clean = toVertDisplay(text || '').trim();
+  if (!clean) return [];
+  const chunks: string[] = [];
+  let cursor = 0;
+  while (cursor < clean.length) {
+    if (clean.length - cursor <= maxLen) {
+      chunks.push(clean.slice(cursor));
+      break;
+    }
+    const windowStr = clean.slice(cursor, cursor + maxLen);
+    let cut = -1;
+    for (let i = windowStr.length - 1; i >= Math.floor(maxLen * 0.45); i--) {
+      const ch = windowStr[i];
+      if (ch === '、' || ch === '・' || ch === '）' || ch === ' ' || ch === '　') {
+        cut = i + 1;
+        break;
+      }
+    }
+    if (cut <= 0) cut = maxLen;
+    chunks.push(clean.slice(cursor, cursor + cut));
+    cursor += cut;
+  }
+  return chunks;
+}
+
+interface MeaningVerticalStrip {
+  headNumber?: string;
+  headLabel?: string;
+  glossText: string;
+  isHead: boolean;
+  isBold: boolean;
+}
+
+function splitMeaningToVerticalStrips(
+  m: JodoshiMeaningItem,
+  maxHeadChars = 13,
+  maxContChars = 12
+): MeaningVerticalStrip[] {
+  const numStr = m.number || '';
+  const labelStr = toVertDisplay(m.label || '');
+  const fullGloss = m.gloss ? `（${toVertDisplay(m.gloss)}）` : '';
+
+  if (!fullGloss) {
+    return [
+      {
+        headNumber: numStr,
+        headLabel: labelStr,
+        glossText: '',
+        isHead: true,
+        isBold: Boolean(m.isBold),
+      },
+    ];
+  }
+
+  const headUsed = numStr.length + labelStr.length;
+  const availOnHead = Math.max(4, maxHeadChars - headUsed);
+
+  if (fullGloss.length <= availOnHead) {
+    return [
+      {
+        headNumber: numStr,
+        headLabel: labelStr,
+        glossText: fullGloss,
+        isHead: true,
+        isBold: Boolean(m.isBold),
+      },
+    ];
+  }
+
+  // Fit clean prefix onto head column if at least 4 chars fit, otherwise push whole gloss to indented column(s)
+  let headGloss = '';
+  let restGloss = fullGloss;
+  if (availOnHead >= 5) {
+    const windowStr = fullGloss.slice(0, availOnHead);
+    let cut = availOnHead;
+    for (let i = windowStr.length - 1; i >= 3; i--) {
+      if (windowStr[i] === '、' || windowStr[i] === '・') {
+        cut = i + 1;
+        break;
+      }
+    }
+    headGloss = fullGloss.slice(0, cut);
+    restGloss = fullGloss.slice(cut);
+  }
+
+  const strips: MeaningVerticalStrip[] = [
+    {
+      headNumber: numStr,
+      headLabel: labelStr,
+      glossText: headGloss,
+      isHead: true,
+      isBold: Boolean(m.isBold),
+    },
+  ];
+
+  const restChunks = splitChunkCleanly(restGloss, maxContChars);
+  for (const chunk of restChunks) {
+    strips.push({
+      glossText: chunk,
+      isHead: false,
+      isBold: Boolean(m.isBold),
+    });
+  }
+
+  return strips;
+}
+
 export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
   settings,
+  entries = JODOSHI_ENTRIES,
   onBackToHome,
   onOpenWordbook,
   onStartJodoshiTimer,
+  isSyncingJodoshi = false,
+  onSyncJodoshi,
 }) => {
+  const maxEntryId = useMemo(
+    () => (entries.length > 0 ? Math.max(...entries.map(e => e.id)) : 28),
+    [entries]
+  );
+
   const [activeTab, setActiveTab] = useState<JodoshiViewTab>('chart');
   const [connFilter, setConnFilter] = useState<ChartFilterId>('all');
   const [showChartExamplesPanel, setShowChartExamplesPanel] = useState(false);
+  const [isChartFullscreen, setIsChartFullscreen] = useState(false);
   const [isRedSheet, setIsRedSheet] = useState(false);
   const [revealedCells, setRevealedCells] = useState<Set<string>>(new Set());
   const [selectedVerb, setSelectedVerb] = useState<JodoshiEntry | null>(null);
+  const [selectedVerbIds, setSelectedVerbIds] = useState<number[]>([]);
+  const [dojoSelectMode, setDojoSelectMode] = useState<'range' | 'individual'>('range');
   const [progress, setProgress] = useState<JodoshiProgress>(() => loadJodoshiProgress());
 
   useEffect(() => {
@@ -342,14 +473,31 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
     return () => window.removeEventListener(JODOSHI_PROGRESS_UPDATED_EVENT, sync);
   }, []);
 
+  useEffect(() => {
+    if (!isChartFullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (selectedVerb) setSelectedVerb(null);
+        else setIsChartFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isChartFullscreen, selectedVerb]);
+
   const chartScrollRef = useRef<HTMLDivElement | null>(null);
+  const fullscreenChartScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Dojo states (Default main mode = 'sentence_written' descriptive input from underlined examples)
   const [dojoMode, setDojoMode] = useState<JodoshiDojoMode>('sentence_written');
   const [dojoRangeStart, setDojoRangeStart] = useState<number>(1);
-  const [dojoRangeEnd, setDojoRangeEnd] = useState<number>(28);
+  const [dojoRangeEnd, setDojoRangeEnd] = useState<number>(maxEntryId);
   const [dojoReviewOnly, setDojoReviewOnly] = useState<boolean>(false);
   const [writtenLimit, setWrittenLimit] = useState<'10' | '20' | 'all'>('10');
+
+  useEffect(() => {
+    setDojoRangeEnd(prev => (prev > maxEntryId ? maxEntryId : prev));
+  }, [maxEntryId]);
 
   const [quizSeed, setQuizSeed] = useState(1);
   const [quizIndex, setQuizIndex] = useState(0);
@@ -389,20 +537,33 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
     setProgress(toggleJodoshiReview(id));
   }, []);
 
+  const selectedVerbIdSet = useMemo(() => new Set(selectedVerbIds), [selectedVerbIds]);
+
+  const toggleVerbSelection = useCallback((id: number) => {
+    setSelectedVerbIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  }, []);
+
+  const selectedEntries = useMemo(
+    () => entries.filter(e => selectedVerbIdSet.has(e.id)),
+    [entries, selectedVerbIdSet]
+  );
+
   const filteredChartEntries = useMemo(() => {
-    if (connFilter === 'all') return JODOSHI_ENTRIES;
+    if (connFilter === 'all') return entries;
     if (connFilter === '体言・その他') {
-      return JODOSHI_ENTRIES.filter(
+      return entries.filter(
         e =>
           e.connectionGroup === '体言・連体形' ||
           e.connectionGroup === '体言' ||
           e.connectionGroup === 'その他'
       );
     }
-    return JODOSHI_ENTRIES.filter(e => e.connectionGroup === connFilter);
-  }, [connFilter]);
+    return entries.filter(e => e.connectionGroup === connFilter);
+  }, [entries, connFilter]);
 
-  // Reverse order inside LTR table so column #1 ('る') sits immediately to the left of the RIGHT-side sticky header, matching IMG_0076!
+  // Reverse order inside LTR table so column #1 ('る') sits immediately to the left of the RIGHT-side sticky header
   const displayChartEntries = useMemo(
     () => [...filteredChartEntries].reverse(),
     [filteredChartEntries]
@@ -429,21 +590,21 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
   );
 
   const scrollToRightEdge = useCallback(() => {
-    const el = chartScrollRef.current;
-    if (!el) return;
-    el.scrollLeft = el.scrollWidth;
+    [chartScrollRef.current, fullscreenChartScrollRef.current].forEach(el => {
+      if (el) el.scrollLeft = el.scrollWidth;
+    });
   }, []);
 
   useEffect(() => {
-    if (activeTab !== 'chart') return;
+    if (activeTab !== 'chart' && !isChartFullscreen) return;
     const id = requestAnimationFrame(() => {
       scrollToRightEdge();
     });
     return () => cancelAnimationFrame(id);
-  }, [activeTab, connFilter, scrollToRightEdge]);
+  }, [activeTab, isChartFullscreen, connFilter, scrollToRightEdge]);
 
   const panChart = (deltaPx: number) => {
-    const el = chartScrollRef.current;
+    const el = isChartFullscreen ? fullscreenChartScrollRef.current : chartScrollRef.current;
     if (!el) return;
     el.scrollBy({ left: deltaPx, behavior: 'smooth' });
   };
@@ -458,17 +619,31 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
     });
   };
 
-  // ==================== DOJO POOL (No.RANGE + REVIEW) & DECKS ====================
+  // ==================== DOJO POOL (No.RANGE / INDIVIDUAL + REVIEW) & DECKS ====================
   const dojoPool = useMemo(() => {
+    if (dojoSelectMode === 'individual' && selectedVerbIds.length > 0) {
+      const picked = entries.filter(e => selectedVerbIdSet.has(e.id));
+      if (picked.length > 0) return picked;
+    }
     const safeStart = Math.max(1, Math.min(dojoRangeStart, dojoRangeEnd));
-    const safeEnd = Math.min(28, Math.max(dojoRangeStart, dojoRangeEnd));
-    let pool = JODOSHI_ENTRIES.filter(e => e.id >= safeStart && e.id <= safeEnd);
+    const safeEnd = Math.min(maxEntryId, Math.max(dojoRangeStart, dojoRangeEnd));
+    let pool = entries.filter(e => e.id >= safeStart && e.id <= safeEnd);
     if (dojoReviewOnly) {
       const revs = pool.filter(e => reviewSet.has(e.id));
       if (revs.length > 0) pool = revs;
     }
-    return pool.length > 0 ? pool : JODOSHI_ENTRIES;
-  }, [dojoRangeStart, dojoRangeEnd, dojoReviewOnly, reviewSet]);
+    return pool.length > 0 ? pool : entries;
+  }, [
+    entries,
+    dojoSelectMode,
+    selectedVerbIds.length,
+    selectedVerbIdSet,
+    dojoRangeStart,
+    dojoRangeEnd,
+    maxEntryId,
+    dojoReviewOnly,
+    reviewSet,
+  ]);
 
   const writtenDeck = useMemo<WrittenQuestionItem[]>(() => {
     if (dojoMode !== 'sentence_written') return [];
@@ -491,7 +666,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
       const bankToUse = matchedBank.length >= 3 ? matchedBank : IDENTIFICATION_BANK;
       const shuffled = [...bankToUse].sort(() => Math.random() - 0.5).slice(0, 10);
       return shuffled.map(item => {
-        const entry = JODOSHI_ENTRIES.find(e => e.id === item.entryId) || JODOSHI_ENTRIES[0];
+        const entry = entries.find(e => e.id === item.entryId) || entries[0];
         const choices = [
           { label: item.correctLabel, isCorrect: true },
           ...item.distractors.map(d => ({ label: d, isCorrect: false })),
@@ -517,7 +692,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
           .join('\n');
 
         const uniqueMeanings = new Map<string, string>();
-        for (const other of JODOSHI_ENTRIES) {
+        for (const other of entries) {
           if (other.id === entry.id) continue;
           const str = other.meanings
             .map(m => `${m.number}${m.label}${m.gloss ? `（${m.gloss}）` : ''}`)
@@ -548,7 +723,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
       if (dojoMode === 'connection') {
         const correctConn = entry.connectionDetail;
         const distinctConns = Array.from(
-          new Set(JODOSHI_ENTRIES.map(e => e.connectionDetail))
+          new Set(entries.map(e => e.connectionDetail))
         ).filter(c => c !== correctConn);
         const distractors = distinctConns.sort(() => Math.random() - 0.5).slice(0, 3);
         const choices = [
@@ -570,7 +745,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
       if (askType) {
         const correctType = entry.conjugationType;
         const distinctTypes = Array.from(
-          new Set(JODOSHI_ENTRIES.map(e => e.conjugationType))
+          new Set(entries.map(e => e.conjugationType))
         ).filter(t => t !== correctType);
         const distractors = distinctTypes.sort(() => Math.random() - 0.5).slice(0, 3);
         const choices = [
@@ -597,7 +772,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
 
       const allFormValues = Array.from(
         new Set(
-          JODOSHI_ENTRIES.flatMap(e =>
+          entries.flatMap(e =>
             CONJUGATION_ROWS.map(r => e.conjugations[r.key]).filter(v => v !== '◯')
           )
         )
@@ -627,7 +802,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dojoMode, dojoPool, quizSeed]);
+  }, [dojoMode, dojoPool, entries, quizSeed]);
 
   const activeDeckLength =
     dojoMode === 'sentence_written' ? writtenDeck.length : quizDeck.length;
@@ -657,6 +832,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
   };
 
   const applyRangePreset = (start: number, end: number, reviewOnly = false) => {
+    setDojoSelectMode('range');
     setDojoRangeStart(start);
     setDojoRangeEnd(end);
     setDojoReviewOnly(reviewOnly);
@@ -779,102 +955,566 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
     }
   }, [activeTab, dojoMode, quizIndex, writtenGrade, quizFinished]);
 
+  const countByGroup = useMemo(() => {
+    return {
+      all: entries.length,
+      未然形: entries.filter(e => e.connectionGroup === '未然形').length,
+      連用形: entries.filter(e => e.connectionGroup === '連用形').length,
+      終止形: entries.filter(e => e.connectionGroup === '終止形').length,
+      other: entries.filter(
+        e =>
+          e.connectionGroup === '体言・連体形' ||
+          e.connectionGroup === '体言' ||
+          e.connectionGroup === 'その他'
+      ).length,
+    };
+  }, [entries]);
+
+  const renderChartTable = (isFullscreenMode = false) => (
+    <div
+      ref={isFullscreenMode ? fullscreenChartScrollRef : chartScrollRef}
+      className={`w-full overflow-x-auto rounded-2xl border-2 border-[#B8AFA0] dark:border-[#4A3F37] wa-jodoshi-cell-bg shadow-sm ${
+        isFullscreenMode ? 'flex-1 min-h-0 overflow-y-auto' : ''
+      }`}
+    >
+      <table className="border-collapse text-[#1F1B18] dark:text-[#F2ECE1] min-w-full w-max" style={{ direction: 'ltr' }}>
+        <thead>
+          {/* Row 1: 接続 (Merged Groups) */}
+          <tr>
+            {connectionSpans.map((grp, idx) => (
+              <th
+                key={`${grp.key}-${idx}`}
+                colSpan={grp.span}
+                className="border border-[#BFB5A2] dark:border-[#4A3F37] wa-jodoshi-head-bg px-1.5 py-1 text-center font-mincho font-bold text-[10px] sm:text-[11px] tracking-[0.2em] whitespace-nowrap"
+              >
+                {grp.label}
+              </th>
+            ))}
+            <th
+              rowSpan={2}
+              className="sticky right-0 z-20 border border-[#A89E8B] dark:border-[#4A3F37] wa-jodoshi-head-bg wa-jodoshi-sticky-col w-10 min-w-[40px] px-1 py-1 text-center align-middle"
+            >
+              <div className="inline-flex flex-row-reverse items-center justify-center gap-0.5 leading-none">
+                <span className="wa-vertical-nowrap block font-mincho font-bold text-[10px] tracking-wider border-l border-[#BFB5A2] dark:border-[#55493E] pl-0.5">
+                  接続
+                </span>
+                <span className="wa-vertical-nowrap block font-mincho font-bold text-[10px] tracking-wider">
+                  助動詞の種類
+                </span>
+              </div>
+            </th>
+          </tr>
+
+          {/* Row 2: 助動詞の種類 — Explicit right-to-left vertical strips so WebKit never overlaps */}
+          <tr>
+            {kindSpans.map((grp, idx) => {
+              const kindItems = grp.label
+                .split(/[\n・]+/)
+                .map(s => s.trim())
+                .filter(Boolean);
+              return (
+                <th
+                  key={`${grp.key}-${idx}`}
+                  colSpan={grp.span}
+                  className="border border-[#BFB5A2] dark:border-[#4A3F37] wa-jodoshi-subhead-bg px-1 py-1 text-center align-middle"
+                >
+                  <div className="inline-flex flex-row-reverse items-start justify-center gap-0.5 font-mincho font-bold text-[10px] sm:text-[11px] leading-[1.15]">
+                    {kindItems.map((item, li) => (
+                      <span key={li} className="wa-vertical-nowrap block px-0.5">
+                        {toVertDisplay(item)}
+                      </span>
+                    ))}
+                  </div>
+                </th>
+              );
+            })}
+          </tr>
+
+          {/* Row 3: Dusty-rose 助動詞名（基本形）バンド + 統一高さチェックボックス行 */}
+          <tr className="border-b-2 border-[#9E9382] dark:border-[#5C4E42]">
+            {displayChartEntries.map(entry => {
+              const isMastered = masteredSet.has(entry.id);
+              const isReview = reviewSet.has(entry.id);
+              const isChecked = selectedVerbIdSet.has(entry.id);
+              return (
+                <th
+                  key={entry.id}
+                  className={`border border-[#BFB5A2] dark:border-[#4A3F37] px-1 py-1.5 text-center align-top min-w-[54px] transition-colors ${
+                    isChecked
+                      ? 'bg-[#FCE3DF] dark:bg-[#5E322E] ring-1 ring-inset ring-[#B83B2A]'
+                      : 'wa-jodoshi-rose'
+                  }`}
+                >
+                  <div className="flex flex-col items-center justify-start">
+                    {/* Fixed uniform checkbox row across all columns */}
+                    <div className="h-5 w-full flex items-center justify-center shrink-0">
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          toggleVerbSelection(entry.id);
+                        }}
+                        title={isChecked ? `${entry.word} の選択を解除` : `${entry.word} を個別選択に追加`}
+                        className={`w-4 h-4 rounded border flex items-center justify-center cursor-pointer transition-colors ${
+                          isChecked
+                            ? 'bg-[#B83B2A] border-[#B83B2A] text-[#FCF9F2]'
+                            : 'bg-[#FCF9F2]/90 dark:bg-[#2E2621] border-[#A89E8B] dark:border-[#6A5E52] text-transparent hover:border-[#B83B2A]'
+                        }`}
+                      >
+                        <Check className="w-2.5 h-2.5" />
+                      </button>
+                    </div>
+                    {/* Base form displayed consistently */}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedVerb(entry)}
+                      className="mt-1 w-full cursor-pointer hover:opacity-80 group flex flex-col items-center justify-start text-center"
+                      title={`${entry.word} の詳細と例文を見る`}
+                    >
+                      <VerticalConjugationCell value={entry.word} compact />
+                      <span className="h-2 mt-0.5 flex items-center justify-center">
+                        {(isMastered || isReview) && (
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isMastered ? 'bg-[#2F5D46]' : 'bg-[#B46914]'
+                            }`}
+                          />
+                        )}
+                      </span>
+                    </button>
+                  </div>
+                </th>
+              );
+            })}
+            <th className="sticky right-0 z-20 border border-[#A89E8B] dark:border-[#4A3F37] wa-jodoshi-rose-head-bg wa-jodoshi-sticky-col w-10 min-w-[40px] px-1 py-1.5 text-center align-middle">
+              <span className="wa-vertical-nowrap inline-block font-mincho font-bold text-[10px]">
+                基本形
+              </span>
+            </th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {/* Row 4: 意味 — Explicit vertical strips right-to-left with hanging indent; column width auto-adapts with ZERO overlap */}
+          <tr className="border-b-2 border-[#9E9382] dark:border-[#5C4E42]">
+            {displayChartEntries.map(entry => {
+              const cellKey = `${entry.id}-meanings`;
+              const hidden = isRedSheet && !revealedCells.has(cellKey);
+              const allStrips = entry.meanings.flatMap(m => splitMeaningToVerticalStrips(m, 13, 12));
+              return (
+                <td
+                  key={entry.id}
+                  onClick={() => toggleRevealCell(cellKey)}
+                  className={`border border-[#BFB5A2] dark:border-[#4A3F37] px-1.5 py-1.5 text-center align-top min-w-[54px] transition-colors ${
+                    isRedSheet ? 'cursor-pointer' : ''
+                  } ${hidden ? 'bg-[#FDF2F0] dark:bg-[#3A201E]' : 'wa-jodoshi-cell-bg'}`}
+                >
+                  {hidden ? (
+                    <div className="py-10 text-center">
+                      <span className="wa-vertical-nowrap inline-block text-[10px] font-bold text-[#B83B2A]">
+                        タップ表示
+                      </span>
+                    </div>
+                  ) : (
+                    <div
+                      onClick={e => {
+                        if (!isRedSheet) {
+                          e.stopPropagation();
+                          setSelectedVerb(entry);
+                        }
+                      }}
+                      className={`inline-flex flex-row-reverse items-start justify-center gap-[3px] text-left text-[#1F1B18] dark:text-[#F2ECE1] ${
+                        !isRedSheet ? 'cursor-pointer' : ''
+                      }`}
+                    >
+                      {allStrips.map((strip, si) => (
+                        <div
+                          key={si}
+                          className={`wa-vertical-nowrap block leading-[1.12] ${
+                            strip.isHead ? '' : 'pt-[1.05em]'
+                          }`}
+                        >
+                          {strip.isHead && (
+                            <strong
+                              className={`text-[10px] sm:text-[11px] ${
+                                strip.isBold
+                                  ? 'font-extrabold text-[#B83B2A] dark:text-[#FF9E8E] underline decoration-[#B83B2A]/45'
+                                  : 'font-bold text-[#8C2A1C] dark:text-[#F09A8C]'
+                              }`}
+                            >
+                              {strip.headNumber}
+                              {strip.headLabel}
+                            </strong>
+                          )}
+                          {strip.glossText && (
+                            <span
+                              className={`text-[9px] sm:text-[10px] ${
+                                strip.isBold
+                                  ? 'font-semibold text-[#1F1B18] dark:text-[#F5EFE6]'
+                                  : 'text-[#4F473E] dark:text-[#C2B8AA]'
+                              }`}
+                            >
+                              {strip.glossText}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </td>
+              );
+            })}
+            <th className="sticky right-0 z-20 border border-[#A89E8B] dark:border-[#4A3F37] wa-jodoshi-subhead-bg wa-jodoshi-sticky-col w-10 min-w-[40px] px-1 py-1.5 text-center align-middle">
+              <span className="wa-vertical-nowrap inline-block font-mincho font-bold text-[10px] tracking-[0.35em]">
+                意味
+              </span>
+            </th>
+          </tr>
+
+          {/* Row 5: 基本形 (Rose highlight band right above 未然形) */}
+          <tr>
+            {displayChartEntries.map(entry => (
+              <td
+                key={entry.id}
+                onClick={() => setSelectedVerb(entry)}
+                className="border border-[#BFB5A2] dark:border-[#4A3F37] wa-jodoshi-rose px-1 py-1 text-center align-middle cursor-pointer hover:brightness-95"
+              >
+                <VerticalConjugationCell value={entry.word} compact />
+              </td>
+            ))}
+            <th className="sticky right-0 z-20 border border-[#A89E8B] dark:border-[#4A3F37] wa-jodoshi-rose-head-bg wa-jodoshi-sticky-col w-10 min-w-[40px] px-1 py-1 text-center align-middle">
+              <span className="wa-vertical-nowrap inline-block font-mincho font-bold text-[10px]">
+                基本形
+              </span>
+            </th>
+          </tr>
+
+          {/* Rows 6–11: 未然形〜命令形 */}
+          {CONJUGATION_ROWS.map((rowDef, rIdx) => (
+            <tr
+              key={rowDef.key}
+              className={
+                rIdx === CONJUGATION_ROWS.length - 1 ? 'border-b-2 border-[#9E9382] dark:border-[#5C4E42]' : ''
+              }
+            >
+              {displayChartEntries.map(entry => {
+                const cellKey = `${entry.id}-${rowDef.key}`;
+                const hidden = isRedSheet && !revealedCells.has(cellKey);
+                const val = entry.conjugations[rowDef.key];
+                return (
+                  <td
+                    key={entry.id}
+                    onClick={() => {
+                      if (isRedSheet) toggleRevealCell(cellKey);
+                      else setSelectedVerb(entry);
+                    }}
+                    className={`border border-[#BFB5A2] dark:border-[#4A3F37] px-1 py-0.5 text-center align-middle min-h-[26px] cursor-pointer transition-colors ${
+                      hidden
+                        ? 'bg-[#FDF2F0] dark:bg-[#3A201E]'
+                        : 'wa-jodoshi-cell-bg hover:bg-[#F5F0E6] dark:hover:bg-[#2E2720]'
+                    }`}
+                  >
+                    {hidden ? (
+                      <span className="text-[10px] font-bold text-[#B83B2A]">？</span>
+                    ) : (
+                      <VerticalConjugationCell value={val} compact />
+                    )}
+                  </td>
+                );
+              })}
+              <th className="sticky right-0 z-20 border border-[#A89E8B] dark:border-[#4A3F37] wa-jodoshi-head-bg wa-jodoshi-sticky-col w-10 min-w-[40px] px-1 py-0.5 text-center align-middle">
+                <span className="wa-vertical-nowrap inline-block font-mincho font-bold text-[10px]">
+                  {rowDef.label}
+                </span>
+              </th>
+            </tr>
+          ))}
+
+          {/* Row 12: 活用の型 */}
+          <tr className="border-b-2 border-[#9E9382] dark:border-[#5C4E42]">
+            {displayChartEntries.map(entry => {
+              const cellKey = `${entry.id}-type`;
+              const hidden = isRedSheet && !revealedCells.has(cellKey);
+              return (
+                <td
+                  key={entry.id}
+                  onClick={() => {
+                    if (isRedSheet) toggleRevealCell(cellKey);
+                    else setSelectedVerb(entry);
+                  }}
+                  className={`border border-[#BFB5A2] dark:border-[#4A3F37] px-1 py-1 text-center align-middle cursor-pointer ${
+                    hidden ? 'bg-[#FDF2F0] dark:bg-[#3A201E]' : 'wa-jodoshi-subhead-bg'
+                  }`}
+                >
+                  {hidden ? (
+                    <span className="text-[10px] font-bold text-[#B83B2A]">？</span>
+                  ) : (
+                    <span className="wa-vertical-nowrap inline-block font-mincho font-semibold text-[10px] leading-tight">
+                      {toVertDisplay(entry.conjugationType)}
+                    </span>
+                  )}
+                </td>
+              );
+            })}
+            <th className="sticky right-0 z-20 border border-[#A89E8B] dark:border-[#4A3F37] wa-jodoshi-head-bg wa-jodoshi-sticky-col w-10 min-w-[40px] px-1 py-1 text-center align-middle">
+              <span className="wa-vertical-nowrap inline-block font-mincho font-bold text-[10px]">
+                活用の型
+              </span>
+            </th>
+          </tr>
+
+          {/* Row 13: 接続詳細 — Explicit vertical strips right-to-left */}
+          <tr>
+            {displayChartEntries.map(entry => {
+              const cellKey = `${entry.id}-conn`;
+              const hidden = isRedSheet && !revealedCells.has(cellKey);
+              const connChunks = splitChunkCleanly(entry.connectionDetail, 8);
+              return (
+                <td
+                  key={entry.id}
+                  onClick={() => {
+                    if (isRedSheet) toggleRevealCell(cellKey);
+                    else setSelectedVerb(entry);
+                  }}
+                  className={`border border-[#BFB5A2] dark:border-[#4A3F37] px-1 py-1 text-center align-top cursor-pointer ${
+                    hidden ? 'bg-[#FDF2F0] dark:bg-[#3A201E]' : 'wa-jodoshi-subhead-bg'
+                  }`}
+                >
+                  {hidden ? (
+                    <span className="wa-vertical-nowrap inline-block text-[10px] font-bold text-[#B83B2A]">
+                      タップ
+                    </span>
+                  ) : (
+                    <div className="inline-flex flex-row-reverse items-start justify-center gap-[2px] font-mincho text-[9px] sm:text-[9.5px] leading-[1.08] text-[#3F3831] dark:text-[#D5CCC0] text-left">
+                      {connChunks.map((chunk, ci) => (
+                        <span key={ci} className="wa-vertical-nowrap block">
+                          {chunk}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </td>
+              );
+            })}
+            <th className="sticky right-0 z-20 border border-[#A89E8B] dark:border-[#4A3F37] wa-jodoshi-head-bg wa-jodoshi-sticky-col w-10 min-w-[40px] px-1 py-1 text-center align-middle">
+              <span className="wa-vertical-nowrap inline-block font-mincho font-bold text-[10px] tracking-[0.3em]">
+                接続
+              </span>
+            </th>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+
   return (
     <div className="min-h-screen washi-canvas text-[#1F1B18] flex flex-col select-none relative z-10">
       <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
 
-      {/* Top Sticky Header */}
-      <header className="sticky top-0 z-30 bg-[#FCF9F2]/95 backdrop-blur-md border-b border-[#D4CBB8] px-3 sm:px-6 py-2.5 sm:py-3">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={onBackToHome}
-              className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>ホーム</span>
-            </button>
-            <SiteLogo className="w-7 h-7 shrink-0" />
-            <div className="min-w-0">
-              <h1 className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] truncate">
-                古文助動詞 活用表＆専用道場
-              </h1>
-              <p className="hidden sm:block text-[11px] text-[#6B635B]">
-                全28助動詞の縦書き活用一覧表・全語例文・記述識別演習＆タイマー稽古
-              </p>
+      {/* Fullscreen Chart-Only Overlay (Requirement ⑧) */}
+      {isChartFullscreen && (
+        <div className="fixed inset-0 z-50 h-[100dvh] w-screen bg-[#FCF9F2] dark:bg-[#1A1614] flex flex-col overflow-hidden">
+          <div className="shrink-0 px-2.5 sm:px-4 py-1.5 border-b border-[#D4CBB8] bg-[#FCF9F2]/95 dark:bg-[#221D1A]/95 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1 flex-wrap text-[11px]">
+              {(
+                [
+                  { id: 'all', label: `すべて(${countByGroup.all})` },
+                  { id: '未然形', label: `未然(${countByGroup.未然形})` },
+                  { id: '連用形', label: `連用(${countByGroup.連用形})` },
+                  { id: '終止形', label: `終止(${countByGroup.終止形})` },
+                  { id: '体言・その他', label: `体言他(${countByGroup.other})` },
+                ] as Array<{ id: ChartFilterId; label: string }>
+              ).map(tab => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setConnFilter(tab.id)}
+                  className={`px-2 py-1 rounded-md border font-semibold cursor-pointer ${
+                    connFilter === tab.id
+                      ? 'bg-[#B83B2A] border-[#B83B2A] text-[#FCF9F2]'
+                      : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="hidden lg:block">
-              <ThemeSwitcherBar compact />
-            </div>
-
-            {onStartJodoshiTimer && (
-              <button
-                type="button"
-                onClick={() => {
-                  const list = activeTab === 'chart' ? filteredChartEntries : dojoPool;
-                  const lbl =
-                    activeTab === 'chart'
-                      ? connFilter === 'all'
-                        ? '全28助動詞'
-                        : `${connFilter}接続`
-                      : `No.${dojoRangeStart}〜${dojoRangeEnd}`;
-                  onStartJodoshiTimer(list, lbl);
-                }}
-                className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
-                title="現在選択している範囲でタイマー稽古を開始"
-              >
-                <Clock className="w-4 h-4" />
-                <span>タイマー稽古へ</span>
-              </button>
-            )}
-
-            {activeTab === 'chart' && (
+            <div className="flex items-center gap-1.5 text-[11px]">
               <button
                 type="button"
                 onClick={() => {
                   setIsRedSheet(r => !r);
                   setRevealedCells(new Set());
                 }}
-                className={`min-h-[40px] px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md border font-semibold flex items-center gap-1 cursor-pointer ${
                   isRedSheet
                     ? 'bg-[#FDF2F0] border-[#B83B2A] text-[#B83B2A]'
-                    : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18]'
+                    : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
                 }`}
               >
-                {isRedSheet ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {isRedSheet ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 <span>赤シート</span>
               </button>
+              <button
+                type="button"
+                onClick={() => panChart(-320)}
+                className="px-2 py-1 rounded-md border border-[#CFC5B0] bg-[#F5F0E6] font-semibold flex items-center gap-0.5 cursor-pointer"
+                title="左へスクロール"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">左へ</span>
+              </button>
+              <button
+                type="button"
+                onClick={scrollToRightEdge}
+                className="px-2 py-1 rounded-md border border-[#CFC5B0] bg-[#F5F0E6] font-semibold flex items-center gap-0.5 cursor-pointer"
+                title="右端へ戻る"
+              >
+                <span className="hidden sm:inline">右端</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsChartFullscreen(false)}
+                className="px-3 py-1 rounded-md bg-[#1F1B18] text-[#FCF9F2] font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <Minimize2 className="w-3.5 h-3.5" />
+                <span>閉じる (Esc)</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-0 flex flex-col p-1.5 sm:p-2 overflow-hidden">
+            {renderChartTable(true)}
+          </div>
+        </div>
+      )}
+
+      {/* Top Sticky Header */}
+      <header className="sticky top-0 z-30 bg-[#FCF9F2]/95 backdrop-blur-md border-b border-[#D4CBB8] px-3 sm:px-6 py-2">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onBackToHome}
+              className="min-h-[38px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>ホーム</span>
+            </button>
+            <SiteLogo className="w-6 h-6 shrink-0" />
+            <div className="min-w-0">
+              <h1 className="font-mincho text-sm sm:text-lg font-bold text-[#1F1B18] truncate">
+                古文助動詞 活用表＆専用道場
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="hidden lg:block">
+              <ThemeSwitcherBar compact />
+            </div>
+
+            {onSyncJodoshi && (
+              <button
+                type="button"
+                onClick={onSyncJodoshi}
+                disabled={isSyncingJodoshi}
+                className="min-h-[38px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold text-[#2F5D46] flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                title="スプレッドシート最新同期"
+              >
+                <RotateCw className={`w-3.5 h-3.5 ${isSyncingJodoshi ? 'animate-spin' : ''}`} />
+                <span className="hidden sm:inline">{isSyncingJodoshi ? '同期中' : '同期'}</span>
+              </button>
+            )}
+
+            {onStartJodoshiTimer && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (selectedEntries.length > 0) {
+                    onStartJodoshiTimer(
+                      selectedEntries,
+                      `個別選択（${selectedEntries.length}語）`
+                    );
+                    return;
+                  }
+                  const list = activeTab === 'chart' ? filteredChartEntries : dojoPool;
+                  const lbl =
+                    activeTab === 'chart'
+                      ? connFilter === 'all'
+                        ? `全${entries.length}助動詞`
+                        : `${connFilter}接続`
+                      : `No.${dojoRangeStart}〜${dojoRangeEnd}`;
+                  onStartJodoshiTimer(list, lbl);
+                }}
+                className="min-h-[38px] px-3 py-1 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                title="選択中または現在の範囲でタイマー稽古を開始"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>
+                  {selectedEntries.length > 0
+                    ? `選択${selectedEntries.length}語でタイマー`
+                    : 'タイマー稽古へ'}
+                </span>
+              </button>
+            )}
+
+            {activeTab === 'chart' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsChartFullscreen(true)}
+                  className="min-h-[38px] px-2.5 py-1 rounded-lg border border-[#1E3F5A]/45 bg-[#F0F4F8] hover:bg-[#E2EAF2] text-[#1E3F5A] text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  title="助動詞の表だけを全画面表示"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  <span>全画面</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsRedSheet(r => !r);
+                    setRevealedCells(new Set());
+                  }}
+                  className={`min-h-[38px] px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 cursor-pointer ${
+                    isRedSheet
+                      ? 'bg-[#FDF2F0] border-[#B83B2A] text-[#B83B2A]'
+                      : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18]'
+                  }`}
+                >
+                  {isRedSheet ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  <span>赤シート</span>
+                </button>
+              </>
             )}
 
             <button
               type="button"
               onClick={onOpenWordbook}
-              className="min-h-[40px] px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-medium text-[#1E3F5A] flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[38px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-medium text-[#1E3F5A] flex items-center gap-1 cursor-pointer"
             >
-              <BookOpen className="w-4 h-4" />
-              <span className="hidden sm:inline">単語帳へ</span>
+              <BookOpen className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">単語帳</span>
             </button>
           </div>
         </div>
 
         {/* Mode Tabs: Vertical Textbook Chart vs Dedicated Practice Dojo */}
-        <div className="max-w-7xl mx-auto mt-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex p-1 rounded-xl bg-[#EFE8D8] border border-[#DDD4C0]">
+        <div className="max-w-7xl mx-auto mt-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex p-0.5 rounded-xl bg-[#EFE8D8] border border-[#DDD4C0]">
             <button
               type="button"
               onClick={() => setActiveTab('chart')}
-              className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`min-h-[34px] px-3.5 py-1 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
                 activeTab === 'chart'
                   ? 'bg-[#B83B2A] text-[#FCF9F2] shadow-xs'
                   : 'text-[#5C544B] hover:text-[#1F1B18]'
               }`}
             >
-              <Grid2x2 className="w-4 h-4" />
-              <span>縦書き活用表（全28語）</span>
+              <Grid2x2 className="w-3.5 h-3.5" />
+              <span>縦書き活用表（全{entries.length}語）</span>
             </button>
             <button
               type="button"
@@ -882,49 +1522,49 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                 setActiveTab('dojo');
                 resetDojoRun();
               }}
-              className={`min-h-[38px] px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`min-h-[34px] px-3.5 py-1 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
                 activeTab === 'dojo'
                   ? 'bg-[#1E3F5A] text-[#FCF9F2] shadow-xs'
                   : 'text-[#5C544B] hover:text-[#1F1B18]'
               }`}
             >
-              <Target className="w-4 h-4" />
+              <Target className="w-3.5 h-3.5" />
               <span>助動詞 練習道場</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-mono text-[#5C544B]">
-            <span className="px-2.5 py-1 rounded-lg bg-[#ECFDF5] border border-[#2F5D46]/35 text-[#2F5D46] font-bold">
-              習得 {masteredSet.size}/28
+          <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#5C544B]">
+            <span className="px-2 py-0.5 rounded-lg bg-[#ECFDF5] border border-[#2F5D46]/35 text-[#2F5D46] font-bold">
+              習得 {masteredSet.size}/{entries.length}
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-[#FEF3C7] border border-[#B46914]/35 text-[#92400E] font-bold">
+            <span className="px-2 py-0.5 rounded-lg bg-[#FEF3C7] border border-[#B46914]/35 text-[#92400E] font-bold">
               要復習 {reviewSet.size}
             </span>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-2.5 sm:px-5 py-2.5 sm:py-3 flex flex-col gap-2.5">
         {activeTab === 'chart' ? (
-          /* ================= 1. VERTICAL TEXTBOOK CONJUGATION CHART ================= */
-          <div className="space-y-3 animate-wa-rise">
-            {/* Filter & Scroll Navigation Controls */}
-            <div className="wa-card rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex items-center gap-1.5 flex-wrap text-xs">
+          /* ================= 1. COMPACT SINGLE-SCREEN VERTICAL CHART ================= */
+          <div className="space-y-2 animate-wa-rise">
+            {/* Compact Filter & Selection Bar */}
+            <div className="wa-card rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1 flex-wrap text-[11px]">
                 {(
                   [
-                    { id: 'all', label: 'すべて (28)' },
-                    { id: '未然形', label: '未然形接続 (11)' },
-                    { id: '連用形', label: '連用形接続 (7)' },
-                    { id: '終止形', label: '終止形接続 (6)' },
-                    { id: '体言・その他', label: '体言・その他 (4)' },
+                    { id: 'all', label: `すべて (${countByGroup.all})` },
+                    { id: '未然形', label: `未然形 (${countByGroup.未然形})` },
+                    { id: '連用形', label: `連用形 (${countByGroup.連用形})` },
+                    { id: '終止形', label: `終止形 (${countByGroup.終止形})` },
+                    { id: '体言・その他', label: `体言・他 (${countByGroup.other})` },
                   ] as Array<{ id: ChartFilterId; label: string }>
                 ).map(tab => (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setConnFilter(tab.id)}
-                    className={`min-h-[36px] px-3 py-1 rounded-lg border font-semibold cursor-pointer transition-colors ${
+                    className={`min-h-[30px] px-2.5 py-0.5 rounded-lg border font-semibold cursor-pointer transition-colors ${
                       connFilter === tab.id
                         ? 'bg-[#B83B2A] border-[#B83B2A] text-[#FCF9F2]'
                         : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18]'
@@ -935,342 +1575,88 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                 ))}
               </div>
 
-              <div className="flex items-center gap-1.5 flex-wrap text-xs">
+              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                 <button
                   type="button"
                   onClick={() => setShowChartExamplesPanel(s => !s)}
-                  className={`min-h-[36px] px-3 py-1 rounded-lg border font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  className={`min-h-[30px] px-2.5 py-0.5 rounded-lg border font-bold flex items-center gap-1 cursor-pointer transition-colors ${
                     showChartExamplesPanel
                       ? 'bg-[#1E3F5A] border-[#1E3F5A] text-[#FCF9F2]'
                       : 'bg-[#F0F4F8] border-[#1E3F5A]/40 text-[#1E3F5A] hover:bg-[#E2EAF2]'
                   }`}
                 >
-                  <ScrollText className="w-3.5 h-3.5" />
-                  <span>{showChartExamplesPanel ? '例文一覧を閉じる' : '収録例文を一覧表示'}</span>
+                  <ScrollText className="w-3 h-3" />
+                  <span>{showChartExamplesPanel ? '例文一覧を閉じる' : '例文一覧'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => panChart(-320)}
-                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] font-semibold flex items-center gap-1 cursor-pointer"
+                  className="min-h-[30px] px-2 py-0.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] font-semibold flex items-center gap-0.5 cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
-                  <span>左へ（連用・終止・体言）</span>
+                  <span>左へ</span>
                 </button>
                 <button
                   type="button"
                   onClick={scrollToRightEdge}
-                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] font-semibold flex items-center gap-1 cursor-pointer"
+                  className="min-h-[30px] px-2 py-0.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] font-semibold flex items-center gap-0.5 cursor-pointer"
                 >
-                  <span>右端へ（未然形・る〜）</span>
+                  <span>右端へ</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
 
-            <div className="text-[11px] text-[#5C544B] px-1 flex flex-wrap items-center justify-between gap-2">
-              <span>
-                ※ 右→左の縦書き配列。種類・意味は1項目ごとに改行し、スラッシュ区切り活用は左が右列・右が左列（空欄保持）で表示しています。
-              </span>
-              <span className="font-semibold text-[#8C2A1C]">
-                各助動詞をクリックすると詳しい活用（左から未然→連用→…）と複数の例文が見られます
-              </span>
-            </div>
-
-            {/* Vertical Scrollable Chart Table (Right sticky row header, columns flowing right-to-left) */}
-            <div
-              ref={chartScrollRef}
-              className="w-full overflow-x-auto rounded-2xl border-2 border-[#B8AFA0] bg-[#FCF9F2] shadow-sm"
-            >
-              <table className="border-collapse text-[#1F1B18] min-w-full" style={{ direction: 'ltr' }}>
-                <thead>
-                  {/* Row 1: 接続 (Merged Groups) */}
-                  <tr>
-                    {connectionSpans.map((grp, idx) => (
-                      <th
-                        key={`${grp.key}-${idx}`}
-                        colSpan={grp.span}
-                        className="border border-[#BFB5A2] bg-[#EAE2D0] dark:bg-[#2B241C] px-2 py-2.5 text-center font-mincho font-bold text-xs sm:text-sm tracking-[0.25em] whitespace-nowrap"
-                      >
-                        {grp.label}
-                      </th>
-                    ))}
-                    <th
-                      rowSpan={2}
-                      className="sticky right-0 z-20 border border-[#A89E8B] bg-[#DDD3BD] dark:bg-[#342C23] w-11 min-w-[44px] px-1.5 py-3 text-center align-middle"
-                    >
-                      <div className="flex items-center justify-center gap-1.5">
-                        <span className="wa-vertical-rl font-mincho font-bold text-xs tracking-wider">
-                          助動詞の種類
-                        </span>
-                        <span className="wa-vertical-rl font-mincho font-bold text-xs tracking-wider border-l border-[#BFB5A2] pl-1">
-                          接続
-                        </span>
-                      </div>
-                    </th>
-                  </tr>
-
-                  {/* Row 2: 助動詞の種類 — Split EVERY item onto its own vertical line */}
-                  <tr>
-                    {kindSpans.map((grp, idx) => {
-                      const kindItems = grp.label
-                        .split(/[\n・]+/)
-                        .map(s => s.trim())
-                        .filter(Boolean);
-                      return (
-                        <th
-                          key={`${grp.key}-${idx}`}
-                          colSpan={grp.span}
-                          className="border border-[#BFB5A2] bg-[#F3EDE0] dark:bg-[#241E18] px-2 py-2.5 text-center align-middle"
-                        >
-                          <div className="inline-flex justify-center">
-                            <div className="wa-vertical-rl font-mincho font-bold text-xs sm:text-[13px] leading-relaxed text-left">
-                              {kindItems.map((item, li) => (
-                                <div key={li} className="whitespace-nowrap px-0.5">
-                                  {item}
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </th>
-                      );
-                    })}
-                  </tr>
-
-                  {/* Row 3: Dusty-rose 助動詞名（基本形）バンド */}
-                  <tr className="border-b-2 border-[#9E9382]">
-                    {displayChartEntries.map(entry => {
-                      const isMastered = masteredSet.has(entry.id);
-                      const isReview = reviewSet.has(entry.id);
-                      return (
-                        <th
-                          key={entry.id}
-                          className="border border-[#BFB5A2] wa-jodoshi-rose px-1.5 py-2.5 align-middle min-w-[66px] sm:min-w-[74px]"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setSelectedVerb(entry)}
-                            className="w-full flex flex-col items-center justify-center gap-1 cursor-pointer hover:opacity-80 group"
-                            title={`${entry.word} の詳細と例文を見る`}
-                          >
-                            <span className="wa-vertical-rl font-mincho font-bold text-sm sm:text-base text-[#1F1B18] group-hover:text-[#B83B2A]">
-                              {entry.word}
-                            </span>
-                            {(isMastered || isReview) && (
-                              <span
-                                className={`w-2 h-2 rounded-full ${
-                                  isMastered ? 'bg-[#2F5D46]' : 'bg-[#B46914]'
-                                }`}
-                              />
-                            )}
-                          </button>
-                        </th>
-                      );
-                    })}
-                    <th className="sticky right-0 z-20 border border-[#A89E8B] bg-[#E3D4CD] dark:bg-[#412826] px-1 py-2.5 text-center align-middle">
-                      <span className="wa-vertical-rl font-mincho font-bold text-xs">基本形</span>
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {/* Row 4: 意味 — Strictly 1 meaning per vertical line + larger legible typography */}
-                  <tr className="border-b-2 border-[#9E9382]">
-                    {displayChartEntries.map(entry => {
-                      const cellKey = `${entry.id}-meanings`;
-                      const hidden = isRedSheet && !revealedCells.has(cellKey);
-                      return (
-                        <td
-                          key={entry.id}
-                          onClick={() => toggleRevealCell(cellKey)}
-                          className={`border border-[#BFB5A2] px-2 py-3.5 align-top min-h-[19rem] sm:min-h-[22rem] min-w-[66px] sm:min-w-[74px] transition-colors ${
-                            isRedSheet ? 'cursor-pointer' : ''
-                          } ${hidden ? 'bg-[#FDF2F0] dark:bg-[#3A201E]' : 'bg-[#FCF9F2]'}`}
-                        >
-                          {hidden ? (
-                            <div className="w-full h-56 flex items-center justify-center">
-                              <span className="wa-vertical-rl text-xs font-bold text-[#B83B2A]">
-                                タップ表示
-                              </span>
-                            </div>
-                          ) : (
-                            <div
-                              onClick={e => {
-                                if (!isRedSheet) {
-                                  e.stopPropagation();
-                                  setSelectedVerb(entry);
-                                }
-                              }}
-                              className={`flex justify-center ${
-                                !isRedSheet ? 'cursor-pointer' : ''
-                              }`}
-                            >
-                              <div className="wa-vertical-rl text-left leading-relaxed text-[#1F1B18]">
-                                {entry.meanings.map((m, mi) => (
-                                  <div
-                                    key={mi}
-                                    className="px-0.5 py-0.5 whitespace-nowrap"
-                                  >
-                                    <strong className="font-bold text-xs sm:text-[14px] text-[#8C2A1C]">
-                                      {m.number}
-                                      {m.label}
-                                    </strong>
-                                    {m.gloss && (
-                                      <span className="text-[#4F473E] dark:text-[#C2B8AA] text-[11px] sm:text-xs ml-0.5">
-                                        （{m.gloss}）
-                                      </span>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
-                    <th className="sticky right-0 z-20 border border-[#A89E8B] bg-[#EFE8D8] dark:bg-[#2C251E] px-1 py-3 align-middle">
-                      <span className="wa-vertical-rl font-mincho font-bold text-xs tracking-[0.4em]">
-                        意味
-                      </span>
-                    </th>
-                  </tr>
-
-                  {/* Row 5: 基本形 (Rose highlight band right above 未然形) */}
-                  <tr>
-                    {displayChartEntries.map(entry => (
-                      <td
-                        key={entry.id}
-                        onClick={() => setSelectedVerb(entry)}
-                        className="border border-[#BFB5A2] wa-jodoshi-rose px-1 py-2.5 text-center align-middle cursor-pointer hover:brightness-95"
-                      >
-                        <div className="flex items-center justify-center">
-                          <span className="wa-vertical-rl font-mincho font-bold text-xs sm:text-sm text-[#8C2A1C] dark:text-[#F6B4AA]">
-                            {entry.word}
-                          </span>
-                        </div>
-                      </td>
-                    ))}
-                    <th className="sticky right-0 z-20 border border-[#A89E8B] bg-[#E3D4CD] dark:bg-[#412826] px-1 py-2.5 align-middle">
-                      <span className="wa-vertical-rl font-mincho font-bold text-xs">基本形</span>
-                    </th>
-                  </tr>
-
-                  {/* Rows 6–11: 未然形〜命令形 */}
-                  {CONJUGATION_ROWS.map((rowDef, rIdx) => (
-                    <tr
-                      key={rowDef.key}
-                      className={
-                        rIdx === CONJUGATION_ROWS.length - 1
-                          ? 'border-b-2 border-[#9E9382]'
-                          : ''
+            {selectedEntries.length > 0 && (
+              <div className="rounded-xl border border-[#B83B2A]/45 bg-[#FDF2F0] dark:bg-[#3A201E] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-[#8C2A1C]">
+                    個別選択中（{selectedEntries.length}語）：
+                  </span>
+                  <span className="font-mincho font-semibold text-[#1F1B18] truncate max-w-[340px]">
+                    {selectedEntries.map(e => e.word).join('・')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedVerbIds([])}
+                    className="px-2 py-0.5 rounded border border-[#CFC5B0] bg-[#FCF9F2] text-[11px] font-semibold cursor-pointer"
+                  >
+                    選択解除
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {onStartJodoshiTimer && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onStartJodoshiTimer(
+                          selectedEntries,
+                          `個別選択（${selectedEntries.length}語）`
+                        )
                       }
+                      className="px-3 py-1 rounded-lg bg-[#B83B2A] text-[#FCF9F2] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                     >
-                      {displayChartEntries.map(entry => {
-                        const cellKey = `${entry.id}-${rowDef.key}`;
-                        const hidden = isRedSheet && !revealedCells.has(cellKey);
-                        const val = entry.conjugations[rowDef.key];
-                        return (
-                          <td
-                            key={entry.id}
-                            onClick={() => {
-                              if (isRedSheet) toggleRevealCell(cellKey);
-                              else setSelectedVerb(entry);
-                            }}
-                            className={`border border-[#BFB5A2] px-1 py-2 align-middle min-h-[54px] h-16 cursor-pointer transition-colors ${
-                              hidden
-                                ? 'bg-[#FDF2F0] dark:bg-[#3A201E]'
-                                : 'bg-[#FCF9F2] hover:bg-[#F5F0E6]'
-                            }`}
-                          >
-                            {hidden ? (
-                              <div className="w-full h-full flex items-center justify-center">
-                                <span className="text-[10px] font-bold text-[#B83B2A]">？</span>
-                              </div>
-                            ) : (
-                              <VerticalConjugationCell value={val} />
-                            )}
-                          </td>
-                        );
-                      })}
-                      <th className="sticky right-0 z-20 border border-[#A89E8B] bg-[#EAE2D0] dark:bg-[#2B241C] px-1 py-2 align-middle">
-                        <span className="wa-vertical-rl font-mincho font-bold text-xs">
-                          {rowDef.label}
-                        </span>
-                      </th>
-                    </tr>
-                  ))}
+                      <Clock className="w-3 h-3" />
+                      <span>選択語でタイマー</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDojoSelectMode('individual');
+                      setActiveTab('dojo');
+                      setTimeout(() => resetDojoRun(), 0);
+                    }}
+                    className="px-3 py-1 rounded-lg bg-[#1E3F5A] text-[#FCF9F2] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Target className="w-3 h-3" />
+                    <span>選択語で道場</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
-                  {/* Row 12: 活用の型 */}
-                  <tr className="border-b-2 border-[#9E9382]">
-                    {displayChartEntries.map(entry => {
-                      const cellKey = `${entry.id}-type`;
-                      const hidden = isRedSheet && !revealedCells.has(cellKey);
-                      return (
-                        <td
-                          key={entry.id}
-                          onClick={() => {
-                            if (isRedSheet) toggleRevealCell(cellKey);
-                            else setSelectedVerb(entry);
-                          }}
-                          className={`border border-[#BFB5A2] px-1 py-2.5 align-middle h-20 cursor-pointer ${
-                            hidden ? 'bg-[#FDF2F0]' : 'bg-[#F8F4EA] dark:bg-[#231E18]'
-                          }`}
-                        >
-                          <div className="flex items-center justify-center">
-                            {hidden ? (
-                              <span className="text-[10px] font-bold text-[#B83B2A]">？</span>
-                            ) : (
-                              <span className="wa-vertical-rl font-mincho font-semibold text-xs">
-                                {entry.conjugationType}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      );
-                    })}
-                    <th className="sticky right-0 z-20 border border-[#A89E8B] bg-[#DDD3BD] dark:bg-[#342C23] px-1 py-2.5 align-middle">
-                      <span className="wa-vertical-rl font-mincho font-bold text-xs">活用の型</span>
-                    </th>
-                  </tr>
-
-                  {/* Row 13: 接続詳細 */}
-                  <tr>
-                    {displayChartEntries.map(entry => {
-                      const cellKey = `${entry.id}-conn`;
-                      const hidden = isRedSheet && !revealedCells.has(cellKey);
-                      return (
-                        <td
-                          key={entry.id}
-                          onClick={() => {
-                            if (isRedSheet) toggleRevealCell(cellKey);
-                            else setSelectedVerb(entry);
-                          }}
-                          className={`border border-[#BFB5A2] px-1 py-2.5 align-middle h-40 cursor-pointer ${
-                            hidden ? 'bg-[#FDF2F0]' : 'bg-[#F5F0E6] dark:bg-[#1E1A15]'
-                          }`}
-                        >
-                          <div className="flex items-center justify-center h-full">
-                            {hidden ? (
-                              <span className="wa-vertical-rl text-[10px] font-bold text-[#B83B2A]">
-                                タップ
-                              </span>
-                            ) : (
-                              <span className="wa-vertical-rl font-mincho text-[11px] leading-snug text-[#3F3831]">
-                                {entry.connectionDetail}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      );
-                    })}
-                    <th className="sticky right-0 z-20 border border-[#A89E8B] bg-[#DDD3BD] dark:bg-[#342C23] px-1 py-2.5 align-middle">
-                      <span className="wa-vertical-rl font-mincho font-bold text-xs tracking-[0.35em]">
-                        接続
-                      </span>
-                    </th>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            {renderChartTable(false)}
 
             {/* Optional Expandable Examples Showcase right on Chart View */}
             {showChartExamplesPanel && (
@@ -1405,38 +1791,38 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                 })}
               </div>
 
-              {/* Explicit Range Picker + Presets */}
+              {/* Explicit Range Picker + Individual Selection Mode (Req ⑥) */}
               <div className="pt-2.5 border-t border-[#E5DEC9] space-y-2.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-semibold text-[#5C544B]">出題範囲：</span>
-                    {[
-                      { label: '全28語 (1〜28)', start: 1, end: 28, rev: false },
-                      { label: '未然形 (1〜11)', start: 1, end: 11, rev: false },
-                      { label: '連用形 (12〜18)', start: 12, end: 18, rev: false },
-                      { label: '終止形 (19〜24)', start: 19, end: 24, rev: false },
-                      { label: '体言・他 (25〜28)', start: 25, end: 28, rev: false },
-                      { label: `要復習 (${reviewSet.size})`, start: 1, end: 28, rev: true },
-                    ].map(preset => {
-                      const isActive =
-                        dojoRangeStart === preset.start &&
-                        dojoRangeEnd === preset.end &&
-                        dojoReviewOnly === preset.rev;
-                      return (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          onClick={() => applyRangePreset(preset.start, preset.end, preset.rev)}
-                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
-                            isActive
-                              ? 'bg-[#B83B2A] border-[#B83B2A] text-[#FCF9F2]'
-                              : 'bg-[#FCF9F2] border-[#DDD4C0] text-[#5C544B] hover:border-[#B83B2A]'
-                          }`}
-                        >
-                          {preset.label}
-                        </button>
-                      );
-                    })}
+                  <div className="inline-flex p-0.5 rounded-lg bg-[#EFE8D8] border border-[#DDD4C0]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDojoSelectMode('range');
+                        setTimeout(() => resetDojoRun(), 0);
+                      }}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                        dojoSelectMode === 'range'
+                          ? 'bg-[#FCF9F2] text-[#B83B2A] shadow-xs'
+                          : 'text-[#5C544B]'
+                      }`}
+                    >
+                      範囲・接続で選択
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDojoSelectMode('individual');
+                        setTimeout(() => resetDojoRun(), 0);
+                      }}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
+                        dojoSelectMode === 'individual'
+                          ? 'bg-[#FCF9F2] text-[#B83B2A] shadow-xs'
+                          : 'text-[#5C544B]'
+                      }`}
+                    >
+                      個別に選択 ({selectedVerbIds.length}語)
+                    </button>
                   </div>
 
                   {onStartJodoshiTimer && (
@@ -1445,98 +1831,188 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                       onClick={() =>
                         onStartJodoshiTimer(
                           dojoPool,
-                          `No.${dojoRangeStart}〜${dojoRangeEnd}`
+                          dojoSelectMode === 'individual' && selectedVerbIds.length > 0
+                            ? `個別選択（${dojoPool.length}語）`
+                            : `No.${dojoRangeStart}〜${dojoRangeEnd}`
                         )
                       }
                       className="min-h-[32px] px-3 py-1 rounded-lg bg-[#FDF2F0] hover:bg-[#FCE6E2] border border-[#B83B2A]/45 text-[#8C2A1C] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                     >
                       <Clock className="w-3.5 h-3.5" />
-                      <span>この範囲をタイマーで稽古</span>
+                      <span>この対象（{dojoPool.length}語）をタイマーで稽古</span>
                     </button>
                   )}
                 </div>
 
-                {/* Custom No. Start ~ End Dropdowns + Question Count */}
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl px-3 py-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] font-bold text-[#1F1B18]">番号範囲指定：</span>
-                    <select
-                      aria-label="開始助動詞番号"
-                      value={dojoRangeStart}
-                      onChange={e => {
-                        const nextS = Number(e.target.value);
-                        setDojoRangeStart(nextS);
-                        if (nextS > dojoRangeEnd) setDojoRangeEnd(nextS);
-                        setDojoReviewOnly(false);
-                        setTimeout(() => resetDojoRun(), 0);
-                      }}
-                      className="px-2 py-1 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-xs font-medium text-[#1F1B18]"
-                    >
-                      {JODOSHI_ENTRIES.map(v => (
-                        <option key={v.id} value={v.id}>
-                          No.{v.id} {v.word}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-[#6B635B] font-bold">〜</span>
-                    <select
-                      aria-label="終了助動詞番号"
-                      value={dojoRangeEnd}
-                      onChange={e => {
-                        const nextE = Number(e.target.value);
-                        setDojoRangeEnd(nextE);
-                        if (nextE < dojoRangeStart) setDojoRangeStart(nextE);
-                        setDojoReviewOnly(false);
-                        setTimeout(() => resetDojoRun(), 0);
-                      }}
-                      className="px-2 py-1 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-xs font-medium text-[#1F1B18]"
-                    >
-                      {JODOSHI_ENTRIES.map(v => (
-                        <option key={v.id} value={v.id}>
-                          No.{v.id} {v.word}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="text-[11px] font-mono text-[#5C544B]">
-                      （対象 {dojoPool.length}語）
-                    </span>
-                  </div>
-
-                  {dojoMode === 'sentence_written' && (
-                    <div className="flex items-center gap-1">
-                      <span className="text-[11px] text-[#5C544B] mr-1">出題数：</span>
-                      {(['10', '20', 'all'] as const).map(cnt => (
+                {dojoSelectMode === 'individual' ? (
+                  <div className="space-y-2 bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[#5C544B]">
+                        演習する助動詞をタップで選択（未選択時は全{entries.length}語）
+                      </span>
+                      <div className="flex items-center gap-1.5">
                         <button
-                          key={cnt}
                           type="button"
                           onClick={() => {
-                            setWrittenLimit(cnt);
+                            setSelectedVerbIds(entries.map(e => e.id));
                             setTimeout(() => resetDojoRun(), 0);
                           }}
-                          className={`px-2 py-0.5 rounded-md border text-[11px] font-bold cursor-pointer ${
-                            writtenLimit === cnt
-                              ? 'bg-[#1E3F5A] border-[#1E3F5A] text-[#FCF9F2]'
-                              : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#5C544B]'
-                          }`}
+                          className="px-2 py-0.5 rounded border border-[#CFC5B0] bg-[#FCF9F2] text-[11px] font-semibold cursor-pointer"
                         >
-                          {cnt === 'all' ? '全例文' : `${cnt}問`}
+                          全選択
                         </button>
-                      ))}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedVerbIds([]);
+                            setTimeout(() => resetDojoRun(), 0);
+                          }}
+                          className="px-2 py-0.5 rounded border border-[#CFC5B0] bg-[#FCF9F2] text-[11px] font-semibold cursor-pointer"
+                        >
+                          解除
+                        </button>
+                      </div>
                     </div>
-                  )}
-                </div>
+                    <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+                      {entries.map(item => {
+                        const checked = selectedVerbIdSet.has(item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              toggleVerbSelection(item.id);
+                              setTimeout(() => resetDojoRun(), 0);
+                            }}
+                            className={`px-2 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                              checked
+                                ? 'bg-[#B83B2A] border-[#B83B2A] text-[#FCF9F2]'
+                                : 'bg-[#FCF9F2] border-[#DDD4C0] text-[#1F1B18] hover:border-[#B83B2A]'
+                            }`}
+                          >
+                            <span className="font-mono text-[10px] opacity-75">{item.id}.</span>
+                            <span className="font-mincho">{item.word}</span>
+                            {checked && <Check className="w-3 h-3" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-semibold text-[#5C544B]">接続プリセット：</span>
+                      {[
+                        { label: `全${entries.length}語 (1〜${maxEntryId})`, start: 1, end: maxEntryId, rev: false },
+                        { label: '未然形 (1〜11)', start: 1, end: 11, rev: false },
+                        { label: '連用形 (12〜18)', start: 12, end: 18, rev: false },
+                        { label: '終止形 (19〜24)', start: 19, end: 24, rev: false },
+                        { label: `体言・他 (25〜${maxEntryId})`, start: 25, end: maxEntryId, rev: false },
+                        { label: `要復習 (${reviewSet.size})`, start: 1, end: maxEntryId, rev: true },
+                      ].map(preset => {
+                        const isActive =
+                          dojoRangeStart === preset.start &&
+                          dojoRangeEnd === preset.end &&
+                          dojoReviewOnly === preset.rev;
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => applyRangePreset(preset.start, preset.end, preset.rev)}
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                              isActive
+                                ? 'bg-[#B83B2A] border-[#B83B2A] text-[#FCF9F2]'
+                                : 'bg-[#FCF9F2] border-[#DDD4C0] text-[#5C544B] hover:border-[#B83B2A]'
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl px-3 py-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-bold text-[#1F1B18]">番号範囲指定：</span>
+                        <select
+                          aria-label="開始助動詞番号"
+                          value={dojoRangeStart}
+                          onChange={e => {
+                            const nextS = Number(e.target.value);
+                            setDojoRangeStart(nextS);
+                            if (nextS > dojoRangeEnd) setDojoRangeEnd(nextS);
+                            setDojoReviewOnly(false);
+                            setTimeout(() => resetDojoRun(), 0);
+                          }}
+                          className="px-2 py-1 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-xs font-medium text-[#1F1B18]"
+                        >
+                          {entries.map(v => (
+                            <option key={v.id} value={v.id}>
+                              No.{v.id} {v.word}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="text-[#6B635B] font-bold">〜</span>
+                        <select
+                          aria-label="終了助動詞番号"
+                          value={dojoRangeEnd}
+                          onChange={e => {
+                            const nextE = Number(e.target.value);
+                            setDojoRangeEnd(nextE);
+                            if (nextE < dojoRangeStart) setDojoRangeStart(nextE);
+                            setDojoReviewOnly(false);
+                            setTimeout(() => resetDojoRun(), 0);
+                          }}
+                          className="px-2 py-1 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-xs font-medium text-[#1F1B18]"
+                        >
+                          {entries.map(v => (
+                            <option key={v.id} value={v.id}>
+                              No.{v.id} {v.word}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="text-[11px] font-mono text-[#5C544B]">
+                          （対象 {dojoPool.length}語）
+                        </span>
+                      </div>
+
+                      {dojoMode === 'sentence_written' && (
+                        <div className="flex items-center gap-1">
+                          <span className="text-[11px] text-[#5C544B] mr-1">出題数：</span>
+                          {(['10', '20', 'all'] as const).map(cnt => (
+                            <button
+                              key={cnt}
+                              type="button"
+                              onClick={() => {
+                                setWrittenLimit(cnt);
+                                setTimeout(() => resetDojoRun(), 0);
+                              }}
+                              className={`px-2 py-0.5 rounded-md border text-[11px] font-bold cursor-pointer ${
+                                writtenLimit === cnt
+                                  ? 'bg-[#1E3F5A] border-[#1E3F5A] text-[#FCF9F2]'
+                                  : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#5C544B]'
+                              }`}
+                            >
+                              {cnt === 'all' ? '全例文' : `${cnt}問`}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
             {dojoMode === 'flashcard' ? (
-              /* Vertical Flip Flashcard for Auxiliary Verbs */
+              /* Streamlined Vertical Flip Flashcard for Auxiliary Verbs (Req ③ & ④) */
               currentFlashEntry && (
-                <div className="space-y-4 max-w-lg mx-auto w-full">
+                <div className="space-y-3.5 max-w-xl mx-auto w-full">
                   <div className="flex items-center justify-between text-xs text-[#5C544B] px-1">
                     <span className="font-mono font-semibold">
                       札 {(flashIndex % dojoPool.length) + 1} / {dojoPool.length}
                     </span>
-                    <span>タップして活用表（未然→命令）・意味・例文を確認 ↻</span>
+                    <span>タップして意味・縦書き活用表・覚え方を確認 ↻</span>
                   </div>
 
                   <div
@@ -1547,12 +2023,12 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                     className="perspective-1000 w-full cursor-pointer"
                   >
                     <div
-                      className={`relative w-full min-h-[430px] transition-transform duration-500 transform-style-3d ${
+                      className={`grid grid-cols-1 transition-transform duration-500 transform-style-3d ${
                         isFlashFlipped ? 'rotate-y-180' : ''
                       }`}
                     >
                       {/* FRONT */}
-                      <div className="absolute inset-0 backface-hidden wa-card rounded-2xl p-6 flex flex-col items-center justify-between text-center">
+                      <div className="col-start-1 row-start-1 backface-hidden wa-card rounded-2xl p-6 min-h-[320px] flex flex-col items-center justify-between text-center">
                         <div className="w-full flex items-center justify-between text-xs font-mono text-[#6B635B]">
                           <span>No.{currentFlashEntry.id}</span>
                           <span className="px-2 py-0.5 rounded bg-[#EAE2D0] text-[#1F1B18] font-bold">
@@ -1560,55 +2036,49 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                           </span>
                         </div>
 
-                        <div className="py-4 flex flex-col items-center gap-3">
-                          <div className="wa-vertical-rl font-mincho text-5xl font-bold text-[#1F1B18] tracking-widest">
+                        <div className="py-4 text-center space-y-2.5">
+                          <span className="wa-vertical-nowrap inline-block font-mincho text-5xl font-bold text-[#1F1B18] tracking-widest">
                             {currentFlashEntry.word}
-                          </div>
+                          </span>
                           <div className="text-xs text-[#5C544B]">
                             活用の型：{currentFlashEntry.conjugationType}
                           </div>
                         </div>
 
                         <div className="text-xs text-[#8C8378] font-mincho">
-                          タップして活用・意味・例文・覚え方を表示 ↻
+                          タップして裏面を表示 ↻
                         </div>
                       </div>
 
-                      {/* BACK */}
-                      <div className="absolute inset-0 backface-hidden rotate-y-180 wa-card rounded-2xl p-5 flex flex-col justify-between gap-3 overflow-y-auto">
-                        <div className="flex items-center justify-between border-b border-[#E5DEC9] pb-2 text-xs">
+                      {/* BACK (Essential-only 2-column layout + VerticalConjugationTable) */}
+                      <div className="col-start-1 row-start-1 backface-hidden rotate-y-180 wa-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+                        <div className="flex items-center justify-between gap-2 border-b border-[#E5DEC9] pb-2 text-xs flex-wrap">
                           <span className="font-mincho font-bold text-base text-[#B83B2A]">
                             {currentFlashEntry.word}（{currentFlashEntry.conjugationType}）
                           </span>
-                          <span className="text-[#5C544B]">{currentFlashEntry.connectionDetail}</span>
+                          <span className="text-[11px] text-[#5C544B]">
+                            接続：{currentFlashEntry.connectionDetail}
+                          </span>
                         </div>
 
-                        {/* Left-to-right table: 基本形 → 未然 → 連用 → 終止 → 連体 → 已然 → 命令 */}
-                        <HorizontalConjugationTable entry={currentFlashEntry} compact />
-
-                        <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                          <JodoshiMeaningLines meanings={currentFlashEntry.meanings} size="sm" />
-                        </div>
-
-                        {currentFlashEntry.examples[0] && (
-                          <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#DDD4C0] text-left space-y-1 text-xs">
-                            <div className="text-[10px] font-bold text-[#1E3F5A]">代表例文</div>
-                            <div className="font-mincho text-sm font-semibold">
-                              <UnderlinedSentence
-                                sentence={currentFlashEntry.examples[0].sentence}
-                                underlineText={currentFlashEntry.examples[0].underlineText}
-                                underlineIndex={currentFlashEntry.examples[0].underlineIndex}
+                        <div className="grid grid-cols-1 sm:grid-cols-[1fr_185px] gap-3 items-start text-left">
+                          <div className="space-y-2.5 min-w-0">
+                            <div className="p-2.5 rounded-xl bg-[#F5F0E6] dark:bg-[#2A231E] border border-[#E5DEC9] dark:border-[#4A3F37]">
+                              <JodoshiMeaningLines
+                                meanings={currentFlashEntry.meanings}
+                                size="sm"
+                                showMnemonics
                               />
                             </div>
-                            <div className="text-[11px] text-[#5C544B]">
-                              訳：{currentFlashEntry.examples[0].translation}
+                            <div className="p-2.5 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] dark:border-[#4A3F37] text-[11px] text-[#6B4A12] dark:text-[#EBB862] leading-snug">
+                              <strong>備考・覚え方：</strong>
+                              {currentFlashEntry.mnemonic}
                             </div>
                           </div>
-                        )}
 
-                        <div className="p-2.5 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] text-[11px] text-[#6B4A12] dark:text-[#EBB862] text-left leading-snug">
-                          <strong>覚え方：</strong>
-                          {currentFlashEntry.mnemonic}
+                          <div className="w-full max-w-[195px] mx-auto sm:mx-0">
+                            <VerticalConjugationTable entry={currentFlashEntry} compact />
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -1624,7 +2094,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                         setIsFlashFlipped(false);
                         setFlashIndex(i => (i + 1) % dojoPool.length);
                       }}
-                      className="min-h-[48px] rounded-xl border border-[#B46914] bg-[#FEF3C7] text-[#92400E] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-[46px] rounded-xl border border-[#B46914] bg-[#FEF3C7] text-[#92400E] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Star className="w-4 h-4 fill-[#B46914]" />
                       <span>要復習・次へ</span>
@@ -1638,10 +2108,20 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                         setIsFlashFlipped(false);
                         setFlashIndex(i => (i + 1) % dojoPool.length);
                       }}
-                      className="min-h-[48px] rounded-xl bg-[#2F5D46] hover:bg-[#234735] text-[#FCF9F2] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-[46px] rounded-xl bg-[#2F5D46] hover:bg-[#234735] text-[#FCF9F2] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <CheckCircle className="w-4 h-4" />
                       <span>覚えた！次へ</span>
+                    </button>
+                  </div>
+
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedVerb(currentFlashEntry)}
+                      className="text-xs font-semibold text-[#1E3F5A] hover:underline cursor-pointer"
+                    >
+                      「{currentFlashEntry.word}」の例文・意味ごとの見分け方を見る →
                     </button>
                   </div>
                 </div>
@@ -1683,7 +2163,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {missedIds.map(mid => {
-                        const item = JODOSHI_ENTRIES.find(e => e.id === mid);
+                        const item = entries.find(e => e.id === mid);
                         if (!item) return null;
                         return (
                           <button
@@ -2154,14 +2634,14 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
         )}
       </main>
 
-      {/* Auxiliary Verb Detail Modal (③ LEFT-TO-RIGHT: 基本形 → 未然 → 連用 → 終止 → 連体 → 已然 → 命令 + ① Meaning per line + ② All Examples) */}
+      {/* Auxiliary Verb Detail Modal (④ Vertical Conjugation Table + ① Meanings w/ Individual Tips + ② Examples) */}
       {selectedVerb && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1614]/60 backdrop-blur-xs"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#1A1614]/60 backdrop-blur-xs"
           onClick={() => setSelectedVerb(null)}
         >
           <div
-            className="w-full max-w-2xl wa-card rounded-2xl p-6 space-y-4 animate-tanzaku-unfold max-h-[88dvh] overflow-y-auto"
+            className="w-full max-w-2xl wa-card rounded-2xl p-5 sm:p-6 space-y-4 animate-tanzaku-unfold max-h-[88dvh] overflow-y-auto"
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E5DEC9]">
@@ -2190,13 +2670,46 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
               </button>
             </div>
 
-            {/* ③ Left-to-right 6-form table: 基本形 | 未然形 | 連用形 | 終止形 | 連体形 | 已然形 | 命令形 */}
-            <HorizontalConjugationTable entry={selectedVerb} />
+            {/* 2-Column Vertical Layout: Meanings (with per-meaning tips) + Strictly Vertical Conjugation Table */}
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_210px] gap-4 items-start">
+              <div className="space-y-3 min-w-0">
+                <div className="p-4 rounded-xl bg-[#F5F0E6] dark:bg-[#2A231E] border border-[#E5DEC9] dark:border-[#4A3F37] space-y-2">
+                  <div className="font-mincho font-bold text-sm text-[#1F1B18] dark:text-[#F2ECE1]">
+                    意味・見分け方・覚え方
+                  </div>
+                  <JodoshiMeaningLines
+                    meanings={selectedVerb.meanings}
+                    size="md"
+                    showTips
+                    showMnemonics
+                  />
+                </div>
 
-            {/* ① Meanings: 1 per line with larger legible font */}
-            <div className="p-4 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9] space-y-2">
-              <div className="font-mincho font-bold text-sm text-[#1F1B18]">意味</div>
-              <JodoshiMeaningLines meanings={selectedVerb.meanings} size="md" />
+                {/* Mnemonic & Overall Identification Tip */}
+                <div className="p-3.5 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] space-y-2 text-xs">
+                  <div className="flex items-start gap-2">
+                    <Lightbulb className="w-4 h-4 text-[#B46914] shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <div className="font-bold text-[#92400E] dark:text-[#F0CA7A]">
+                        備考・覚え方
+                      </div>
+                      <p className="text-[#5C4218] dark:text-[#EBB862] leading-relaxed">
+                        {selectedVerb.mnemonic}
+                      </p>
+                    </div>
+                  </div>
+                  {selectedVerb.identificationTip && (
+                    <div className="pt-2 border-t border-[#E5DEC9]/70 text-[#5C544B] leading-relaxed">
+                      <strong className="text-[#1E3F5A]">識別まとめ：</strong>
+                      {selectedVerb.identificationTip}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="w-full max-w-[220px] mx-auto md:mx-0">
+                <VerticalConjugationTable entry={selectedVerb} />
+              </div>
             </div>
 
             {/* ② Multiple Classical Examples with Underlined Auxiliary Verb */}
@@ -2242,25 +2755,6 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                     </p>
                   </div>
                 ))}
-              </div>
-            </div>
-
-            {/* Mnemonic & Identification Tip */}
-            <div className="p-4 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] space-y-2 text-xs">
-              <div className="flex items-start gap-2">
-                <Lightbulb className="w-4 h-4 text-[#B46914] shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <div className="font-bold text-[#92400E] dark:text-[#F0CA7A]">
-                    覚え方・語呂メモ
-                  </div>
-                  <p className="text-[#5C4218] dark:text-[#EBB862] leading-relaxed">
-                    {selectedVerb.mnemonic}
-                  </p>
-                </div>
-              </div>
-              <div className="pt-2 border-t border-[#E5DEC9]/70 text-[#5C544B] leading-relaxed">
-                <strong className="text-[#1E3F5A]">識別・訳し分けポイント：</strong>
-                {selectedVerb.identificationTip}
               </div>
             </div>
 

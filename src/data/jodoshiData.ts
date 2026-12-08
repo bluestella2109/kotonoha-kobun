@@ -18,6 +18,9 @@ export interface JodoshiMeaningItem {
   number: string;
   label: string;
   gloss: string;
+  isBold?: boolean;
+  tip?: string;
+  mnemonic?: string;
 }
 
 export interface JodoshiConjugations {
@@ -58,35 +61,397 @@ export interface JodoshiEntry {
   mnemonic: string;
   identificationTip: string;
   examples: JodoshiExample[];
+  isCustomAdded?: boolean;
+  isCustomEdited?: boolean;
 }
 
-function parseJodoshiMeanings(raw: string): JodoshiMeaningItem[] {
-  const parts = raw
-    .split('/')
+const JODOSHI_CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
+const JODOSHI_BOLD_STORAGE_KEY = 'kobuntimer_jodoshi_bold_v1';
+const JODOSHI_MEANING_MNEMONIC_STORAGE_KEY = 'kobuntimer_jodoshi_meaning_mnemonics_v1';
+
+export const DEFAULT_MEANING_TIPS_BY_ID: Record<number, string[]> = {
+  1: [
+    '「人に〜る」「〜により〜る」など動作主＋被害・受け手を表すとき',
+    '主語が帝・大臣など高貴な人物で、その動作に敬意を表すとき',
+    '「思ふ・泣く・偲ぶ・寝ぬ・待たる」など心情や自然現象の語につくとき',
+    '下に打消「ず・じ・まじ」や反語を伴うとき（※平安以降は肯定でも）',
+  ],
+  2: [
+    '「人に〜らる」など受け手・被害を表すとき（四・ナ・ラ変以外の動詞＋らる）',
+    '主語が高貴な人物であるとき（「〜せらる」「〜させらる」は最高敬語）',
+    '心情語（「思ひ出づ」など）につき、「自然と〜される」となるとき',
+    '下に打消（「〜られず」等）や反語を伴い「〜できる」となるとき',
+  ],
+  3: [
+    '「人に〜さす／せ」の形など、人に動作をさせるとき（敬語補助動詞なし）',
+    '直後に「たまふ」「おはします」など尊敬の補助動詞が続くとき（二重敬語）',
+  ],
+  4: [
+    '四・ナ・ラ変以外の動詞につき、動作を他者にさせるとき',
+    '直後に「たまふ」「おはします」など尊敬の補助動詞が続くとき',
+  ],
+  5: [
+    '漢文訓読調・硬い文体で「〜させる」を表すとき',
+    '直後に尊敬語を伴い、高い敬意を表すとき',
+  ],
+  7: [
+    '文末・連体形以外の推量文脈で、主語が三人称のとき（「〜だろう」）',
+    '主語が一人称（私）で、文末にあるとき（「〜しよう・つもりだ」）',
+    '主語が二人称（あなた）や聞き手への働きかけ・提案のとき（「〜するのがよい」）',
+    '「〜む＋体言（名詞）」「〜む＋には・に」など連体形で続くとき（婉曲・仮定）',
+  ],
+  8: [
+    '主語が三人称で、これからそうなりそうな推量を表すとき',
+    '主語が一人称で強い決意を表すとき',
+    '二人称に対して勧誘・適当を表すとき',
+    '名詞に続くなどして仮定・婉曲を表すとき',
+  ],
+  9: [
+    '「〜ましかば（せば）…まし」と事実に反する仮定で結ぶとき',
+    '疑問語（「いかで・なにか」など）を伴い、ためらいや叶わぬ願いを表すとき',
+  ],
+  10: [
+    '主語が三人称で「〜ないだろう」と打消の推量を表すとき',
+    '主語が一人称で「〜まい・〜ないつもりだ」と打消の決意を表すとき',
+  ],
+  13: [
+    '物語の語り出しや過去の事実を客観的に述べるとき（「〜た、〜たそうだ」）',
+    '会話文・和歌の中で「〜たなあ！・〜ことよ！」と感動・気づきを詠嘆するとき',
+  ],
+  14: [
+    '「〜つ」で動作が今まさに完了したことを表すとき',
+    '下に推量「む・べし・らむ」等を伴い「きっと〜だろう」と強めるとき',
+    '「〜つ〜つ」と対句で交互の動作を並べるとき',
+  ],
+  15: [
+    '「〜ぬ」で自然推移や無意識的な動作の完了を表すとき',
+    '下に推量「む・べし・らむ」等を伴い「きっと〜」と強めるとき',
+    '「〜ぬ〜ぬ」と対句で繰り返すとき',
+  ],
+  16: [
+    '過去の動作が終わり「〜た・〜てしまった」と結果を述べるとき',
+    '動作や状態がそのまま続いて「〜ている・〜てある」を表すとき',
+  ],
+  17: [
+    '過去の伝聞でない一般的な推量で「〜ただろう」を表すとき',
+    '疑問語（「など・いかで・誰」）と結び「どうして〜たのだろう」と原因を推量するとき',
+    '文中（連体形＋体言・に）や伝聞文脈で「〜たとかいう・〜たような」となるとき',
+  ],
+  19: [
+    '今目の前にない事柄を「今ごろ〜ているだろう」と推量するとき',
+    '疑問語（「など・いかに・何ゆゑ」）とともに「どうして〜ているのだろう」と理由を推量するとき',
+    '文中・連体形で「〜という・〜ような」と伝聞・婉曲を表すとき',
+  ],
+  21: [
+    '視覚的根拠をもとに「見たところ〜ようだ」と推定するとき',
+    '断定を避けて「〜ように思われる」とやわらげるとき',
+  ],
+  22: [
+    '文脈で客観的に「〜だろう・〜そうだ」と推量するとき（基本・最も広い）',
+    '主語が一人称の決意で「〜つもりだ・〜う」となるとき',
+    '道理・社会規範から「当然〜はずだ・〜なければならない」となるとき',
+    '「〜するのがよい・〜しなさい」と相手へ勧める（適当・勧誘）とき',
+    '打消・反語や文脈から「〜できる」となるとき（可能）',
+    '相手への強い要求で「〜せよ・〜しろ」となるとき（命令）',
+  ],
+  23: [
+    '主語が三人称で「〜ないだろう」と打消の推量を表すとき',
+    '主語が一人称で「〜まい・〜ないつもりだ」と打消の意志を表すとき',
+    '「〜はずがない・〜ないに違いない」と打消当然を表すとき',
+    '「〜しない方がよい・〜てはならない」と不適当・禁止を表すとき',
+    '「〜できそうもない」と不可能を表すとき',
+  ],
+  24: [
+    '「〜という話だ・〜そうだ」と人づてに聞いた内容を伝えているとき',
+    '「音・声・聞こゆ」など聴覚の語を伴い「〜（する音・声）のようだ」と推定するとき',
+  ],
+  25: [
+    '体言や連体形について「〜だ・〜である」と本質を断定するとき',
+    '上に場所を表す名詞があり「（〜に）いる・ある」と所在・存在を表すとき',
+  ],
+  27: [
+    '動作が完了し「〜た・〜てしまった」と結果を述べるとき',
+    '状態が今も続いて「〜ている・〜てある」を表すとき（四段已然・サ変未然＋り）',
+  ],
+  28: [
+    '「〜のようだ」と例えて比況するとき',
+    '「〜のような・〜など」と具体的な例を挙げるとき',
+  ],
+};
+
+export function getLocalJodoshiBoldMap(): Record<number, boolean[]> {
+  try {
+    const raw = localStorage.getItem(JODOSHI_BOLD_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+export function saveLocalJodoshiBoldFlags(id: number, meanings: JodoshiMeaningItem[]): void {
+  if (!Number.isFinite(id) || id <= 0) return;
+  try {
+    const map = getLocalJodoshiBoldMap();
+    const flags = meanings.map(m => Boolean(m.isBold));
+    if (flags.some(Boolean)) {
+      map[id] = flags;
+    } else {
+      delete map[id];
+    }
+    localStorage.setItem(JODOSHI_BOLD_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+export function getLocalJodoshiMeaningMnemonicMap(): Record<number, string[]> {
+  try {
+    const raw = localStorage.getItem(JODOSHI_MEANING_MNEMONIC_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+export function saveLocalJodoshiMeaningMnemonics(id: number, meanings: JodoshiMeaningItem[]): void {
+  if (!Number.isFinite(id) || id <= 0) return;
+  try {
+    const map = getLocalJodoshiMeaningMnemonicMap();
+    const list = meanings.map(m => (m.mnemonic || '').trim());
+    if (list.some(Boolean)) {
+      map[id] = list;
+    } else {
+      delete map[id];
+    }
+    localStorage.setItem(JODOSHI_MEANING_MNEMONIC_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+function parseJodoshiMeaningTipsWithIndices(rawTips?: string): {
+  positional: string[];
+  byNumber: Record<string, string>;
+} {
+  const trimmed = (rawTips || '').trim();
+  if (!trimmed) return { positional: [], byNumber: {} };
+
+  if (trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return {
+          positional: parsed.map(x => String(x || '').trim()),
+          byNumber: {},
+        };
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  const lines = trimmed
+    .replace(/\r\n/g, '\n')
+    .split(/\n+|\s*\/\s*/)
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  const byNumber: Record<string, string> = {};
+  const positional: string[] = [];
+
+  for (const line of lines) {
+    const numMatch = line.match(/^([①②③④⑤⑥⑦⑧⑨⑩]|\d+\.)\s*(.*)$/);
+    if (numMatch) {
+      const cleaned = numMatch[2].trim();
+      byNumber[numMatch[1]] = cleaned;
+      positional.push(cleaned);
+    } else {
+      positional.push(line);
+    }
+  }
+
+  return { positional, byNumber };
+}
+
+export function parseJodoshiMeaningTips(rawTips?: string): string[] {
+  return parseJodoshiMeaningTipsWithIndices(rawTips).positional;
+}
+
+export function serializeJodoshiMeaningTips(meanings: JodoshiMeaningItem[]): string {
+  const hasAny = meanings.some(m => (m.tip || '').trim().length > 0);
+  if (!hasAny) return '';
+  return meanings
+    .map((m, idx) => {
+      const num = m.number || JODOSHI_CIRCLED[idx] || `${idx + 1}.`;
+      const tipText = (m.tip || '').replace(/\r?\n/g, ' ').replace(/\//g, '・').trim();
+      return tipText ? `${num}${tipText}` : '';
+    })
+    .filter(Boolean)
+    .join('/');
+}
+
+export function serializeJodoshiMeaningMnemonics(meanings: JodoshiMeaningItem[]): string {
+  const hasAny = meanings.some(m => (m.mnemonic || '').trim().length > 0);
+  if (!hasAny) return '';
+  return meanings
+    .map((m, idx) => {
+      const num = m.number || JODOSHI_CIRCLED[idx] || `${idx + 1}.`;
+      const text = (m.mnemonic || '').replace(/\r?\n/g, ' ').replace(/\//g, '・').trim();
+      return text ? `${num}${text}` : '';
+    })
+    .filter(Boolean)
+    .join('/');
+}
+
+export function serializeJodoshiMeanings(meanings: JodoshiMeaningItem[]): string {
+  const valid = meanings.filter(m => m.label.trim().length > 0);
+  if (valid.length === 0) return '';
+  return valid
+    .map((m, idx) => {
+      const num = JODOSHI_CIRCLED[idx] || `${idx + 1}.`;
+      const label = m.label.replace(/[*＊]+/g, '').replace(/\//g, '・').trim();
+      const gloss = (m.gloss || '').replace(/[*＊]+/g, '').replace(/\//g, '・').trim();
+      const body = gloss ? `${label}(${gloss})` : label;
+      return m.isBold ? `${num}**${body}**` : `${num}${body}`;
+    })
+    .join('/');
+}
+
+export function parseJodoshiMeanings(
+  raw: string,
+  tipsRaw?: string,
+  entryId?: number,
+  meaningMnemonicsRaw?: string
+): JodoshiMeaningItem[] {
+  const parts = (raw || '')
+    .replace(/\r\n/g, '\n')
+    .split(/\n+|\s*\/\s*/)
     .map(p => p.trim())
     .filter(Boolean);
 
-  const circled = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
+  const parsedTips = parseJodoshiMeaningTipsWithIndices(tipsRaw);
+  const hasExplicitTipNumbers = Object.keys(parsedTips.byNumber).length > 0;
+  const parsedMnemonics = parseJodoshiMeaningTipsWithIndices(meaningMnemonicsRaw);
+  const hasExplicitMnemonicNumbers = Object.keys(parsedMnemonics.byNumber).length > 0;
+  const localMnemonics = entryId ? getLocalJodoshiMeaningMnemonicMap()[entryId] : undefined;
+  const localBoldFlags = entryId ? getLocalJodoshiBoldMap()[entryId] : undefined;
+  const sheetHasBold = /\*\*|＊＊/.test(raw || '');
 
-  return parts.map((part, idx) => {
-    const normalized = /^[①②③④⑤⑥⑦⑧]/.test(part)
-      ? part
-      : `${circled[idx] || `${idx + 1}.`}${part}`;
+  const items = parts.map((part, idx) => {
+    const isBoldFromMarkers = /\*\*|＊＊/.test(part);
+    const cleaned = part.replace(/[*＊]+/g, '').trim();
 
-    const m = normalized.match(/^([①②③④⑤⑥⑦⑧]|\d+\.)\s*([^()（）]+)(?:[(（]([^)）]*)[)）])?/);
-    if (m) {
-      return {
-        number: m[1],
-        label: m[2].trim(),
-        gloss: (m[3] || '').trim(),
-      };
-    }
+    const normalized = /^[①②③④⑤⑥⑦⑧⑨⑩]/.test(cleaned)
+      ? cleaned
+      : `${JODOSHI_CIRCLED[idx] || `${idx + 1}.`}${cleaned}`;
+
+    const m = normalized.match(/^([①②③④⑤⑥⑦⑧⑨⑩]|\d+\.)\s*([^()（）]+)(?:[(（]([^)）]*)[)）])?/);
+    const number = m ? m[1] : JODOSHI_CIRCLED[idx] || `${idx + 1}.`;
+    const label = m ? m[2].trim() : normalized;
+    const gloss = m ? (m[3] || '').trim() : '';
+
+    const defaultTip =
+      entryId && DEFAULT_MEANING_TIPS_BY_ID[entryId]?.[idx]
+        ? DEFAULT_MEANING_TIPS_BY_ID[entryId][idx]
+        : '';
+
+    const explicitTip = hasExplicitTipNumbers
+      ? parsedTips.byNumber[number]
+      : parsedTips.positional[idx];
+
+    const tip =
+      explicitTip !== undefined && explicitTip !== ''
+        ? explicitTip
+        : defaultTip;
+
+    const explicitMnemonic = hasExplicitMnemonicNumbers
+      ? parsedMnemonics.byNumber[number]
+      : parsedMnemonics.positional[idx];
+
+    const mnemonic =
+      explicitMnemonic !== undefined && explicitMnemonic !== ''
+        ? explicitMnemonic
+        : (localMnemonics?.[idx] || '');
+
+    const isBold = sheetHasBold
+      ? isBoldFromMarkers
+      : Boolean(isBoldFromMarkers || localBoldFlags?.[idx]);
+
     return {
-      number: circled[idx] || `${idx + 1}.`,
-      label: normalized,
-      gloss: '',
+      number,
+      label,
+      gloss,
+      isBold,
+      ...(tip ? { tip } : {}),
+      ...(mnemonic ? { mnemonic } : {}),
     };
   });
+
+  return items;
+}
+
+export function hasBoldJodoshiMeaning(entry: JodoshiEntry): boolean {
+  return entry.meanings.some(m => Boolean(m.isBold));
+}
+
+/**
+ * Parses a sentence containing `[underlined]` or `［underlined］` markers.
+ * Example: `昨日まで咲け[り]し花も` -> { sentence: '昨日まで咲けりし花も', underlineText: 'り', underlineIndex: 6 }
+ */
+export function parseBracketedExampleSentence(raw: string): {
+  sentence: string;
+  underlineText: string;
+  underlineIndex?: number;
+} {
+  const input = (raw || '').trim();
+  if (!input) {
+    return { sentence: '', underlineText: '' };
+  }
+  const match = input.match(/[\[［]([^\]］]+)[\]］]/);
+  if (!match || match.index === undefined) {
+    return { sentence: input, underlineText: '' };
+  }
+  const before = input.slice(0, match.index).replace(/[\[［\]］]/g, '');
+  const inner = match[1].trim();
+  const after = input.slice(match.index + match[0].length).replace(/[\[［\]］]/g, '');
+  const sentence = `${before}${inner}${after}`;
+  return {
+    sentence,
+    underlineText: inner,
+    underlineIndex: before.length,
+  };
+}
+
+/**
+ * Formats an example sentence with `[...]` around the underlined span.
+ */
+export function formatBracketedExampleSentence(
+  sentence: string,
+  underlineText: string,
+  underlineIndex?: number
+): string {
+  const clean = (sentence || '').trim();
+  const target = (underlineText || '').trim();
+  if (!clean || !target) return clean;
+  if (/[\[［][^\]］]+[\]］]/.test(clean)) return clean;
+
+  const idx =
+    typeof underlineIndex === 'number' &&
+    underlineIndex >= 0 &&
+    clean.slice(underlineIndex, underlineIndex + target.length) === target
+      ? underlineIndex
+      : clean.indexOf(target);
+
+  if (idx < 0) return clean;
+  return `${clean.slice(0, idx)}[${target}]${clean.slice(idx + target.length)}`;
 }
 
 function createEntry(
@@ -94,7 +459,7 @@ function createEntry(
 ): JodoshiEntry {
   return {
     ...data,
-    meanings: parseJodoshiMeanings(data.meaningsRaw),
+    meanings: parseJodoshiMeanings(data.meaningsRaw, undefined, data.id),
   };
 }
 

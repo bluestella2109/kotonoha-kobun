@@ -19,6 +19,8 @@ import {
   Sparkles,
   CheckCircle2,
   Code2,
+  Bold,
+  TableProperties,
 } from 'lucide-react';
 import {
   WordItem,
@@ -28,6 +30,24 @@ import {
   KOBUN_CHAPTERS,
   getKobunPart,
 } from '../types';
+import {
+  JodoshiEntry,
+  JodoshiConnectionGroup,
+  JodoshiConjugationFormName,
+  JodoshiMeaningItem,
+  JODOSHI_CONNECTION_GROUPS,
+  serializeJodoshiMeanings,
+  hasBoldJodoshiMeaning,
+  parseBracketedExampleSentence,
+  formatBracketedExampleSentence,
+} from '../data/jodoshiData';
+import {
+  DEFAULT_JODOSHI_SHEET_URL,
+  JodoshiExampleRecord,
+  syncAllJodoshiViaGas,
+  syncAllJodoshiExamplesViaGas,
+  extractAllExampleRecords,
+} from '../utils/jodoshiSheets';
 import {
   WordOverrideMap,
   logoutAdmin,
@@ -39,6 +59,7 @@ import { clearAllStoredSessions } from '../utils/history';
 import { parseCsv, generateCsvString } from '../utils/csv';
 import {
   DEFAULT_GOOGLE_SHEET_URL,
+  DEFAULT_UNIFIED_SHEET_URL,
   extractSpreadsheetId,
 } from '../utils/googleSheets';
 import {
@@ -66,8 +87,14 @@ import { RelatedFormsEditor } from './RelatedFormsEditor';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { GoogleSignInButton } from './GoogleSignInButton';
 import { SiteLogo } from './SiteLogo';
+import {
+  VerticalConjugationTable,
+  CONJUGATION_ROWS,
+  UnderlinedSentence,
+} from './JodoshiSharedViews';
 
-type EditorTabId = 'words' | 'gas_sync' | 'system';
+type EditorTabId = 'words' | 'jodoshi' | 'gas_sync' | 'system';
+const JODOSHI_CIRCLED_NUMS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
 
 interface EditorPageProps {
   masterWords: WordItem[];
@@ -98,6 +125,23 @@ interface EditorPageProps {
   onSignInGoogle: () => Promise<void>;
   onSignOutGoogle: () => Promise<void>;
   onSaveEditSheetUrl: (url: string) => void;
+  // Jodoshi Sync & CRUD
+  masterJodoshi: JodoshiEntry[];
+  jodoshiGasUrl: string;
+  onSaveJodoshiGasUrl: (url: string) => void;
+  jodoshiSheetUrl: string;
+  onSaveJodoshiSheetUrl: (url: string) => void;
+  onSyncJodoshi: () => Promise<void>;
+  isSyncingJodoshi: boolean;
+  lastJodoshiSyncedTime: number | null;
+  onAddJodoshi: (entry: JodoshiEntry) => Promise<{ ok: boolean; gasSynced: boolean; error?: string } | void> | void;
+  onSaveJodoshiOverride: (id: number, entry: JodoshiEntry) => Promise<{ ok: boolean; gasSynced: boolean; error?: string } | void> | void;
+  onDeleteJodoshi: (id: number) => Promise<void> | void;
+  onSaveJodoshiExample: (record: JodoshiExampleRecord) => Promise<{ ok: boolean; gasSynced: boolean; error?: string } | void> | void;
+  onDeleteJodoshiExample: (exampleId: string) => Promise<{ ok: boolean; gasSynced: boolean } | void> | void;
+  unifiedSheetUrl: string;
+  onSaveUnifiedSheetUrl: (url: string) => Promise<void> | void;
+  discoveredTabs?: { wordsUrl: string; jodoshiUrl: string; examplesUrl: string | null } | null;
 }
 
 export const EditorPage: React.FC<EditorPageProps> = ({
@@ -126,6 +170,22 @@ export const EditorPage: React.FC<EditorPageProps> = ({
   onSignInGoogle,
   onSignOutGoogle,
   onSaveEditSheetUrl,
+  masterJodoshi,
+  jodoshiGasUrl,
+  onSaveJodoshiGasUrl,
+  jodoshiSheetUrl,
+  onSaveJodoshiSheetUrl,
+  onSyncJodoshi,
+  isSyncingJodoshi,
+  lastJodoshiSyncedTime,
+  onAddJodoshi,
+  onSaveJodoshiOverride,
+  onDeleteJodoshi,
+  onSaveJodoshiExample,
+  onDeleteJodoshiExample,
+  unifiedSheetUrl,
+  onSaveUnifiedSheetUrl,
+  discoveredTabs,
 }) => {
   const [activeTab, setActiveTab] = useState<EditorTabId>('words');
   const [searchQuery, setSearchQuery] = useState('');
@@ -163,8 +223,66 @@ export const EditorPage: React.FC<EditorPageProps> = ({
   const [showGasTemplate, setShowGasTemplate] = useState(() => !isValidGasWebAppUrl(gasUrl));
   const [copiedScript, setCopiedScript] = useState(false);
 
+  const [unifiedSheetInput, setUnifiedSheetInput] = useState(
+    unifiedSheetUrl || DEFAULT_UNIFIED_SHEET_URL
+  );
   const [sheetUrlInput, setSheetUrlInput] = useState(sheetUrl || DEFAULT_GOOGLE_SHEET_URL);
   const [editSheetUrlInput, setEditSheetUrlInput] = useState(editSheetUrl);
+
+  // Jodoshi Sync & Editor State
+  const [jSearchQuery, setJSearchQuery] = useState('');
+  const [jSelectedConn, setJSelectedConn] = useState<'all' | JodoshiConnectionGroup>('all');
+  const [jMobileShowForm, setJMobileShowForm] = useState(false);
+
+  const jNextSuggestedId = useMemo(
+    () => (masterJodoshi.length > 0 ? Math.max(...masterJodoshi.map(e => e.id)) + 1 : 1),
+    [masterJodoshi]
+  );
+
+  const [jEditingMode, setJEditingMode] = useState<'new' | 'edit'>(() =>
+    masterJodoshi.length > 0 ? 'edit' : 'new'
+  );
+  const [jFormId, setJFormId] = useState<number>(() => masterJodoshi[0]?.id ?? 1);
+  const [jFormWord, setJFormWord] = useState('');
+  const [jFormConnGroup, setJFormConnGroup] = useState<JodoshiConnectionGroup>('未然形');
+  const [jFormKindLabel, setJFormKindLabel] = useState('');
+  const [jFormConjType, setJFormConjType] = useState('');
+  const [jFormConnDetail, setJFormConnDetail] = useState('');
+  const [jFormConj, setJFormConj] = useState({
+    mizen: '◯',
+    renyo: '◯',
+    shushi: '◯',
+    rentai: '◯',
+    izen: '◯',
+    meirei: '◯',
+  });
+  const [jFormMeanings, setJFormMeanings] = useState<JodoshiMeaningItem[]>([
+    { number: '①', label: '', gloss: '', isBold: false, tip: '', mnemonic: '' },
+  ]);
+  const [jFormMnemonic, setJFormMnemonic] = useState('');
+  const [jFormError, setJFormError] = useState<string | null>(null);
+  const [isSavingJodoshi, setIsSavingJodoshi] = useState(false);
+
+  // Jodoshi Example Editor State ([] bracket notation for underlined span)
+  const [exEditingId, setExEditingId] = useState<string | null>(null);
+  const [exBracketedSentence, setExBracketedSentence] = useState('');
+  const [exContextMeaning, setExContextMeaning] = useState('');
+  const [exConjForm, setExConjForm] = useState<JodoshiConjugationFormName>('終止形');
+  const [exTranslation, setExTranslation] = useState('');
+  const [exSource, setExSource] = useState('');
+  const [exGrammarNote, setExGrammarNote] = useState('');
+  const [exAliases, setExAliases] = useState('');
+  const [exError, setExError] = useState<string | null>(null);
+  const [isSavingExample, setIsSavingExample] = useState(false);
+  const exInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [jSheetUrlInput, setJSheetUrlInput] = useState(
+    jodoshiSheetUrl || DEFAULT_JODOSHI_SHEET_URL
+  );
+  const [jGasInput, setJGasInput] = useState(jodoshiGasUrl);
+  const [isPushingAllJodoshi, setIsPushingAllJodoshi] = useState(false);
+  const [isPushingAllExamples, setIsPushingAllExamples] = useState(false);
+  const [jGasFeedback, setJGasFeedback] = useState<string | null>(null);
 
   // Logo & CSV State
   const [logoSrc, setLogoSrc] = useState<string>(() => getSiteLogoSrc());
@@ -179,8 +297,20 @@ export const EditorPage: React.FC<EditorPageProps> = ({
   }, [gasUrl]);
 
   useEffect(() => {
+    setUnifiedSheetInput(unifiedSheetUrl || DEFAULT_UNIFIED_SHEET_URL);
+  }, [unifiedSheetUrl]);
+
+  useEffect(() => {
     setEditSheetUrlInput(editSheetUrl);
   }, [editSheetUrl]);
+
+  useEffect(() => {
+    setJGasInput(jodoshiGasUrl);
+  }, [jodoshiGasUrl]);
+
+  useEffect(() => {
+    setJSheetUrlInput(jodoshiSheetUrl || DEFAULT_JODOSHI_SHEET_URL);
+  }, [jodoshiSheetUrl]);
 
   const loadWordIntoForm = (item: WordItem) => {
     setEditingMode('edit');
@@ -252,6 +382,145 @@ export const EditorPage: React.FC<EditorPageProps> = ({
       return true;
     });
   }, [masterWords, selectedChapter, searchQuery]);
+
+  // Jodoshi form helpers
+  const resetExampleForm = () => {
+    setExEditingId(null);
+    setExBracketedSentence('');
+    setExContextMeaning('');
+    setExConjForm('終止形');
+    setExTranslation('');
+    setExSource('');
+    setExGrammarNote('');
+    setExAliases('');
+    setExError(null);
+  };
+
+  const loadJodoshiIntoForm = (entry: JodoshiEntry) => {
+    setJEditingMode('edit');
+    setJFormId(entry.id);
+    setJFormWord(entry.word);
+    setJFormConnGroup(entry.connectionGroup);
+    setJFormKindLabel(entry.kindGroupLabel || '');
+    setJFormConjType(entry.conjugationType || '');
+    setJFormConnDetail(entry.connectionDetail || '');
+    setJFormConj({ ...entry.conjugations });
+    setJFormMeanings(
+      entry.meanings.length > 0
+        ? entry.meanings.map((m, i) => ({
+            number: m.number || JODOSHI_CIRCLED_NUMS[i] || `${i + 1}.`,
+            label: m.label,
+            gloss: m.gloss || '',
+            isBold: Boolean(m.isBold),
+            tip: m.tip || '',
+            mnemonic: m.mnemonic || '',
+          }))
+        : [{ number: '①', label: '', gloss: '', isBold: false, tip: '', mnemonic: '' }]
+    );
+    setJFormMnemonic(entry.mnemonic || '');
+    setJFormError(null);
+    resetExampleForm();
+    setJMobileShowForm(true);
+  };
+
+  const startNewJodoshiForm = () => {
+    setJEditingMode('new');
+    setJFormId(jNextSuggestedId);
+    setJFormWord('');
+    setJFormConnGroup('未然形');
+    setJFormKindLabel('');
+    setJFormConjType('特殊型');
+    setJFormConnDetail('');
+    setJFormConj({
+      mizen: '◯',
+      renyo: '◯',
+      shushi: '◯',
+      rentai: '◯',
+      izen: '◯',
+      meirei: '◯',
+    });
+    setJFormMeanings([{ number: '①', label: '', gloss: '', isBold: false, tip: '', mnemonic: '' }]);
+    setJFormMnemonic('');
+    setJFormError(null);
+    resetExampleForm();
+    setJMobileShowForm(true);
+  };
+
+  const initializedJodoshiFormRef = useRef(false);
+  useEffect(() => {
+    if (!initializedJodoshiFormRef.current && masterJodoshi.length > 0) {
+      initializedJodoshiFormRef.current = true;
+      const first = masterJodoshi[0];
+      setJEditingMode('edit');
+      setJFormId(first.id);
+      setJFormWord(first.word);
+      setJFormConnGroup(first.connectionGroup);
+      setJFormKindLabel(first.kindGroupLabel || '');
+      setJFormConjType(first.conjugationType || '');
+      setJFormConnDetail(first.connectionDetail || '');
+      setJFormConj({ ...first.conjugations });
+      setJFormMeanings(
+        first.meanings.length > 0
+          ? first.meanings.map((m, i) => ({
+              number: m.number || JODOSHI_CIRCLED_NUMS[i] || `${i + 1}.`,
+              label: m.label,
+              gloss: m.gloss || '',
+              isBold: Boolean(m.isBold),
+              tip: m.tip || '',
+              mnemonic: m.mnemonic || '',
+            }))
+          : [{ number: '①', label: '', gloss: '', isBold: false, tip: '', mnemonic: '' }]
+      );
+      setJFormMnemonic(first.mnemonic || '');
+    }
+  }, [masterJodoshi]);
+
+  const filteredJodoshi = useMemo(() => {
+    return masterJodoshi.filter(e => {
+      if (jSelectedConn !== 'all' && e.connectionGroup !== jSelectedConn) return false;
+      if (jSearchQuery.trim()) {
+        const q = jSearchQuery.toLowerCase().trim();
+        const meaningsText = e.meanings.map(m => `${m.label} ${m.gloss} ${m.tip || ''}`).join(' ');
+        return (
+          String(e.id) === q ||
+          e.word.toLowerCase().includes(q) ||
+          e.kindGroupLabel.toLowerCase().includes(q) ||
+          meaningsText.toLowerCase().includes(q) ||
+          (e.mnemonic || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [masterJodoshi, jSelectedConn, jSearchQuery]);
+
+  const jPreviewEntry: JodoshiEntry = useMemo(
+    () => ({
+      id: jFormId,
+      word: jFormWord.trim() || '（未入力）',
+      connectionGroup: jFormConnGroup,
+      kindGroupId: `preview_${jFormId}`,
+      kindGroupLabel: jFormKindLabel.trim() || jFormMeanings[0]?.label || '助動詞',
+      meaningsRaw: serializeJodoshiMeanings(jFormMeanings),
+      meanings: jFormMeanings,
+      conjugations: jFormConj,
+      conjugationType: jFormConjType.trim() || '特殊型',
+      connectionDetail: jFormConnDetail.trim() || jFormConnGroup,
+      mnemonic: jFormMnemonic.trim(),
+      identificationTip: '',
+      examples: [],
+    }),
+    [
+      jFormId,
+      jFormWord,
+      jFormConnGroup,
+      jFormKindLabel,
+      jFormMeanings,
+      jFormConj,
+      jFormConjType,
+      jFormConnDetail,
+      jFormMnemonic,
+    ]
+  );
 
   const showToast = (msg: string) => {
     setStatusBanner(msg);
@@ -369,6 +638,238 @@ export const EditorPage: React.FC<EditorPageProps> = ({
     }
   };
 
+  const effectiveJodoshiGasUrl = jodoshiGasUrl.trim() || gasUrl.trim();
+  const jodoshiGasActive = isValidGasWebAppUrl(effectiveJodoshiGasUrl);
+
+  const handleSaveJodoshiForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanedMeanings: JodoshiMeaningItem[] = jFormMeanings
+      .filter(m => m.label.trim().length > 0)
+      .map((m, idx) => ({
+        number: JODOSHI_CIRCLED_NUMS[idx] || `${idx + 1}.`,
+        label: m.label.trim(),
+        gloss: (m.gloss || '').trim(),
+        isBold: Boolean(m.isBold),
+        tip: (m.tip || '').trim(),
+        mnemonic: (m.mnemonic || '').trim(),
+      }));
+
+    if (!jFormWord.trim() || cleanedMeanings.length === 0) {
+      setJFormError('「助動詞」と「意味（1つ以上）」は必須です。');
+      return;
+    }
+
+    const existing = masterJodoshi.find(item => item.id === jFormId);
+    const meaningsRaw = serializeJodoshiMeanings(cleanedMeanings);
+    const identificationTip =
+      cleanedMeanings
+        .map(m => (m.tip ? `${m.number}${m.label}：${m.tip}` : ''))
+        .filter(Boolean)
+        .join(' ／ ') ||
+      existing?.identificationTip ||
+      `${jFormConnDetail.trim() || jFormConnGroup}に接続する。`;
+
+    const builtEntry: JodoshiEntry = {
+      id: jFormId,
+      word: jFormWord.trim(),
+      connectionGroup: jFormConnGroup,
+      kindGroupId: existing?.kindGroupId || `custom_${jFormId}`,
+      kindGroupLabel:
+        jFormKindLabel.trim() || existing?.kindGroupLabel || cleanedMeanings[0].label,
+      meaningsRaw,
+      meanings: cleanedMeanings,
+      conjugations: {
+        mizen: jFormConj.mizen.trim() || '◯',
+        renyo: jFormConj.renyo.trim() || '◯',
+        shushi: jFormConj.shushi.trim() || '◯',
+        rentai: jFormConj.rentai.trim() || '◯',
+        izen: jFormConj.izen.trim() || '◯',
+        meirei: jFormConj.meirei.trim() || '◯',
+      },
+      conjugationType: jFormConjType.trim() || '特殊型',
+      connectionDetail: jFormConnDetail.trim() || jFormConnGroup,
+      mnemonic: jFormMnemonic.trim(),
+      identificationTip,
+      examples:
+        existing?.examples && existing.examples.length > 0
+          ? existing.examples
+          : [
+              {
+                id: `custom-${jFormId}-1`,
+                sentence: `${jFormWord.trim()}（${jFormConnDetail.trim() || jFormConnGroup}に接続）`,
+                underlineText: jFormWord.trim().replace(/〈.*〉/, ''),
+                baseForm: jFormWord.trim(),
+                contextMeaning: cleanedMeanings[0]?.label || '助動詞',
+                conjugationForm: '終止形',
+                translation: cleanedMeanings[0]?.gloss || cleanedMeanings[0]?.label || '',
+                source: '追加助動詞',
+                grammarNote: jFormMnemonic.trim() || identificationTip,
+              },
+            ],
+    };
+
+    setJFormError(null);
+    setIsSavingJodoshi(true);
+    try {
+      if (jEditingMode === 'new' && !existing) {
+        const res = await onAddJodoshi(builtEntry);
+        setJEditingMode('edit');
+        if (!res || res.gasSynced) {
+          showToast(
+            jodoshiGasActive
+              ? `助動詞 No.${jFormId}「${builtEntry.word}」を保存し、シートへ反映しました。`
+              : `助動詞 No.${jFormId}「${builtEntry.word}」を保存しました。`
+          );
+        }
+      } else {
+        const res = await onSaveJodoshiOverride(jFormId, builtEntry);
+        if (!res || res.gasSynced) {
+          showToast(
+            jodoshiGasActive
+              ? `助動詞 No.${jFormId}「${builtEntry.word}」を更新し、シートへ反映しました。`
+              : `助動詞 No.${jFormId}「${builtEntry.word}」を更新しました。`
+          );
+        }
+      }
+    } finally {
+      setIsSavingJodoshi(false);
+    }
+  };
+
+  const handleDeleteCurrentJodoshi = async () => {
+    await onDeleteJodoshi(jFormId);
+    showToast(`助動詞 No.${jFormId} を削除しました。`);
+    startNewJodoshiForm();
+  };
+
+  const handlePushAllJodoshiToGas = async () => {
+    const targetGas = effectiveJodoshiGasUrl;
+    if (!isValidGasWebAppUrl(targetGas) || masterJodoshi.length === 0) return;
+    setIsPushingAllJodoshi(true);
+    setJGasFeedback(null);
+    try {
+      const res = await syncAllJodoshiViaGas(targetGas, masterJodoshi);
+      setJGasFeedback(
+        `助動詞シートへ全件同期しました（更新 ${res.updatedCount}件 ／ 新規追記 ${res.appendedCount}件）。`
+      );
+      await onSyncJodoshi();
+    } catch (err) {
+      setJGasFeedback(err instanceof Error ? err.message : '助動詞の一括同期に失敗しました。');
+    } finally {
+      setIsPushingAllJodoshi(false);
+    }
+  };
+
+  const activeEditingVerb = useMemo(
+    () => masterJodoshi.find(item => item.id === jFormId) || null,
+    [masterJodoshi, jFormId]
+  );
+
+  const allExampleRecords = useMemo(
+    () => extractAllExampleRecords(masterJodoshi),
+    [masterJodoshi]
+  );
+
+  const exPreviewParsed = useMemo(
+    () => parseBracketedExampleSentence(exBracketedSentence),
+    [exBracketedSentence]
+  );
+
+  const handleWrapSelectionInBrackets = () => {
+    const input = exInputRef.current;
+    if (!input) return;
+    const start = input.selectionStart ?? 0;
+    const end = input.selectionEnd ?? 0;
+    if (start === end) return;
+    const cleanText = exBracketedSentence;
+    const selected = cleanText.slice(start, end);
+    if (!selected) return;
+    const withoutOldBrackets = cleanText.replace(/[\[［\]］]/g, '');
+    // Compute position cleanly when brackets didn't precede or simply replace directly
+    const nextStr = `${cleanText.slice(0, start)}[${selected}]${cleanText.slice(end)}`;
+    if (withoutOldBrackets.length > 0 && nextStr.match(/\[/g)?.length === 1) {
+      setExBracketedSentence(nextStr);
+    } else {
+      const strippedBefore = cleanText.slice(0, start).replace(/[\[［\]］]/g, '');
+      const strippedSel = selected.replace(/[\[［\]］]/g, '');
+      const strippedAfter = cleanText.slice(end).replace(/[\[［\]］]/g, '');
+      setExBracketedSentence(`${strippedBefore}[${strippedSel}]${strippedAfter}`);
+    }
+  };
+
+  const handleSaveExampleClick = async () => {
+    const parsed = parseBracketedExampleSentence(exBracketedSentence);
+    if (!parsed.sentence) {
+      setExError('例文を入力してください。');
+      return;
+    }
+    if (!parsed.underlineText) {
+      setExError('アンダーラインを引く助動詞の部分を [ ] で囲んでください（例：咲け[り]し花も）。');
+      return;
+    }
+    if (!exContextMeaning.trim()) {
+      setExError('文中の意味を入力してください。');
+      return;
+    }
+    setExError(null);
+    setIsSavingExample(true);
+    try {
+      const aliases = exAliases
+        .split(/[、,/／]+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      const record: JodoshiExampleRecord = {
+        id: exEditingId || `custom-ex-${jFormId}-${Date.now()}`,
+        jodoshiId: jFormId,
+        baseForm: jFormWord.trim() || activeEditingVerb?.word || '',
+        sentence: parsed.sentence,
+        underlineText: parsed.underlineText,
+        underlineIndex: parsed.underlineIndex,
+        bracketedSentence: formatBracketedExampleSentence(
+          parsed.sentence,
+          parsed.underlineText,
+          parsed.underlineIndex
+        ),
+        contextMeaning: exContextMeaning.trim(),
+        ...(aliases.length > 0 ? { meaningAliases: aliases } : {}),
+        conjugationForm: exConjForm,
+        translation: exTranslation.trim(),
+        ...(exSource.trim() ? { source: exSource.trim() } : {}),
+        grammarNote: exGrammarNote.trim(),
+        isCustomExample: true,
+      };
+      const res = await onSaveJodoshiExample(record);
+      resetExampleForm();
+      showToast(
+        res && !res.gasSynced
+          ? '例文を端末に保存しました（シート反映にはGASコード更新が必要です）。'
+          : '例文を保存し、スプレッドシートの「例文」タブへ反映しました。'
+      );
+    } finally {
+      setIsSavingExample(false);
+    }
+  };
+
+  const handlePushAllExamplesToGas = async () => {
+    const targetGas = effectiveJodoshiGasUrl;
+    if (!isValidGasWebAppUrl(targetGas) || allExampleRecords.length === 0) return;
+    setIsPushingAllExamples(true);
+    setJGasFeedback(null);
+    try {
+      const res = await syncAllJodoshiExamplesViaGas(targetGas, allExampleRecords);
+      setJGasFeedback(
+        `「例文」タブへ全 ${allExampleRecords.length} 例文を同期しました（更新 ${res.updatedCount}件 ／ 新規追記 ${res.appendedCount}件）。`
+      );
+      await onSyncJodoshi();
+    } catch (err) {
+      setJGasFeedback(
+        err instanceof Error ? err.message : '例文タブの一括同期に失敗しました。GASコードが最新かご確認ください。'
+      );
+    } finally {
+      setIsPushingAllExamples(false);
+    }
+  };
+
   const handleCopyScript = () => {
     navigator.clipboard?.writeText(GOOGLE_APPS_SCRIPT_TEMPLATE);
     setCopiedScript(true);
@@ -476,10 +977,22 @@ export const EditorPage: React.FC<EditorPageProps> = ({
                 setActiveTab('words');
                 startNewWordForm();
               }}
-              className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>新規単語</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('jodoshi');
+                startNewJodoshiForm();
+              }}
+              className="min-h-[40px] px-3 py-1.5 rounded-lg bg-[#1E3F5A] hover:bg-[#163046] text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>新規助動詞</span>
             </button>
 
             <button
@@ -494,12 +1007,13 @@ export const EditorPage: React.FC<EditorPageProps> = ({
           </div>
         </div>
 
-        {/* Clean 3-Tab Switcher */}
+        {/* Clean 4-Tab Switcher */}
         <div className="max-w-7xl mx-auto mt-2.5 flex items-center gap-1.5 overflow-x-auto">
           {[
             { id: 'words', label: '① 単語の追加・編集', icon: BookOpen },
-            { id: 'gas_sync', label: '② GAS自動同期・ロゴ', icon: FileSpreadsheet },
-            { id: 'system', label: '③ システム・点検', icon: Sliders },
+            { id: 'jodoshi', label: '② 助動詞の追加・編集', icon: TableProperties },
+            { id: 'gas_sync', label: '③ GAS自動同期・ロゴ', icon: FileSpreadsheet },
+            { id: 'system', label: '④ システム・点検', icon: Sliders },
           ].map(tab => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -784,7 +1298,695 @@ export const EditorPage: React.FC<EditorPageProps> = ({
           </div>
         )}
 
-        {/* TAB 2: GAS REALTIME SYNC, PUBLISHED SHEET, LOGO, CSV */}
+        {/* TAB 2: JODOSHI (AUXILIARY VERB) EDITOR */}
+        {activeTab === 'jodoshi' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* LEFT PANEL: Jodoshi List */}
+            <section
+              className={`lg:col-span-5 wa-card rounded-2xl p-4 space-y-3 ${
+                jMobileShowForm ? 'hidden lg:block' : 'block'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-mincho text-sm font-bold text-[#1F1B18]">
+                  登録助動詞一覧（{filteredJodoshi.length}件）
+                </h2>
+                <button
+                  type="button"
+                  onClick={startNewJodoshiForm}
+                  className="min-h-[36px] px-3 py-1 rounded-lg bg-[#1E3F5A] text-[#FCF9F2] text-xs font-bold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>新しく追加</span>
+                </button>
+              </div>
+
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#6B635B] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={jSearchQuery}
+                  onChange={e => setJSearchQuery(e.target.value)}
+                  placeholder="番号・助動詞・意味・覚え方で絞り込む..."
+                  className="w-full h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg pl-9 pr-3 text-xs text-[#1F1B18] focus:outline-none focus:border-[#1E3F5A]"
+                />
+              </div>
+
+              <div className="flex items-center gap-1 overflow-x-auto pb-1 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setJSelectedConn('all')}
+                  className={`px-2.5 py-1.5 rounded-md whitespace-nowrap cursor-pointer border ${
+                    jSelectedConn === 'all'
+                      ? 'bg-[#1E3F5A] text-[#FCF9F2] border-[#1E3F5A] font-semibold'
+                      : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#5C544B]'
+                  }`}
+                >
+                  全件
+                </button>
+                {JODOSHI_CONNECTION_GROUPS.map(conn => (
+                  <button
+                    key={conn}
+                    type="button"
+                    onClick={() => setJSelectedConn(conn)}
+                    className={`px-2.5 py-1.5 rounded-md whitespace-nowrap cursor-pointer border ${
+                      jSelectedConn === conn
+                        ? 'bg-[#1E3F5A] text-[#FCF9F2] border-[#1E3F5A] font-semibold'
+                        : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#5C544B]'
+                    }`}
+                  >
+                    {conn}
+                  </button>
+                ))}
+              </div>
+
+              <div className="space-y-1.5 max-h-[60vh] lg:max-h-[68vh] overflow-y-auto pr-1">
+                {filteredJodoshi.length === 0 ? (
+                  <div className="py-12 text-center text-xs text-[#6B635B]">
+                    助動詞が見つかりませんでした
+                  </div>
+                ) : (
+                  filteredJodoshi.map(entry => {
+                    const active = jEditingMode === 'edit' && jFormId === entry.id;
+                    const hasBold = hasBoldJodoshiMeaning(entry);
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => loadJodoshiIntoForm(entry)}
+                        className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                          active
+                            ? 'bg-[#FDF2F0] border-[#B83B2A]'
+                            : 'bg-[#F5F0E6] border-[#E5DEC9] hover:border-[#B8AFA0]'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-[#1E3F5A] shrink-0">
+                              No.{entry.id}
+                            </span>
+                            <span className="font-mincho font-bold text-sm text-[#1F1B18] truncate">
+                              {entry.word}
+                            </span>
+                            {hasBold && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#B83B2A]/15 text-[#B83B2A] text-[10px] font-bold shrink-0">
+                                太字あり
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[#5C544B] truncate mt-0.5">
+                            {entry.meanings.map(m => `${m.number}${m.label}`).join(' ／ ')}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded bg-[#EAE2D0] text-[10px] font-semibold text-[#5C544B] shrink-0">
+                          {entry.connectionGroup}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+
+            {/* RIGHT PANEL: Jodoshi Editor Form */}
+            <section
+              className={`lg:col-span-7 wa-card rounded-2xl p-4 sm:p-6 ${
+                jMobileShowForm ? 'block' : 'hidden lg:block'
+              }`}
+            >
+              <form onSubmit={handleSaveJodoshiForm} className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9]">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setJMobileShowForm(false)}
+                      className="lg:hidden min-h-[38px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>一覧へ</span>
+                    </button>
+                    <h2 className="font-mincho text-base font-bold text-[#1F1B18]">
+                      {jEditingMode === 'new'
+                        ? '新しい助動詞を登録'
+                        : `助動詞 No.${jFormId}「${jFormWord}」を編集`}
+                    </h2>
+                  </div>
+
+                  {jEditingMode === 'edit' && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteCurrentJodoshi}
+                      className="min-h-[36px] px-3 py-1 rounded-lg border border-[#B83B2A]/35 text-[#B83B2A] hover:bg-[#FDF2F0] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>削除</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* No. + 助動詞 + 接続グループ */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-3 space-y-1">
+                    <label className="text-xs font-bold text-[#5C544B] block">番号 (No.)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={jFormId}
+                      onChange={e => setJFormId(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                      disabled={jEditingMode === 'edit'}
+                      className="w-full h-11 bg-[#F5F0E6] border border-[#CFC5B0] disabled:opacity-65 rounded-xl px-3 font-mono font-bold text-sm text-[#1F1B18]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-5 space-y-1">
+                    <label className="text-xs font-bold text-[#5C544B] block">
+                      助動詞（必須）
+                    </label>
+                    <input
+                      type="text"
+                      value={jFormWord}
+                      onChange={e => setJFormWord(e.target.value)}
+                      placeholder="例: む〈ん〉"
+                      className="w-full h-11 bg-[#F5F0E6] border border-[#CFC5B0] rounded-xl px-3 font-mincho font-bold text-sm text-[#1F1B18]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-4 space-y-1">
+                    <label className="text-xs font-bold text-[#5C544B] block">接続グループ</label>
+                    <select
+                      value={jFormConnGroup}
+                      onChange={e => setJFormConnGroup(e.target.value as JodoshiConnectionGroup)}
+                      className="w-full h-11 bg-[#F5F0E6] border border-[#CFC5B0] rounded-xl px-3 text-xs font-semibold text-[#1F1B18]"
+                    >
+                      {JODOSHI_CONNECTION_GROUPS.map(g => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* 種類グループ名 + 活用の型 + 接続の詳細 */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-[#5C544B] block">種類グループ名</label>
+                    <input
+                      type="text"
+                      value={jFormKindLabel}
+                      onChange={e => setJFormKindLabel(e.target.value)}
+                      placeholder="例: 受身・尊敬・自発・可能"
+                      className="w-full h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-xl px-3 text-xs text-[#1F1B18]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-[#5C544B] block">活用の型</label>
+                    <input
+                      type="text"
+                      value={jFormConjType}
+                      onChange={e => setJFormConjType(e.target.value)}
+                      placeholder="例: 四段型 / 下二段型 / 特殊型"
+                      className="w-full h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-xl px-3 text-xs text-[#1F1B18]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-[#5C544B] block">接続の詳細</label>
+                    <input
+                      type="text"
+                      value={jFormConnDetail}
+                      onChange={e => setJFormConnDetail(e.target.value)}
+                      placeholder="例: 活用語の未然形"
+                      className="w-full h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-xl px-3 text-xs text-[#1F1B18]"
+                    />
+                  </div>
+                </div>
+
+                {/* 活用形入力 + 縦向きリアルタイムプレビュー */}
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-[#5C544B]">
+                      活用表（未然形→命令形）
+                    </label>
+                    <span className="text-[11px] text-[#6B635B]">
+                      「/」で左右分割（例: ざら/(ず)）、〈〉で左列別形（例: む〈ん〉）
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                    <div className="md:col-span-7 grid grid-cols-2 gap-2.5">
+                      {CONJUGATION_ROWS.map(row => (
+                        <div key={row.key} className="space-y-1">
+                          <label className="text-[11px] font-bold text-[#5C544B] block">
+                            {row.label}
+                          </label>
+                          <input
+                            type="text"
+                            value={jFormConj[row.key]}
+                            onChange={e =>
+                              setJFormConj(prev => ({ ...prev, [row.key]: e.target.value }))
+                            }
+                            placeholder="◯"
+                            className="w-full h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs font-mincho font-semibold text-[#1F1B18]"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="md:col-span-5">
+                      <div className="text-[10px] font-bold text-[#6B635B] mb-1">
+                        縦書きプレビュー
+                      </div>
+                      <VerticalConjugationTable entry={jPreviewEntry} compact />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 意味（太字トグル + 意味ごとの見分け方） */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-xs font-bold text-[#5C544B]">
+                      意味一覧（番号ごとに太字設定・見分け方を設定可）
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setJFormMeanings(prev => [
+                          ...prev,
+                          {
+                            number: JODOSHI_CIRCLED_NUMS[prev.length] || `${prev.length + 1}.`,
+                            label: '',
+                            gloss: '',
+                            isBold: false,
+                            tip: '',
+                          },
+                        ])
+                      }
+                      className="px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[11px] font-semibold text-[#1F1B18] flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>意味を追加</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {jFormMeanings.map((m, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl bg-[#F5F0E6]/85 border border-[#DDD4C0] space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mincho font-bold text-sm text-[#B83B2A] w-6 text-center shrink-0">
+                            {JODOSHI_CIRCLED_NUMS[idx] || `${idx + 1}.`}
+                          </span>
+                          <input
+                            type="text"
+                            value={m.label}
+                            onChange={e =>
+                              setJFormMeanings(prev =>
+                                prev.map((it, i) => (i === idx ? { ...it, label: e.target.value } : it))
+                              )
+                            }
+                            placeholder="意味ラベル（例: 推量）"
+                            className="flex-1 min-w-[110px] h-9 bg-[#FCF9F2] border border-[#CFC5B0] rounded-lg px-2.5 text-xs font-semibold text-[#1F1B18]"
+                          />
+                          <input
+                            type="text"
+                            value={m.gloss}
+                            onChange={e =>
+                              setJFormMeanings(prev =>
+                                prev.map((it, i) => (i === idx ? { ...it, gloss: e.target.value } : it))
+                              )
+                            }
+                            placeholder="現代語訳（例: 〜だろう）"
+                            className="flex-[1.3] min-w-[140px] h-9 bg-[#FCF9F2] border border-[#CFC5B0] rounded-lg px-2.5 text-xs text-[#1F1B18]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setJFormMeanings(prev =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, isBold: !it.isBold } : it
+                                )
+                              )
+                            }
+                            className={`h-9 px-2.5 rounded-lg border text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                              m.isBold
+                                ? 'bg-[#B83B2A] text-[#FCF9F2] border-[#B83B2A]'
+                                : 'bg-[#FCF9F2] text-[#5C544B] border-[#CFC5B0] hover:text-[#1F1B18]'
+                            }`}
+                            title="この意味を太字強調する"
+                          >
+                            <Bold className="w-3.5 h-3.5" />
+                            <span>太字</span>
+                          </button>
+                          {jFormMeanings.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setJFormMeanings(prev => prev.filter((_, i) => i !== idx))
+                              }
+                              className="h-9 px-2 rounded-lg border border-[#B83B2A]/30 text-[#B83B2A] hover:bg-[#FDF2F0] cursor-pointer"
+                              title="この意味を削除"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <div className="pl-8 space-y-1.5">
+                          <input
+                            type="text"
+                            value={m.tip || ''}
+                            onChange={e =>
+                              setJFormMeanings(prev =>
+                                prev.map((it, i) => (i === idx ? { ...it, tip: e.target.value } : it))
+                              )
+                            }
+                            placeholder="見分け方（任意：例「主語が一人称で文末にあるとき」）"
+                            className="w-full h-9 bg-[#FCF9F2] border border-[#DDD4C0] rounded-lg px-2.5 text-[11px] text-[#1E3F5A]"
+                          />
+                          <input
+                            type="text"
+                            value={m.mnemonic || ''}
+                            onChange={e =>
+                              setJFormMeanings(prev =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, mnemonic: e.target.value } : it
+                                )
+                              )
+                            }
+                            placeholder="この意味の覚え方（任意：例「一人称なら『〜しよう』と意志！」）"
+                            className="w-full h-9 bg-[#FFFDF7] border border-[#E7D3B0] rounded-lg px-2.5 text-[11px] text-[#6E471B]"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 備考・覚え方 */}
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-[#5C544B] block">
+                    全体の備考・覚え方（シートのM列に保存）
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={jFormMnemonic}
+                    onChange={e => setJFormMnemonic(e.target.value)}
+                    placeholder="語呂合わせ、活用のコツ、判別の補足メモなど"
+                    className="w-full bg-[#F5F0E6] border border-[#CFC5B0] rounded-xl p-3 text-xs leading-relaxed text-[#1F1B18]"
+                  />
+                </div>
+
+                {jFormError && (
+                  <div className="p-3 rounded-xl bg-[#FDF2F0] border border-[#B83B2A] text-xs font-semibold text-[#8C2A1C] flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{jFormError}</span>
+                  </div>
+                )}
+
+                <div className="pt-2 flex flex-col sm:flex-row gap-2.5">
+                  <button
+                    type="submit"
+                    disabled={isSavingJodoshi}
+                    className="flex-1 min-h-[48px] px-6 py-3 rounded-xl bg-[#1E3F5A] hover:bg-[#163046] disabled:opacity-60 text-[#FCF9F2] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>
+                      {isSavingJodoshi
+                        ? '助動詞を保存・同期中...'
+                        : jodoshiGasActive
+                        ? '保存して助動詞シートへ即時反映'
+                        : '保存する'}
+                    </span>
+                  </button>
+                </div>
+              </form>
+
+              {/* 例文の管理（[]でアンダーライン指定・『例文』タブと連動） */}
+              {jEditingMode === 'edit' && (
+                <div className="mt-6 pt-5 border-t-2 border-[#E5DEC9] space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="font-mincho text-sm sm:text-base font-bold text-[#1E3F5A]">
+                        「{jFormWord}」の例文管理（[]でアンダーライン指定）
+                      </h3>
+                      <p className="text-[11px] text-[#5C544B]">
+                        アンダーラインを引く部分を <code className="px-1 py-0.5 rounded bg-[#EAE2D0]">[り]</code> のように角括弧で囲むと、問題や一覧で下線表示されます。
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Existing examples list */}
+                  <div className="space-y-2">
+                    {(activeEditingVerb?.examples || []).map((ex, ei) => (
+                      <div
+                        key={ex.id}
+                        className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] space-y-1.5 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-mono text-[10px] text-[#6B635B]">
+                              例{ei + 1}
+                              {ex.source ? `｜${ex.source}` : ''}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#FDF2F0] border border-[#B83B2A]/30 text-[#8C2A1C] font-bold text-[10px]">
+                              意味：{ex.contextMeaning}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#F0F4F8] border border-[#1E3F5A]/25 text-[#1E3F5A] font-bold text-[10px]">
+                              {ex.conjugationForm}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setExEditingId(ex.id);
+                                setExBracketedSentence(
+                                  formatBracketedExampleSentence(
+                                    ex.sentence,
+                                    ex.underlineText,
+                                    ex.underlineIndex
+                                  )
+                                );
+                                setExContextMeaning(ex.contextMeaning);
+                                setExConjForm(ex.conjugationForm);
+                                setExTranslation(ex.translation || '');
+                                setExSource(ex.source || '');
+                                setExGrammarNote(ex.grammarNote || '');
+                                setExAliases((ex.meaningAliases || []).join('、'));
+                                setExError(null);
+                              }}
+                              className="px-2 py-1 rounded-md border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[11px] font-semibold cursor-pointer"
+                            >
+                              編集
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await onDeleteJodoshiExample(ex.id);
+                                if (exEditingId === ex.id) resetExampleForm();
+                                showToast('例文を削除しました。');
+                              }}
+                              className="px-2 py-1 rounded-md border border-[#B83B2A]/30 text-[#B83B2A] hover:bg-[#FDF2F0] text-[11px] cursor-pointer"
+                            >
+                              削除
+                            </button>
+                          </div>
+                        </div>
+                        <div className="font-mincho text-sm font-bold text-[#1F1B18]">
+                          <UnderlinedSentence
+                            sentence={ex.sentence}
+                            underlineText={ex.underlineText}
+                            underlineIndex={ex.underlineIndex}
+                          />
+                        </div>
+                        {ex.translation && (
+                          <div className="text-[11px] text-[#5C544B]">訳：{ex.translation}</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Add / Edit Example Form */}
+                  <div className="p-4 rounded-xl bg-[#FCF9F2] border border-[#CFC5B0] space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#1F1B18]">
+                        {exEditingId ? '例文を編集' : '新しい例文を追加'}
+                      </span>
+                      {exEditingId && (
+                        <button
+                          type="button"
+                          onClick={resetExampleForm}
+                          className="text-[11px] text-[#5C544B] hover:underline cursor-pointer"
+                        >
+                          新規追加に戻す
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <label className="text-[11px] font-bold text-[#5C544B]">
+                          例文（助動詞を [ ] で囲む）
+                        </label>
+                        <button
+                          type="button"
+                          onClick={handleWrapSelectionInBrackets}
+                          className="px-2 py-0.5 rounded border border-[#1E3F5A]/35 bg-[#F0F4F8] text-[#1E3F5A] text-[10px] font-bold cursor-pointer"
+                        >
+                          選択した文字を [ ] で囲む
+                        </button>
+                      </div>
+                      <input
+                        ref={exInputRef}
+                        type="text"
+                        value={exBracketedSentence}
+                        onChange={e => setExBracketedSentence(e.target.value)}
+                        placeholder="例：昨日まで咲け[り]し花も散りにけり"
+                        className="w-full h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-3 font-mincho text-sm text-[#1F1B18]"
+                      />
+                      {exPreviewParsed.sentence && (
+                        <div className="px-3 py-1.5 rounded-lg bg-[#F5F0E6]/70 border border-[#E5DEC9] text-xs font-mincho">
+                          <span className="text-[10px] text-[#6B635B] font-sans mr-2">下線プレビュー：</span>
+                          <UnderlinedSentence
+                            sentence={exPreviewParsed.sentence}
+                            underlineText={exPreviewParsed.underlineText}
+                            underlineIndex={exPreviewParsed.underlineIndex}
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#5C544B] block">
+                          文中の意味（必須）
+                        </label>
+                        <input
+                          type="text"
+                          value={exContextMeaning}
+                          onChange={e => setExContextMeaning(e.target.value)}
+                          placeholder="例：完了 / 存続 / 推量"
+                          className="w-full h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs text-[#1F1B18]"
+                        />
+                        {jFormMeanings.some(m => m.label.trim()) && (
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            {jFormMeanings
+                              .filter(m => m.label.trim())
+                              .map((m, mi) => (
+                                <button
+                                  key={mi}
+                                  type="button"
+                                  onClick={() => setExContextMeaning(m.label.trim())}
+                                  className="px-1.5 py-0.5 rounded bg-[#EAE2D0] hover:bg-[#DDD3BD] text-[10px] font-semibold text-[#1F1B18] cursor-pointer"
+                                >
+                                  {m.label}
+                                </button>
+                              ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#5C544B] block">
+                          文中の活用形
+                        </label>
+                        <select
+                          value={exConjForm}
+                          onChange={e =>
+                            setExConjForm(e.target.value as JodoshiConjugationFormName)
+                          }
+                          className="w-full h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs font-semibold text-[#1F1B18]"
+                        >
+                          {(['未然形', '連用形', '終止形', '連体形', '已然形', '命令形'] as const).map(
+                            f => (
+                              <option key={f} value={f}>
+                                {f}
+                              </option>
+                            )
+                          )}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#5C544B] block">現代語訳</label>
+                        <input
+                          type="text"
+                          value={exTranslation}
+                          onChange={e => setExTranslation(e.target.value)}
+                          placeholder="例：昨日まで咲いていた花も散ってしまったなあ。"
+                          className="w-full h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs text-[#1F1B18]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#5C544B] block">出典（任意）</label>
+                        <input
+                          type="text"
+                          value={exSource}
+                          onChange={e => setExSource(e.target.value)}
+                          placeholder="例：古今和歌集 / 土佐日記"
+                          className="w-full h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs text-[#1F1B18]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#5C544B] block">
+                          意味の別解（任意・読点区切り）
+                        </label>
+                        <input
+                          type="text"
+                          value={exAliases}
+                          onChange={e => setExAliases(e.target.value)}
+                          placeholder="例：継続、ている"
+                          className="w-full h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs text-[#1F1B18]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[11px] font-bold text-[#5C544B] block">文法解説</label>
+                        <input
+                          type="text"
+                          value={exGrammarNote}
+                          onChange={e => setExGrammarNote(e.target.value)}
+                          placeholder="接続や見分け方の解説"
+                          className="w-full h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs text-[#1F1B18]"
+                        />
+                      </div>
+                    </div>
+
+                    {exError && (
+                      <div className="p-2.5 rounded-lg bg-[#FDF2F0] border border-[#B83B2A] text-[11px] font-semibold text-[#8C2A1C]">
+                        {exError}
+                      </div>
+                    )}
+
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={isSavingExample}
+                        onClick={handleSaveExampleClick}
+                        className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-60 text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>
+                          {isSavingExample
+                            ? '保存中...'
+                            : jodoshiGasActive
+                            ? '例文を保存して「例文」タブへ反映'
+                            : '例文を保存する'}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {/* TAB 3: GAS REALTIME SYNC, PUBLISHED SHEET, LOGO, CSV */}
         {activeTab === 'gas_sync' && (
           <div className="space-y-6 max-w-4xl mx-auto">
             {/* Google Apps Script Real-time Card */}
@@ -833,27 +2035,66 @@ export const EditorPage: React.FC<EditorPageProps> = ({
                   </button>
                 </div>
 
-                {gasActive && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handlePushAllToGas}
-                      disabled={isPushingAllGas}
-                      className="min-h-[40px] px-4 py-2 rounded-lg bg-[#2F5D46] hover:bg-[#234735] text-[#FCF9F2] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <FileSpreadsheet className="w-3.5 h-3.5" />
-                      <span>
-                        {isPushingAllGas
-                          ? '全単語を送信中...'
-                          : `現在の全 ${masterWords.length} 語をシートへ一括同期`}
-                      </span>
-                    </button>
+                {(gasActive || jodoshiGasActive) && (
+                  <div className="space-y-2 pt-1">
+                    <div className="flex flex-wrap gap-2">
+                      {gasActive && (
+                        <button
+                          type="button"
+                          onClick={handlePushAllToGas}
+                          disabled={isPushingAllGas}
+                          className="min-h-[40px] px-4 py-2 rounded-lg bg-[#2F5D46] hover:bg-[#234735] text-[#FCF9F2] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <FileSpreadsheet className="w-3.5 h-3.5" />
+                          <span>
+                            {isPushingAllGas
+                              ? '全単語を送信中...'
+                              : `現在の全 ${masterWords.length} 語をシートへ一括同期`}
+                          </span>
+                        </button>
+                      )}
+                      {jodoshiGasActive && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={handlePushAllJodoshiToGas}
+                            disabled={isPushingAllJodoshi}
+                            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E3F5A] hover:bg-[#163046] text-[#FCF9F2] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <TableProperties className="w-3.5 h-3.5" />
+                            <span>
+                              {isPushingAllJodoshi
+                                ? '全助動詞を送信中...'
+                                : `現在の全 ${masterJodoshi.length} 助動詞をシートへ一括同期`}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handlePushAllExamplesToGas}
+                            disabled={isPushingAllExamples}
+                            className="min-h-[40px] px-4 py-2 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <BookOpen className="w-3.5 h-3.5" />
+                            <span>
+                              {isPushingAllExamples
+                                ? '全例文を送信中...'
+                                : `現在の全 ${allExampleRecords.length} 例文を「例文」タブへ一括同期`}
+                            </span>
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
                 )}
 
                 {gasFeedback && (
                   <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#CFC5B0] text-xs font-medium text-[#1F1B18]">
                     {gasFeedback}
+                  </div>
+                )}
+                {jGasFeedback && (
+                  <div className="p-3 rounded-xl bg-[#EDF4FA] border border-[#1E3F5A]/30 text-xs font-medium text-[#1F1B18]">
+                    {jGasFeedback}
                   </div>
                 )}
               </div>
@@ -894,42 +2135,142 @@ export const EditorPage: React.FC<EditorPageProps> = ({
               </div>
             </section>
 
-            {/* Published CSV Fallback & OAuth Fallback */}
+            {/* Unified Published Sheet URL (Words + Jodoshi + Examples in ONE link) & OAuth Fallback */}
             <section className="wa-card rounded-2xl p-5 sm:p-6 space-y-4">
-              <h2 className="font-mincho text-base font-bold text-[#1F1B18]">
-                公開スプレッドシート読込URL & Google OAuth連携（補助）
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-mincho text-base font-bold text-[#1F1B18]">
+                  公開スプレッドシートURL（共通 pubhtml リンク）
+                </h2>
+                <div className="flex items-center gap-1.5 text-[11px]">
+                  <span className="px-2 py-0.5 rounded bg-[#ECFDF5] border border-[#2F5D46]/30 text-[#2F5D46] font-semibold">
+                    古文単語 ({masterWords.length}語)
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-[#EDF4FA] border border-[#1E3F5A]/30 text-[#1E3F5A] font-semibold">
+                    助動詞 ({masterJodoshi.length}語)
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded border font-semibold ${
+                      discoveredTabs?.examplesUrl
+                        ? 'bg-[#ECFDF5] border-[#2F5D46]/30 text-[#2F5D46]'
+                        : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
+                    }`}
+                  >
+                    例文 ({allExampleRecords.length}件)
+                  </span>
+                </div>
+              </div>
 
               <div className="space-y-2">
                 <label className="text-xs font-semibold text-[#5C544B] block">
-                  読込用公開URL（GAS未設定時に使用）
+                  スプレッドシート公開リンク（1つの pubhtml URL から古文単語帳・助動詞・例文の各タブを自動判別します）
                 </label>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="url"
-                    value={sheetUrlInput}
-                    onChange={e => setSheetUrlInput(e.target.value)}
-                    className="flex-1 h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-3 text-xs font-mono"
+                    value={unifiedSheetInput}
+                    onChange={e => setUnifiedSheetInput(e.target.value)}
+                    placeholder={DEFAULT_UNIFIED_SHEET_URL}
+                    className="flex-1 h-11 bg-[#F5F0E6] border border-[#CFC5B0] rounded-xl px-3 text-xs font-mono text-[#1F1B18]"
                   />
                   <button
                     type="button"
                     onClick={async () => {
-                      onSaveSheetUrl(sheetUrlInput);
-                      await onSyncSheet();
-                      showToast('公開シートURLを保存・同期しました。');
+                      await onSaveUnifiedSheetUrl(unifiedSheetInput);
+                      await Promise.all([onSyncSheet(), onSyncJodoshi()]);
+                      showToast('共通公開シートURLを保存し、古文単語・助動詞・例文を同期しました。');
                     }}
-                    disabled={isSyncingSheet}
-                    className="min-h-[40px] px-4 py-2 rounded-lg bg-[#1E3F5A] text-[#FCF9F2] text-xs font-semibold cursor-pointer"
+                    disabled={isSyncingSheet || isSyncingJodoshi}
+                    className="min-h-[44px] px-5 py-2 rounded-xl bg-[#1E3F5A] hover:bg-[#163046] text-[#FCF9F2] text-xs font-bold cursor-pointer whitespace-nowrap"
                   >
-                    URL保存 & 読込
+                    {isSyncingSheet || isSyncingJodoshi ? '同期中...' : 'URL保存 & 全タブ読込'}
                   </button>
                 </div>
-                {lastSyncedTime && (
-                  <p className="text-[11px] text-[#6B635B]">
-                    最終同期: {new Date(lastSyncedTime).toLocaleTimeString('ja-JP')}
-                  </p>
-                )}
+                <div className="flex flex-wrap gap-3 text-[11px] text-[#6B635B]">
+                  {lastSyncedTime && (
+                    <span>単語帳 最終同期: {new Date(lastSyncedTime).toLocaleTimeString('ja-JP')}</span>
+                  )}
+                  {lastJodoshiSyncedTime && (
+                    <span>助動詞・例文 最終同期: {new Date(lastJodoshiSyncedTime).toLocaleTimeString('ja-JP')}</span>
+                  )}
+                </div>
               </div>
+
+              <details className="pt-2 border-t border-[#E5DEC9]">
+                <summary className="text-[11px] font-semibold text-[#5C544B] cursor-pointer hover:text-[#1F1B18]">
+                  詳細設定：シートタブごとの個別URL／助動詞専用GAS URLを上書きする場合
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <div className="space-y-1">
+                    <span className="text-[11px] text-[#5C544B] block">古文単語帳 個別CSV URL</span>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="url"
+                        value={sheetUrlInput}
+                        onChange={e => setSheetUrlInput(e.target.value)}
+                        className="flex-1 h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-3 text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          onSaveSheetUrl(sheetUrlInput);
+                          await onSyncSheet();
+                          showToast('単語帳個別URLを保存・同期しました。');
+                        }}
+                        className="min-h-[36px] px-3 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-semibold cursor-pointer"
+                      >
+                        読込
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-[11px] text-[#5C544B] block">助動詞 個別CSV URL</span>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="url"
+                        value={jSheetUrlInput}
+                        onChange={e => setJSheetUrlInput(e.target.value)}
+                        className="flex-1 h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-3 text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          onSaveJodoshiSheetUrl(jSheetUrlInput);
+                          await onSyncJodoshi();
+                          showToast('助動詞個別URLを保存・同期しました。');
+                        }}
+                        className="min-h-[36px] px-3 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-semibold cursor-pointer"
+                      >
+                        読込
+                      </button>
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-[11px] text-[#5C544B] block">
+                      助動詞 専用GASウェブアプリURL（別スプレッドシートの場合のみ）
+                    </span>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="url"
+                        value={jGasInput}
+                        onChange={e => setJGasInput(e.target.value)}
+                        placeholder="https://script.google.com/macros/s/.../exec"
+                        className="flex-1 h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-3 text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          onSaveJodoshiGasUrl(jGasInput);
+                          await onSyncJodoshi();
+                          showToast('助動詞専用GAS URLを保存・同期しました。');
+                        }}
+                        className="min-h-[36px] px-3 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-semibold cursor-pointer"
+                      >
+                        保存 & 同期
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </details>
 
               <div className="pt-3 border-t border-[#E5DEC9] space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1064,7 +2405,7 @@ export const EditorPage: React.FC<EditorPageProps> = ({
           </div>
         )}
 
-        {/* TAB 3: SYSTEM & DEBUG */}
+        {/* TAB 4: SYSTEM & DEBUG */}
         {activeTab === 'system' && (
           <div className="space-y-6 max-w-5xl mx-auto">
             <section className="wa-card rounded-2xl p-5 sm:p-6 space-y-5">

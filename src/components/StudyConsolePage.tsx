@@ -20,6 +20,7 @@ import {
   ListChecks,
   FileCheck2,
   ScrollText,
+  Check,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, KOBUN_CHAPTERS } from '../types';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
@@ -49,6 +50,7 @@ interface StudyConsolePageProps {
   onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
   onOpenWordbook: () => void;
   onOpenJodoshi?: () => void;
+  jodoshiEntries?: JodoshiEntry[];
   onStartJodoshiTimer?: (entries: JodoshiEntry[], label: string) => void;
   onQuickIntervalChange: (sec: number) => void;
   onQuickRangeChange: (start: number, end: number) => void;
@@ -72,6 +74,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   onOpenSettings,
   onOpenWordbook,
   onOpenJodoshi,
+  jodoshiEntries = JODOSHI_ENTRIES,
   onStartJodoshiTimer,
   onQuickIntervalChange,
   onQuickRangeChange,
@@ -84,8 +87,18 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   const [omikujiRevealed, setOmikujiRevealed] = useState(false);
 
   const [studySubject, setStudySubject] = useState<'words' | 'jodoshi'>('words');
+  const maxJodoshiId = useMemo(
+    () => (jodoshiEntries.length > 0 ? Math.max(...jodoshiEntries.map(e => e.id)) : 28),
+    [jodoshiEntries]
+  );
   const [jodoshiStartId, setJodoshiStartId] = useState<number>(1);
-  const [jodoshiEndId, setJodoshiEndId] = useState<number>(JODOSHI_ENTRIES.length);
+  const [jodoshiEndId, setJodoshiEndId] = useState<number>(maxJodoshiId);
+  const [jodoshiSelectMode, setJodoshiSelectMode] = useState<'range' | 'individual'>('range');
+  const [selectedJodoshiIds, setSelectedJodoshiIds] = useState<number[]>([]);
+
+  useEffect(() => {
+    setJodoshiEndId(prev => (prev > maxJodoshiId ? maxJodoshiId : prev));
+  }, [maxJodoshiId]);
 
   const [rangeStartInput, setRangeStartInput] = useState<string>(String(settings.rangeStart));
   const [rangeEndInput, setRangeEndInput] = useState<string>(String(settings.rangeEnd));
@@ -285,11 +298,21 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
     onQuickRangeChange(s, e);
   };
 
+  const toggleJodoshiId = (id: number) => {
+    setSelectedJodoshiIds(prev =>
+      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+    );
+  };
+
   const filteredJodoshi = useMemo(() => {
+    if (jodoshiSelectMode === 'individual') {
+      const idSet = new Set(selectedJodoshiIds);
+      return jodoshiEntries.filter(entry => idSet.has(entry.id));
+    }
     const s = Math.min(jodoshiStartId, jodoshiEndId);
     const e = Math.max(jodoshiStartId, jodoshiEndId);
-    return JODOSHI_ENTRIES.filter(entry => entry.id >= s && entry.id <= e);
-  }, [jodoshiStartId, jodoshiEndId]);
+    return jodoshiEntries.filter(entry => entry.id >= s && entry.id <= e);
+  }, [jodoshiEntries, jodoshiSelectMode, selectedJodoshiIds, jodoshiStartId, jodoshiEndId]);
 
   const jodoshiTotalSec =
     filteredJodoshi.length * (settings.intervalSeconds + settings.cooldownSeconds);
@@ -651,103 +674,185 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     }`}
                   >
                     <ScrollText className="w-3.5 h-3.5 text-[#9E5B63]" />
-                    <span>助動詞（全28語）</span>
+                    <span>助動詞（全{jodoshiEntries.length}語）</span>
                   </button>
                 </div>
               )}
 
               {studySubject === 'jodoshi' && onStartJodoshiTimer ? (
-                <div className="space-y-4">
-                  <div className="pb-4 border-b border-[#E5DEC9] space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="text-xs font-mincho font-semibold text-[#5C544B]">
-                        助動詞の出題範囲（全28語）
-                      </div>
-                      <div className="text-xs font-mono tabular-nums text-[#7A3540] font-semibold">
-                        {filteredJodoshi.length}語 · 約{jodoshiEstMin}分{jodoshiEstSec}秒
-                      </div>
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex p-0.5 rounded-lg bg-[#EFE8D8] border border-[#DDD4C0]">
+                      <button
+                        type="button"
+                        onClick={() => setJodoshiSelectMode('range')}
+                        className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                          jodoshiSelectMode === 'range'
+                            ? 'bg-[#FCF9F2] text-[#7A3540] shadow-xs'
+                            : 'text-[#5C544B] hover:text-[#1F1B18]'
+                        }`}
+                      >
+                        範囲・接続で選択
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setJodoshiSelectMode('individual')}
+                        className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                          jodoshiSelectMode === 'individual'
+                            ? 'bg-[#FCF9F2] text-[#7A3540] shadow-xs'
+                            : 'text-[#5C544B] hover:text-[#1F1B18]'
+                        }`}
+                      >
+                        個別に選択 ({selectedJodoshiIds.length})
+                      </button>
                     </div>
-
-                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-                      <select
-                        aria-label="助動詞の開始"
-                        value={jodoshiStartId}
-                        onChange={e => {
-                          const v = Number(e.target.value);
-                          setJodoshiStartId(v);
-                          if (v > jodoshiEndId) setJodoshiEndId(v);
-                        }}
-                        className="h-11 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs font-bold text-[#1F1B18] outline-none"
-                      >
-                        {JODOSHI_ENTRIES.map(item => (
-                          <option key={item.id} value={item.id}>
-                            No.{item.id} {item.word}
-                          </option>
-                        ))}
-                      </select>
-
-                      <span className="text-xs font-bold text-[#6B635B]">〜</span>
-
-                      <select
-                        aria-label="助動詞の終了"
-                        value={jodoshiEndId}
-                        onChange={e => {
-                          const v = Number(e.target.value);
-                          setJodoshiEndId(v);
-                          if (v < jodoshiStartId) setJodoshiStartId(v);
-                        }}
-                        className="h-11 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs font-bold text-[#1F1B18] outline-none"
-                      >
-                        {JODOSHI_ENTRIES.map(item => (
-                          <option key={item.id} value={item.id}>
-                            No.{item.id} {item.word}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="text-xs font-mono tabular-nums text-[#7A3540] font-semibold">
+                      {filteredJodoshi.length}語 · 約{jodoshiEstMin}分{jodoshiEstSec}秒
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <div className="text-xs font-mincho font-semibold text-[#5C544B]">
-                      接続グループから範囲選択
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      {[
-                        { label: '全28語', s: 1, e: JODOSHI_ENTRIES.length, span: true },
-                        { label: '未然形接続 (1〜11)', s: 1, e: 11 },
-                        { label: '連用形接続 (12〜18)', s: 12, e: 18 },
-                        { label: '終止形接続 (19〜24)', s: 19, e: 24 },
-                        { label: '体言・その他 (25〜28)', s: 25, e: 28 },
-                      ].map(preset => {
-                        const isSelected = jodoshiStartId === preset.s && jodoshiEndId === preset.e;
-                        return (
-                          <button
-                            key={preset.label}
-                            type="button"
-                            onClick={() => {
-                              setJodoshiStartId(preset.s);
-                              setJodoshiEndId(preset.e);
+                  {jodoshiSelectMode === 'range' ? (
+                    <>
+                      <div className="pb-3.5 border-b border-[#E5DEC9] space-y-2.5">
+                        <div className="text-xs font-mincho font-semibold text-[#5C544B]">
+                          助動詞の出題範囲（全{jodoshiEntries.length}語）
+                        </div>
+
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                          <select
+                            aria-label="助動詞の開始"
+                            value={jodoshiStartId}
+                            onChange={e => {
+                              const v = Number(e.target.value);
+                              setJodoshiStartId(v);
+                              if (v > jodoshiEndId) setJodoshiEndId(v);
                             }}
-                            className={`min-h-[42px] px-3 py-2 rounded-lg text-xs font-bold transition-colors border cursor-pointer flex items-center justify-between ${
-                              preset.span ? 'col-span-2' : ''
-                            } ${
-                              isSelected
-                                ? 'bg-[#7A3540] text-[#FCF9F2] border-[#7A3540]'
-                                : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#1F1B18] hover:border-[#9E5B63]'
-                            }`}
+                            className="w-full min-w-0 h-11 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs font-bold text-[#1F1B18] outline-none"
                           >
-                            <span>{preset.label}</span>
-                            <span className="font-mono text-[10px] opacity-85">
-                              {preset.e - preset.s + 1}語
-                            </span>
+                            {jodoshiEntries.map(item => (
+                              <option key={item.id} value={item.id}>
+                                No.{item.id} {item.word}
+                              </option>
+                            ))}
+                          </select>
+
+                          <span className="text-xs font-bold text-[#6B635B]">〜</span>
+
+                          <select
+                            aria-label="助動詞の終了"
+                            value={jodoshiEndId}
+                            onChange={e => {
+                              const v = Number(e.target.value);
+                              setJodoshiEndId(v);
+                              if (v < jodoshiStartId) setJodoshiStartId(v);
+                            }}
+                            className="w-full min-w-0 h-11 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs font-bold text-[#1F1B18] outline-none"
+                          >
+                            {jodoshiEntries.map(item => (
+                              <option key={item.id} value={item.id}>
+                                No.{item.id} {item.word}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="text-xs font-mincho font-semibold text-[#5C544B]">
+                          接続グループから範囲選択
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {[
+                            { label: `全${jodoshiEntries.length}語`, s: 1, e: maxJodoshiId, span: true },
+                            { label: '未然形接続 (1〜11)', s: 1, e: 11 },
+                            { label: '連用形接続 (12〜18)', s: 12, e: 18 },
+                            { label: '終止形接続 (19〜24)', s: 19, e: 24 },
+                            { label: '体言・その他 (25〜)', s: 25, e: maxJodoshiId },
+                          ].map(preset => {
+                            const isSelected = jodoshiStartId === preset.s && jodoshiEndId === preset.e;
+                            const presetCount = jodoshiEntries.filter(
+                              item => item.id >= preset.s && item.id <= preset.e
+                            ).length;
+                            return (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                onClick={() => {
+                                  setJodoshiStartId(preset.s);
+                                  setJodoshiEndId(preset.e);
+                                }}
+                                className={`min-h-[42px] px-3 py-2 rounded-lg text-xs font-bold transition-colors border cursor-pointer flex items-center justify-between ${
+                                  preset.span ? 'col-span-2' : ''
+                                } ${
+                                  isSelected
+                                    ? 'bg-[#7A3540] text-[#FCF9F2] border-[#7A3540]'
+                                    : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#1F1B18] hover:border-[#9E5B63]'
+                                }`}
+                              >
+                                <span>{preset.label}</span>
+                                <span className="font-mono text-[10px] opacity-85">
+                                  {presetCount}語
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-mincho font-semibold text-[#5C544B]">
+                          学習する助動詞をタップで選択
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedJodoshiIds(jodoshiEntries.map(e => e.id))}
+                            className="px-2 py-1 rounded border border-[#CFC5B0] bg-[#F5F0E6] text-[11px] font-semibold cursor-pointer"
+                          >
+                            全選択
                           </button>
-                        );
-                      })}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedJodoshiIds([])}
+                            className="px-2 py-1 rounded border border-[#CFC5B0] bg-[#F5F0E6] text-[11px] font-semibold cursor-pointer"
+                          >
+                            解除
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-[210px] overflow-y-auto pr-1">
+                        {jodoshiEntries.map(item => {
+                          const checked = selectedJodoshiIds.includes(item.id);
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => toggleJodoshiId(item.id)}
+                              className={`min-h-[38px] px-2 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-between gap-1 cursor-pointer transition-colors ${
+                                checked
+                                  ? 'bg-[#7A3540] border-[#7A3540] text-[#FCF9F2]'
+                                  : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#1F1B18] hover:border-[#9E5B63]'
+                              }`}
+                            >
+                              <span className="truncate font-mincho">
+                                <span className="font-mono text-[10px] opacity-75 mr-1">
+                                  {item.id}.
+                                </span>
+                                {item.word}
+                              </span>
+                              {checked && <Check className="w-3 h-3 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <p className="text-[11px] text-[#6B635B] leading-relaxed">
-                      タイマー中は各助動詞の意味・左から未然→連用→終止の活用表・アンダーライン付き例文・覚え方を切り替えて確認できます。
-                    </p>
-                  </div>
+                  )}
+
+                  <p className="text-[11px] text-[#6B635B] leading-relaxed">
+                    タイマー中は各助動詞の意味・縦書き活用表（基本形→未然→命令）・覚え方を表示します。
+                  </p>
                 </div>
               ) : (
                 <>
@@ -974,7 +1079,12 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   onClick={() =>
                     onStartJodoshiTimer(
                       filteredJodoshi,
-                      `助動詞 No.${Math.min(jodoshiStartId, jodoshiEndId)}〜${Math.max(jodoshiStartId, jodoshiEndId)}（${filteredJodoshi.length}語）`
+                      jodoshiSelectMode === 'individual'
+                        ? `個別選択（${filteredJodoshi.length}語）`
+                        : `助動詞 No.${Math.min(jodoshiStartId, jodoshiEndId)}〜${Math.max(
+                            jodoshiStartId,
+                            jodoshiEndId
+                          )}（${filteredJodoshi.length}語）`
                     )
                   }
                   disabled={!canStartStudy}
@@ -1039,7 +1149,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={onOpenTest}

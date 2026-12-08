@@ -16,63 +16,109 @@ export const CONJUGATION_ROWS: ConjugationRowDef[] = [
 ];
 
 /**
- * Renders a conjugation cell vertically.
- * When separated by '/', the LEFT of '/' renders vertically on the RIGHT half,
- * and the RIGHT of '/' renders vertically on the LEFT half.
- * Empty sides keep their 50% column track completely blank without collapsing.
+ * Convert ASCII parentheses to fullwidth for uniform vertical CJK bracket orientation,
+ * without mutating underlying stored data.
+ */
+function toVerticalGlyphText(raw: string): string {
+  return (raw || '')
+    .replace(/\(/g, '（')
+    .replace(/\)/g, '）')
+    .trim();
+}
+
+/**
+ * Split conjugation values into RIGHT and LEFT vertical columns:
+ * 1) '/' separated: left of '/' -> RIGHT track, right of '/' -> LEFT track (preserving blank side)
+ * 2) '〈...〉' alternate form (e.g. む〈ん〉, むず〈んず〉, けむ〈けん〉): base -> RIGHT track, 〈...〉 -> LEFT track
+ * Both sides enforce `wa-vertical-nowrap` so vertical text NEVER wraps mid-word.
+ */
+function splitConjugationSides(raw: string): {
+  isSplit: boolean;
+  rightText: string;
+  leftText: string;
+} {
+  const val = (raw || '').trim();
+  if (val.includes('/')) {
+    const slashIdx = val.indexOf('/');
+    return {
+      isSplit: true,
+      rightText: toVerticalGlyphText(val.slice(0, slashIdx)),
+      leftText: toVerticalGlyphText(val.slice(slashIdx + 1)),
+    };
+  }
+
+  const angleMatch = val.match(/^([^〈]+)(〈[^〉]+〉.*)$/);
+  if (angleMatch) {
+    return {
+      isSplit: true,
+      rightText: toVerticalGlyphText(angleMatch[1]),
+      leftText: toVerticalGlyphText(angleMatch[2]),
+    };
+  }
+
+  return {
+    isSplit: false,
+    rightText: toVerticalGlyphText(val),
+    leftText: '',
+  };
+}
+
+/**
+ * Renders a conjugation cell vertically without arbitrary mid-word line breaks.
+ * - '/' left side -> RIGHT column, '/' right side -> LEFT column (empty side kept blank)
+ * - '〈...〉' variant -> main form on RIGHT column, '〈...〉' on LEFT column
  */
 export const VerticalConjugationCell: React.FC<{
   value: string;
   compact?: boolean;
 }> = ({ value, compact = false }) => {
-  const hasSlash = value.includes('/');
-  if (!hasSlash) {
+  const { isSplit, rightText, leftText } = splitConjugationSides(value);
+  const singleTextCls = compact
+    ? 'text-[11px] sm:text-xs'
+    : 'text-[12px] sm:text-[13px]';
+  const splitTextCls = compact
+    ? 'text-[10px] sm:text-[11px]'
+    : 'text-[11px] sm:text-xs';
+
+  if (!isSplit) {
     return (
-      <div className="w-full h-full flex items-center justify-center">
+      <div className="w-full text-center py-0.5">
         <span
-          className={`wa-vertical-rl font-mincho font-semibold leading-none tracking-wide ${
-            compact ? 'text-xs sm:text-sm' : 'text-[13px] sm:text-sm'
-          }`}
+          className={`wa-vertical-nowrap inline-block font-mincho font-semibold leading-none tracking-normal align-middle ${singleTextCls}`}
         >
-          {value}
+          {rightText}
         </span>
       </div>
     );
   }
 
-  const slashIdx = value.indexOf('/');
-  const leftOfSlash = value.slice(0, slashIdx).trim(); // Visually placed on RIGHT
-  const rightOfSlash = value.slice(slashIdx + 1).trim(); // Visually placed on LEFT
-
   return (
-    <div className="wa-jodoshi-split-grid w-full h-full items-center gap-0.5">
-      <div className="flex items-center justify-center min-h-[2.4rem] min-w-[1.1rem]">
-        {rightOfSlash ? (
+    <div className="wa-jodoshi-split-grid w-full items-center gap-0.5 py-0.5">
+      {/* Visual LEFT track: right of '/' OR 〈...〉 */}
+      <div className="text-center min-w-[0.9rem]">
+        {leftText ? (
           <span
-            className={`wa-vertical-rl font-mincho font-semibold leading-none tracking-tight ${
-              compact ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-[13px]'
-            }`}
+            className={`wa-vertical-nowrap inline-block font-mincho font-semibold leading-none tracking-normal align-middle ${splitTextCls}`}
           >
-            {rightOfSlash}
+            {leftText}
           </span>
         ) : (
-          <span className="invisible select-none text-xs" aria-hidden="true">
+          <span className="invisible select-none text-[10px]" aria-hidden="true">
             あ
           </span>
         )}
       </div>
 
-      <div className="flex items-center justify-center min-h-[2.4rem] min-w-[1.1rem]">
-        {leftOfSlash ? (
+      {/* Visual RIGHT track: left of '/' OR main form before 〈...〉 */}
+      <div className="text-center min-w-[0.9rem]">
+        {rightText ? (
           <span
-            className={`wa-vertical-rl font-mincho font-semibold leading-none tracking-tight ${
-              compact ? 'text-[11px] sm:text-xs' : 'text-xs sm:text-[13px]'
-            }`}
+            className={`wa-vertical-nowrap inline-block font-mincho font-semibold leading-none tracking-normal align-middle ${splitTextCls}`}
           >
-            {leftOfSlash}
+            {rightText}
           </span>
         ) : (
-          <span className="invisible select-none text-xs" aria-hidden="true">
+          <span className="invisible select-none text-[10px]" aria-hidden="true">
             あ
           </span>
         )}
@@ -82,51 +128,49 @@ export const VerticalConjugationCell: React.FC<{
 };
 
 /**
- * Detail conjugation table ordered LEFT-TO-RIGHT:
- * 基本形 → 未然形 → 連用形 → 終止形 → 連体形 → 已然形 → 命令形
+ * Strictly VERTICAL conjugation table used across Detail Modal, Flashcard, and Timer:
+ * Top-to-bottom order: 基本形 → 未然形 → 連用形 → 終止形 → 連体形 → 已然形 → 命令形
+ * Labels sit on the right column, matching traditional vertical Japanese charts.
  */
-export const HorizontalConjugationTable: React.FC<{
+export const VerticalConjugationTable: React.FC<{
   entry: JodoshiEntry;
   compact?: boolean;
 }> = ({ entry, compact = false }) => {
+  const rowPad = compact ? 'py-1 px-1.5' : 'py-1.5 px-2';
+  const labelCls = compact ? 'text-[10px]' : 'text-[11px]';
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-center text-xs">
-        <thead>
-          <tr>
-            <th className="border border-[#BFB5A2] wa-jodoshi-rose py-1.5 px-2 font-mincho font-bold whitespace-nowrap">
-              基本形
-            </th>
-            {CONJUGATION_ROWS.map(r => (
-              <th
-                key={r.key}
-                className="border border-[#BFB5A2] bg-[#EAE2D0] dark:bg-[#2B241C] py-1.5 px-2 font-mincho font-bold whitespace-nowrap"
-              >
-                {r.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
+    <div className="inline-block w-full rounded-xl overflow-hidden border border-[#BFB5A2] dark:border-[#4A3F37] bg-[#FCF9F2] dark:bg-[#211C18]">
+      <table className="w-full border-collapse text-center" style={{ direction: 'ltr' }}>
         <tbody>
           <tr>
-            <td
-              className={`border border-[#BFB5A2] wa-jodoshi-rose p-2 align-middle ${
-                compact ? 'h-14' : 'h-16'
-              }`}
-            >
+            <td className={`border-b border-r border-[#BFB5A2] dark:border-[#4A3F37] wa-jodoshi-rose ${rowPad} align-middle`}>
               <VerticalConjugationCell value={entry.word} compact={compact} />
             </td>
-            {CONJUGATION_ROWS.map(r => (
+            <th
+              className={`border-b border-[#BFB5A2] dark:border-[#4A3F37] bg-[#E3D4CD] dark:bg-[#412826] ${rowPad} ${labelCls} font-mincho font-bold whitespace-nowrap w-14 align-middle`}
+            >
+              基本形
+            </th>
+          </tr>
+          {CONJUGATION_ROWS.map((r, idx) => (
+            <tr key={r.key}>
               <td
-                key={r.key}
-                className={`border border-[#BFB5A2] bg-[#FCF9F2] p-2 align-middle ${
-                  compact ? 'h-14' : 'h-16'
-                }`}
+                className={`${
+                  idx < CONJUGATION_ROWS.length - 1 ? 'border-b ' : ''
+                }border-r border-[#BFB5A2] dark:border-[#4A3F37] bg-[#FCF9F2] dark:bg-[#211C18] ${rowPad} align-middle`}
               >
                 <VerticalConjugationCell value={entry.conjugations[r.key]} compact={compact} />
               </td>
-            ))}
-          </tr>
+              <th
+                className={`${
+                  idx < CONJUGATION_ROWS.length - 1 ? 'border-b ' : ''
+                }border-[#BFB5A2] dark:border-[#4A3F37] bg-[#EAE2D0] dark:bg-[#2B241C] ${rowPad} ${labelCls} font-mincho font-bold whitespace-nowrap w-14 align-middle`}
+              >
+                {r.label}
+              </th>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
@@ -167,18 +211,26 @@ export const UnderlinedSentence: React.FC<{
 };
 
 /**
- * Renders every meaning strictly one per line with slightly larger legible typography.
+ * Renders every meaning strictly one per line with larger legible typography,
+ * per-meaning bold emphasis (isBold), optional per-meaning identification tip (tip),
+ * and optional per-meaning mnemonic (mnemonic).
  */
 export const JodoshiMeaningLines: React.FC<{
   meanings: JodoshiMeaningItem[];
   size?: 'sm' | 'md' | 'lg';
-}> = ({ meanings, size = 'md' }) => {
+  showTips?: boolean;
+  showMnemonics?: boolean;
+  boldOnly?: boolean;
+}> = ({ meanings, size = 'md', showTips = false, showMnemonics = true, boldOnly = false }) => {
+  const boldFiltered = meanings.filter(m => m.isBold);
+  const list = boldOnly && boldFiltered.length > 0 ? boldFiltered : meanings;
+
   const titleCls =
     size === 'lg'
-      ? 'text-base sm:text-lg font-bold'
+      ? 'text-base sm:text-lg'
       : size === 'sm'
-      ? 'text-xs sm:text-sm font-bold'
-      : 'text-sm sm:text-base font-bold';
+      ? 'text-xs sm:text-sm'
+      : 'text-sm sm:text-base';
   const glossCls =
     size === 'lg'
       ? 'text-xs sm:text-sm'
@@ -188,14 +240,49 @@ export const JodoshiMeaningLines: React.FC<{
 
   return (
     <div className="space-y-1.5 text-left">
-      {meanings.map((m, idx) => (
-        <div key={idx} className="leading-relaxed">
-          <span className={`${titleCls} text-[#8C2A1C]`}>
-            {m.number}
-            {m.label}
-          </span>
-          {m.gloss && (
-            <span className={`${glossCls} text-[#5C544B] ml-1`}>（{m.gloss}）</span>
+      {list.map((m, idx) => (
+        <div
+          key={idx}
+          className={`leading-relaxed ${
+            m.isBold
+              ? 'pl-2 border-l-[3px] border-[#B83B2A] bg-[#FDF2F0]/70 dark:bg-[#3A201E]/60 py-0.5 pr-1.5 rounded-r-md'
+              : ''
+          }`}
+        >
+          <div>
+            <span
+              className={`${titleCls} ${
+                m.isBold
+                  ? 'font-extrabold text-[#B83B2A] dark:text-[#FF9E8E]'
+                  : 'font-bold text-[#8C2A1C] dark:text-[#F09A8C]'
+              }`}
+            >
+              {m.number}
+              {m.label}
+            </span>
+            {m.gloss && (
+              <span
+                className={`${glossCls} ml-1 ${
+                  m.isBold
+                    ? 'font-semibold text-[#1F1B18] dark:text-[#F5EFE6]'
+                    : 'text-[#5C544B] dark:text-[#C5B9AB]'
+                }`}
+              >
+                （{m.gloss}）
+              </span>
+            )}
+          </div>
+          {showTips && m.tip && (
+            <div className="text-[11px] text-[#1E3F5A] dark:text-[#82B9E6] mt-0.5 leading-snug">
+              <span className="font-bold">見分け方：</span>
+              {m.tip}
+            </div>
+          )}
+          {showMnemonics && m.mnemonic && (
+            <div className="text-[11px] text-[#6E471B] dark:text-[#F5C686] bg-[#FBF4E6] dark:bg-[#352817] border border-[#E7D3B0] dark:border-[#5D4627] rounded-md px-2 py-0.5 mt-0.5 leading-snug">
+              <span className="font-bold">覚え方：</span>
+              {m.mnemonic}
+            </div>
           )}
         </div>
       ))}

@@ -10,9 +10,13 @@ import {
   stripMeaningMarkers,
 } from './meaning';
 
+export const DEFAULT_UNIFIED_SHEET_URL =
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vS3E2W2YbY7-fOGUYl3MXeSBlIJ3KW6gPHebXjHYYhYyb1a-f-JNboY6FAztlBqUTHv5hnV36-fZmUC/pubhtml';
+
 export const DEFAULT_GOOGLE_SHEET_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vS3E2W2YbY7-fOGUYl3MXeSBlIJ3KW6gPHebXjHYYhYyb1a-f-JNboY6FAztlBqUTHv5hnV36-fZmUC/pub?gid=0&single=true&output=csv';
 
+const UNIFIED_SHEET_URL_STORAGE_KEY = 'kobuntimer_unified_sheet_url_v1';
 const SHEET_URL_STORAGE_KEY = 'kobuntimer_custom_sheet_url_v2';
 const EDIT_SHEET_URL_STORAGE_KEY = 'kobuntimer_edit_sheet_url_v1';
 const SHEET_CACHE_KEY = 'kobuntimer_google_sheet_words_cache_v2';
@@ -99,7 +103,7 @@ export function saveEditSpreadsheetUrl(url: string): void {
  * Googleスプレッドシートの公開URL（/u/1/, /pubhtml, /edit 等）を
  * CSV取得用URLへ正規化する
  */
-export function normalizeGoogleSheetCsvUrl(inputUrl: string): string {
+export function normalizeGoogleSheetCsvUrl(inputUrl: string, defaultGid = '0'): string {
   const trimmed = (inputUrl || '').trim();
   if (!trimmed) return DEFAULT_GOOGLE_SHEET_URL;
 
@@ -113,6 +117,10 @@ export function normalizeGoogleSheetCsvUrl(inputUrl: string): string {
 
     if (u.pathname.endsWith('/pubhtml')) {
       u.pathname = u.pathname.replace(/\/pubhtml$/, '/pub');
+      if (!u.searchParams.get('gid') && defaultGid !== '') {
+        u.searchParams.set('gid', defaultGid);
+      }
+      u.searchParams.set('single', 'true');
       u.searchParams.set('output', 'csv');
       return u.toString();
     }
@@ -134,12 +142,195 @@ export function normalizeGoogleSheetCsvUrl(inputUrl: string): string {
   }
 }
 
+/**
+ * Normalize a user-supplied URL into a clean unified pubhtml index URL when applicable.
+ */
+export function normalizeUnifiedPubhtmlUrl(inputUrl: string): string {
+  const trimmed = (inputUrl || '').trim();
+  if (!trimmed) return DEFAULT_UNIFIED_SHEET_URL;
+
+  try {
+    const u = new URL(trimmed);
+    if (!u.hostname.includes('docs.google.com')) return trimmed;
+    u.pathname = u.pathname.replace(/\/spreadsheets\/u\/\d+\//, '/spreadsheets/');
+    if (u.pathname.endsWith('/pub')) {
+      u.pathname = u.pathname.replace(/\/pub$/, '/pubhtml');
+    }
+    if (u.pathname.endsWith('/pubhtml')) {
+      u.searchParams.delete('output');
+      u.searchParams.delete('single');
+      u.searchParams.delete('gid');
+      u.searchParams.delete('format');
+      return u.toString();
+    }
+    return trimmed;
+  } catch {
+    return trimmed;
+  }
+}
+
+export function buildPublishedTabCsvUrl(baseUrl: string, gid: string): string {
+  try {
+    const u = new URL(baseUrl.trim() || DEFAULT_UNIFIED_SHEET_URL);
+    u.pathname = u.pathname.replace(/\/spreadsheets\/u\/\d+\//, '/spreadsheets/');
+    if (u.pathname.endsWith('/pubhtml')) {
+      u.pathname = u.pathname.replace(/\/pubhtml$/, '/pub');
+    }
+    u.search = '';
+    u.searchParams.set('gid', gid);
+    u.searchParams.set('single', 'true');
+    u.searchParams.set('output', 'csv');
+    return u.toString();
+  } catch {
+    return DEFAULT_GOOGLE_SHEET_URL;
+  }
+}
+
+export interface DiscoveredSheetTabs {
+  baseUrl: string;
+  tabs: Array<{ name: string; gid: string; csvUrl: string }>;
+  wordsUrl: string;
+  jodoshiUrl: string;
+  examplesUrl: string | null;
+}
+
+function decodeJsStringLiteral(raw: string): string {
+  return raw
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\x([0-9a-fA-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\"/g, '"')
+    .replace(/\\\\/g, '\\');
+}
+
+/**
+ * Fetches a unified /pubhtml link and discovers all published tab names & GIDs
+ * (e.g. 古文単語帳 gid=0, 助動詞 gid=1759288610, 例文 gid=...).
+ */
+export async function discoverPublishedSheetTabs(
+  inputUrl?: string
+): Promise<DiscoveredSheetTabs> {
+  const normalizedBase = normalizeUnifiedPubhtmlUrl(inputUrl || getUnifiedSheetUrl());
+  const defaultWords = buildPublishedTabCsvUrl(normalizedBase, '0');
+  const defaultJodoshi = buildPublishedTabCsvUrl(normalizedBase, '1759288610');
+
+  if (!normalizedBase.includes('/pubhtml')) {
+    return {
+      baseUrl: normalizedBase,
+      tabs: [],
+      wordsUrl: normalizeGoogleSheetCsvUrl(normalizedBase, '0'),
+      jodoshiUrl: defaultJodoshi,
+      examplesUrl: null,
+    };
+  }
+
+  let htmlText = '';
+  const sep = normalizedBase.includes('?') ? '&' : '?';
+  const fetchUrl = `${normalizedBase}${sep}_ts=${Date.now()}`;
+
+  try {
+    const proxyRes = await fetch(`/api/sheet?url=${encodeURIComponent(fetchUrl)}`, {
+      method: 'GET',
+      cache: 'no-store',
+    });
+    if (proxyRes.ok) {
+      htmlText = await proxyRes.text();
+    }
+  } catch {
+    // ignore proxy fallback
+  }
+
+  if (!htmlText) {
+    try {
+      const res = await fetch(fetchUrl, { method: 'GET', cache: 'no-store' });
+      if (res.ok) {
+        htmlText = await res.text();
+      }
+    } catch {
+      // ignore direct fallback
+    }
+  }
+
+  const tabs: Array<{ name: string; gid: string; csvUrl: string }> = [];
+  const seenGid = new Set<string>();
+
+  if (htmlText) {
+    // Pattern 1: items.push({name: "...", pageUrl: "...", gid: "...", ...})
+    const pushRegex = /items\.push\(\{name:\s*"([^"]*)"[\s\S]*?gid:\s*"(\d+)"/g;
+    let match: RegExpExecArray | null;
+    while ((match = pushRegex.exec(htmlText)) !== null) {
+      const name = decodeJsStringLiteral(match[1]).trim();
+      const gid = match[2];
+      if (!seenGid.has(gid)) {
+        seenGid.add(gid);
+        tabs.push({ name, gid, csvUrl: buildPublishedTabCsvUrl(normalizedBase, gid) });
+      }
+    }
+
+    // Pattern 2 fallback: <li id="sheet-button-123"><a href="#">TabName</a></li>
+    if (tabs.length === 0) {
+      const btnRegex = /id="sheet-button-(\d+)"[^>]*>\s*<a[^>]*>([^<]+)<\/a>/g;
+      while ((match = btnRegex.exec(htmlText)) !== null) {
+        const gid = match[1];
+        const name = match[2].trim();
+        if (!seenGid.has(gid)) {
+          seenGid.add(gid);
+          tabs.push({ name, gid, csvUrl: buildPublishedTabCsvUrl(normalizedBase, gid) });
+        }
+      }
+    }
+  }
+
+  const wordsTab =
+    tabs.find(t => /単語|古文単語|kobun|words/i.test(t.name)) ||
+    tabs.find(t => t.gid === '0') ||
+    tabs[0];
+  const jodoshiTab =
+    tabs.find(t => /助動詞|jodoshi/i.test(t.name)) ||
+    tabs.find(t => t.gid === '1759288610');
+  const examplesTab = tabs.find(t => /例文|example/i.test(t.name));
+
+  return {
+    baseUrl: normalizedBase,
+    tabs,
+    wordsUrl: wordsTab?.csvUrl || defaultWords,
+    jodoshiUrl: jodoshiTab?.csvUrl || defaultJodoshi,
+    examplesUrl: examplesTab?.csvUrl || null,
+  };
+}
+
+export function getUnifiedSheetUrl(): string {
+  try {
+    const saved = localStorage.getItem(UNIFIED_SHEET_URL_STORAGE_KEY);
+    if (saved && saved.trim()) {
+      return normalizeUnifiedPubhtmlUrl(saved);
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_UNIFIED_SHEET_URL;
+}
+
+export function saveUnifiedSheetUrl(url: string): string {
+  const normalized = normalizeUnifiedPubhtmlUrl(url);
+  try {
+    localStorage.setItem(UNIFIED_SHEET_URL_STORAGE_KEY, normalized);
+    localStorage.setItem(SHEET_URL_STORAGE_KEY, buildPublishedTabCsvUrl(normalized, '0'));
+  } catch (e) {
+    console.warn('Failed to save unified sheet URL:', e);
+  }
+  return normalized;
+}
+
 export function getConfiguredSheetUrl(): string {
   try {
     purgeLegacySheetCaches();
+    const unified = localStorage.getItem(UNIFIED_SHEET_URL_STORAGE_KEY);
+    if (unified && unified.trim() && unified.includes('/pubhtml')) {
+      return normalizeGoogleSheetCsvUrl(unified, '0');
+    }
     const saved = localStorage.getItem(SHEET_URL_STORAGE_KEY);
     if (saved && saved.trim()) {
-      return normalizeGoogleSheetCsvUrl(saved);
+      return normalizeGoogleSheetCsvUrl(saved, '0');
     }
   } catch {
     // ignore
@@ -151,9 +342,14 @@ export function saveConfiguredSheetUrl(url: string): void {
   try {
     const trimmed = url.trim();
     if (!trimmed) {
+      localStorage.setItem(UNIFIED_SHEET_URL_STORAGE_KEY, DEFAULT_UNIFIED_SHEET_URL);
       localStorage.setItem(SHEET_URL_STORAGE_KEY, DEFAULT_GOOGLE_SHEET_URL);
     } else {
-      localStorage.setItem(SHEET_URL_STORAGE_KEY, normalizeGoogleSheetCsvUrl(trimmed));
+      if (trimmed.includes('/pubhtml')) {
+        saveUnifiedSheetUrl(trimmed);
+      } else {
+        localStorage.setItem(SHEET_URL_STORAGE_KEY, normalizeGoogleSheetCsvUrl(trimmed, '0'));
+      }
       // Also auto-save if user pasted an editable /d/<id>/edit URL
       if (extractSpreadsheetId(trimmed) && !getEditSpreadsheetUrl()) {
         saveEditSpreadsheetUrl(trimmed);

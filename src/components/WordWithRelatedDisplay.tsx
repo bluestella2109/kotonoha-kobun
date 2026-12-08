@@ -125,14 +125,22 @@ export const WordWithRelatedDisplay: React.FC<WordWithRelatedDisplayProps> = ({
 
   // Horizontal side-by-side columns: Main Word on the Left, Related / Derived Words on the Right with identical layout
   const totalCols = 1 + related.length;
+  const colMinWidth =
+    size === 'sm'
+      ? '112px'
+      : size === 'md'
+      ? '125px'
+      : totalCols >= 3
+      ? '145px'
+      : '135px';
   const gridStyle: React.CSSProperties = {
-    gridTemplateColumns: `repeat(${totalCols}, minmax(${totalCols >= 3 ? '155px' : '135px'}, 1fr))`,
+    gridTemplateColumns: `repeat(${totalCols}, minmax(${colMinWidth}, 1fr))`,
   };
 
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full min-w-0 max-w-full overflow-x-auto">
       <div
-        className="grid divide-x divide-[#D4CBB8] items-stretch w-full"
+        className="grid divide-x divide-[#D4CBB8] items-stretch w-full min-w-0"
         style={gridStyle}
       >
         {/* Column 1: Main Word */}

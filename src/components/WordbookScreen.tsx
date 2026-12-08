@@ -418,8 +418,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="単語・漢字・品詞・意味・番号で検索..."
-              style={{ width: '400px', maxWidth: '100%' }}
-              className="h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg pl-9 pr-8 text-xs sm:text-sm text-[#1F1B18] placeholder-[#8C8378] focus:outline-none focus:border-[#1E3F5A] transition-colors"
+              className="w-full md:w-72 lg:w-96 max-w-full h-10 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg pl-9 pr-8 text-xs sm:text-sm text-[#1F1B18] placeholder-[#8C8378] focus:outline-none focus:border-[#1E3F5A] transition-colors"
             />
             {searchQuery && (
               <button
@@ -702,7 +701,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                               ? {
                                   gridTemplateColumns: `repeat(${
                                     1 + item.relatedForms.length
-                                  }, minmax(175px, 1fr))`,
+                                  }, minmax(155px, 1fr))`,
                                 }
                               : undefined
                           }
@@ -835,8 +834,12 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               return (
                 <div
                   key={item.id}
-                  className={`p-3.5 rounded-xl border transition-colors flex flex-col justify-between gap-2.5 ${
-                    hasRelated ? 'sm:col-span-2' : ''
+                  className={`p-3.5 rounded-xl border transition-colors flex flex-col justify-between gap-2.5 min-w-0 ${
+                    item.relatedForms && item.relatedForms.length >= 2
+                      ? 'sm:col-span-2 lg:col-span-3'
+                      : hasRelated
+                      ? 'sm:col-span-2'
+                      : ''
                   } ${
                     isSelected
                       ? 'bg-[#FDF8F6] border-[#B83B2A] shadow-xs'

@@ -81,6 +81,7 @@ interface HomeScreenProps {
   onOpenNickname: () => void;
   onOpenWordbook: () => void;
   onOpenJodoshi: () => void;
+  jodoshiEntries?: JodoshiEntry[];
   onStartJodoshiTimer?: (entries: JodoshiEntry[], label: string) => void;
   onOpenAdmin: () => void;
   isSyncingSheet?: boolean;
@@ -104,6 +105,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenNickname,
   onOpenWordbook,
   onOpenJodoshi,
+  jodoshiEntries = JODOSHI_ENTRIES,
   onStartJodoshiTimer,
   onOpenAdmin,
   isSyncingSheet,
@@ -324,10 +326,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         ...(onStartJodoshiTimer
                           ? [
                               {
-                                label: '助動詞タイマー稽古（全28語）',
+                                label: `助動詞タイマー稽古（全${jodoshiEntries.length}語）`,
                                 icon: ScrollText,
                                 onClick: () =>
-                                  onStartJodoshiTimer(JODOSHI_ENTRIES, '全28語（1〜28）'),
+                                  onStartJodoshiTimer(
+                                    jodoshiEntries,
+                                    `全${jodoshiEntries.length}語（1〜${jodoshiEntries.length}）`
+                                  ),
                               },
                             ]
                           : []),
@@ -797,7 +802,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
 
             {/* Learned Words + Combo Stats & Next Rank Progress */}
-            <div className="lg:w-[420px] space-y-3">
+            <div className="w-full min-w-0 lg:w-[420px] space-y-3">
               <div className="grid grid-cols-3 gap-2">
                 <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#E5DEC9]">
                   <div className="text-[10px] text-[#6B635B]">学習した語数</div>

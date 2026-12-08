@@ -22,9 +22,8 @@ import {
   toggleJodoshiReview,
 } from '../data/jodoshiData';
 import {
-  HorizontalConjugationTable,
+  VerticalConjugationTable,
   JodoshiMeaningLines,
-  UnderlinedSentence,
 } from './JodoshiSharedViews';
 import { formatWordTimer, formatTotalTime } from '../utils/timer';
 import { playAlertSound } from '../utils/audio';
@@ -760,26 +759,26 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 </div>
               </div>
             ) : isJodoshiMode && currentJodoshi ? (
-              /* Dedicated Auxiliary Verb Card inside Timer Screen */
-              <div className="w-full wa-card rounded-xl px-4 py-3 sm:px-6 sm:py-4 flex flex-col items-center text-center max-h-[58dvh] sm:max-h-[64dvh] overflow-y-auto space-y-3">
-                <div className="w-full flex items-center justify-between pb-1.5 border-b border-[#E5DEC9] text-xs text-[#5C544B] shrink-0">
-                  <div className="flex items-center gap-2 font-mono tabular-nums">
+              /* Dedicated Auxiliary Verb Card inside Timer Screen (Essential-only layout + Vertical Table) */
+              <div className="w-full wa-card rounded-xl px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col items-center text-center max-h-[58dvh] sm:max-h-[64dvh] overflow-y-auto space-y-2.5">
+                <div className="w-full flex items-center justify-between gap-2 pb-1.5 border-b border-[#E5DEC9] text-[11px] text-[#5C544B] shrink-0">
+                  <div className="flex items-center gap-1.5 font-mono tabular-nums flex-wrap">
                     <span className="font-semibold text-[#1F1B18]">No. {currentJodoshi.id}</span>
                     <span aria-hidden="true">｜</span>
-                    <span className="px-2 py-0.5 rounded bg-[#EAE2D0] text-[#1F1B18] font-bold">
+                    <span className="px-1.5 py-0.5 rounded bg-[#EAE2D0] text-[#1F1B18] font-bold">
                       {currentJodoshi.connectionGroup}接続
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] font-bold">
+                    <span className="px-1.5 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] font-bold">
                       {currentJodoshi.conjugationType}
                     </span>
                   </div>
                 </div>
 
-                <div className="py-1 space-y-1">
-                  <h2 className="font-mincho text-4xl sm:text-5xl font-bold text-[#1F1B18] tracking-wide">
+                <div className="py-0.5 space-y-0.5 shrink-0">
+                  <h2 className="font-mincho text-3xl sm:text-4xl font-bold text-[#1F1B18] tracking-wide">
                     {currentJodoshi.word}
                   </h2>
-                  <p className="text-xs text-[#5C544B]">
+                  <p className="text-[11px] text-[#5C544B]">
                     接続：{currentJodoshi.connectionDetail}
                   </p>
                 </div>
@@ -790,7 +789,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => setIsManualMeaningRevealed(true)}
-                        className="w-full py-5 px-4 rounded-xl border border-dashed border-[#CFC5B0] bg-[#F5F0E6]/70 hover:bg-[#EFE8D8] text-xs sm:text-sm font-semibold text-[#5C544B] cursor-pointer transition-colors"
+                        className="w-full py-4 px-4 rounded-xl border border-dashed border-[#CFC5B0] bg-[#F5F0E6]/70 hover:bg-[#EFE8D8] text-xs sm:text-sm font-semibold text-[#5C544B] cursor-pointer transition-colors"
                       >
                         {settings.meaningTimingMode === 'after_delay'
                           ? '意味・活用を想起中（タップで即時表示）'
@@ -799,37 +798,37 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                               1,
                               Math.round(wordTimeRemaining - (settings.meaningDelaySeconds || 2))
                             )}秒で意味・活用を表示`
-                          : 'タップして意味・活用・例文を表示'}
+                          : 'タップして意味・活用を表示'}
                       </button>
                     ) : (
-                      <div className="space-y-3 text-left animate-tanzaku-unfold">
-                        <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                          <JodoshiMeaningLines meanings={currentJodoshi.meanings} size="md" />
+                      <div
+                        className={`grid gap-2.5 text-left items-start animate-tanzaku-unfold ${
+                          settings.showConjugation !== false
+                            ? 'grid-cols-1 sm:grid-cols-[1fr_185px]'
+                            : 'grid-cols-1'
+                        }`}
+                      >
+                        <div className="space-y-2 min-w-0">
+                          <div className="p-2.5 rounded-xl bg-[#F5F0E6] dark:bg-[#2A231E] border border-[#E5DEC9] dark:border-[#4A3F37]">
+                            <JodoshiMeaningLines
+                              meanings={currentJodoshi.meanings}
+                              size="sm"
+                              showMnemonics={settings.showNotes !== false}
+                              boldOnly={boldOnly}
+                            />
+                          </div>
+
+                          {settings.showNotes !== false && currentJodoshi.mnemonic && (
+                            <div className="p-2 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] text-[11px] text-[#6B4A12] dark:text-[#EBB862] leading-snug">
+                              <strong>覚え方：</strong>
+                              {currentJodoshi.mnemonic}
+                            </div>
+                          )}
                         </div>
 
                         {settings.showConjugation !== false && (
-                          <HorizontalConjugationTable entry={currentJodoshi} compact />
-                        )}
-
-                        {currentJodoshi.examples[0] && (
-                          <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#DDD4C0] space-y-1 text-xs">
-                            <div className="font-mincho text-sm font-bold text-[#1F1B18]">
-                              <UnderlinedSentence
-                                sentence={currentJodoshi.examples[0].sentence}
-                                underlineText={currentJodoshi.examples[0].underlineText}
-                                underlineIndex={currentJodoshi.examples[0].underlineIndex}
-                              />
-                            </div>
-                            <div className="text-[11px] text-[#5C544B]">
-                              訳：{currentJodoshi.examples[0].translation}
-                            </div>
-                          </div>
-                        )}
-
-                        {settings.showNotes !== false && (
-                          <div className="p-2.5 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] text-[11px] text-[#6B4A12] dark:text-[#EBB862] leading-relaxed">
-                            <strong>覚え方：</strong>
-                            {currentJodoshi.mnemonic}
+                          <div className="w-full max-w-[200px] mx-auto sm:mx-0">
+                            <VerticalConjugationTable entry={currentJodoshi} compact />
                           </div>
                         )}
                       </div>

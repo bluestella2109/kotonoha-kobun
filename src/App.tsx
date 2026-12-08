@@ -23,6 +23,10 @@ import {
   saveConfiguredSheetUrl,
   clearSheetCache,
   DEFAULT_GOOGLE_SHEET_URL,
+  DEFAULT_UNIFIED_SHEET_URL,
+  getUnifiedSheetUrl,
+  saveUnifiedSheetUrl,
+  discoverPublishedSheetTabs,
 } from './utils/googleSheets';
 import {
   initGoogleAuth,
@@ -59,6 +63,41 @@ import { WordOverridePatch } from './components/AdminDebugPanel';
 import { WordbookScreen } from './components/WordbookScreen';
 import { JodoshiScreen } from './components/JodoshiScreen';
 import { JodoshiEntry } from './data/jodoshiData';
+import {
+  DEFAULT_JODOSHI_SHEET_URL,
+  JodoshiOverrideMap,
+  JodoshiExampleRecord,
+  getConfiguredJodoshiSheetUrl,
+  saveConfiguredJodoshiSheetUrl,
+  getJodoshiGasUrl,
+  saveJodoshiGasUrl,
+  getInitialJodoshiEntries,
+  getLastJodoshiSyncTimestamp,
+  cacheJodoshiEntries,
+  fetchRealtimeJodoshiSheet,
+  fetchRealtimeJodoshiExamplesSheet,
+  fetchJodoshiFromGas,
+  fetchJodoshiExamplesFromGas,
+  upsertJodoshiViaGas,
+  deleteJodoshiViaGas,
+  upsertJodoshiExampleViaGas,
+  deleteJodoshiExampleViaGas,
+  getJodoshiOverrides,
+  saveJodoshiOverride,
+  removeJodoshiOverride,
+  getAddedJodoshi,
+  saveAddedJodoshi,
+  removeAddedJodoshi,
+  applyJodoshiOverrides,
+  getCachedJodoshiExamples,
+  cacheJodoshiExamples,
+  getCustomJodoshiExamples,
+  saveCustomJodoshiExample,
+  removeCustomJodoshiExample,
+  getDeletedJodoshiExampleIds,
+  markJodoshiExampleDeleted,
+  mergeExamplesIntoJodoshiEntries,
+} from './utils/jodoshiSheets';
 import { SheetWriteConfirmModal } from './components/SheetWriteConfirmModal';
 import { WaAmbientBackdrop, WaTouchRippleLayer } from './components/JapaneseDecorations';
 import { SavedWordSet, resolveWordSetWords } from './utils/wordSets';
@@ -156,6 +195,39 @@ export default function App() {
   const [lastSyncedTime, setLastSyncedTime] = useState<number | null>(() => getLastSyncTimestamp());
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
+  const [unifiedSheetUrl, setUnifiedSheetUrl] = useState<string>(() => getUnifiedSheetUrl());
+  const [discoveredTabs, setDiscoveredTabs] = useState<{
+    wordsUrl: string;
+    jodoshiUrl: string;
+    examplesUrl: string | null;
+  } | null>(null);
+
+  // Jodoshi Sheet & GAS Sync State
+  const [jodoshiOverrides, setJodoshiOverrides] = useState<JodoshiOverrideMap>(() =>
+    getJodoshiOverrides()
+  );
+  const [addedJodoshi, setAddedJodoshi] = useState<JodoshiEntry[]>(() => getAddedJodoshi());
+  const [jodoshiGasUrl, setJodoshiGasUrl] = useState<string>(() => getJodoshiGasUrl());
+  const [jodoshiSheetUrl, setJodoshiSheetUrl] = useState<string>(() =>
+    getConfiguredJodoshiSheetUrl()
+  );
+  const [sheetJodoshi, setSheetJodoshi] = useState<JodoshiEntry[]>(() =>
+    getInitialJodoshiEntries()
+  );
+  const [sheetExamples, setSheetExamples] = useState<JodoshiExampleRecord[]>(() =>
+    getCachedJodoshiExamples()
+  );
+  const [customExamples, setCustomExamples] = useState<JodoshiExampleRecord[]>(() =>
+    getCustomJodoshiExamples()
+  );
+  const [deletedExampleIds, setDeletedExampleIds] = useState<string[]>(() =>
+    getDeletedJodoshiExampleIds()
+  );
+  const [isSyncingJodoshi, setIsSyncingJodoshi] = useState(false);
+  const [lastJodoshiSyncedTime, setLastJodoshiSyncedTime] = useState<number | null>(() =>
+    getLastJodoshiSyncTimestamp()
+  );
+
   // Google Auth & Sheets Write-back fallback states
   const [isGoogleAuthenticated, setIsGoogleAuthenticated] = useState<boolean>(() =>
     Boolean(getGoogleAccessToken())
@@ -223,6 +295,17 @@ export default function App() {
   const handleSaveGasUrl = useCallback((url: string) => {
     saveGasWebAppUrl(url);
     setGasUrl(url.trim());
+  }, []);
+
+  const handleSaveJodoshiGasUrl = useCallback((url: string) => {
+    saveJodoshiGasUrl(url);
+    setJodoshiGasUrl(url.trim());
+  }, []);
+
+  const handleSaveJodoshiSheetUrl = useCallback((url: string) => {
+    const trimmed = url.trim() || DEFAULT_JODOSHI_SHEET_URL;
+    saveConfiguredJodoshiSheetUrl(trimmed);
+    setJodoshiSheetUrl(trimmed);
   }, []);
 
   const syncWordsToServer = useCallback(async (csvText: string) => {
@@ -301,8 +384,23 @@ export default function App() {
         }
       }
 
-      // Priority 3: Published Sheet CSV
-      if (!activeUrl) {
+      // Priority 3: Published Sheet CSV (via Unified pubhtml tab discovery when configured)
+      let csvSourceUrl = activeUrl;
+      if (!overrideUrl && unifiedSheetUrl.trim()) {
+        try {
+          const tabs = await discoverPublishedSheetTabs(unifiedSheetUrl);
+          setDiscoveredTabs({
+            wordsUrl: tabs.wordsUrl,
+            jodoshiUrl: tabs.jodoshiUrl,
+            examplesUrl: tabs.examplesUrl,
+          });
+          if (tabs.wordsUrl) csvSourceUrl = tabs.wordsUrl;
+        } catch {
+          // keep fallback activeUrl
+        }
+      }
+
+      if (!csvSourceUrl) {
         const bundled = getKobunWords();
         setSheetWords(bundled);
         setRawCsvText(getLatestRawCsvText());
@@ -314,7 +412,7 @@ export default function App() {
       }
 
       try {
-        const result = await fetchRealtimeGoogleSheetWords(activeUrl);
+        const result = await fetchRealtimeGoogleSheetWords(csvSourceUrl);
         const changed = result.csvText !== lastSyncedCsvRef.current;
 
         if (changed || lastSyncedCountRef.current !== result.words.length) {
@@ -341,7 +439,7 @@ export default function App() {
         }
       }
     },
-    [gasUrl, sheetUrl, editSheetUrl]
+    [gasUrl, sheetUrl, editSheetUrl, unifiedSheetUrl]
   );
 
   // Initial sync on mount & whenever sheetUrl/gasUrl changes
@@ -375,6 +473,142 @@ export default function App() {
     };
   }, [gasUrl, sheetUrl, handleSyncSheet]);
 
+  const handleSyncJodoshi = useCallback(
+    async (isManual = true, overrideUrl?: string) => {
+      const effectiveGas = (jodoshiGasUrl || gasUrl || '').trim();
+      const activeUrl = (
+        overrideUrl ??
+        jodoshiSheetUrl ??
+        DEFAULT_JODOSHI_SHEET_URL
+      ).trim();
+
+      if (!overrideUrl && isValidGasWebAppUrl(effectiveGas)) {
+        if (isManual) setIsSyncingJodoshi(true);
+        try {
+          const [gasRes, exGasRes] = await Promise.all([
+            fetchJodoshiFromGas(effectiveGas),
+            fetchJodoshiExamplesFromGas(effectiveGas).catch(() => ({
+              examples: [] as JodoshiExampleRecord[],
+              timestamp: Date.now(),
+              supported: false,
+            })),
+          ]);
+          if (exGasRes.supported && exGasRes.examples.length > 0) {
+            setSheetExamples(exGasRes.examples);
+          }
+          if (gasRes.supported && gasRes.entries.length > 0) {
+            setSheetJodoshi(gasRes.entries);
+            setLastJodoshiSyncedTime(gasRes.timestamp);
+            if (!exGasRes.supported && unifiedSheetUrl.trim()) {
+              try {
+                const tabs = await discoverPublishedSheetTabs(unifiedSheetUrl);
+                setDiscoveredTabs({
+                  wordsUrl: tabs.wordsUrl,
+                  jodoshiUrl: tabs.jodoshiUrl,
+                  examplesUrl: tabs.examplesUrl,
+                });
+                if (tabs.examplesUrl) {
+                  const exCsv = await fetchRealtimeJodoshiExamplesSheet(tabs.examplesUrl);
+                  if (exCsv.examples.length > 0) setSheetExamples(exCsv.examples);
+                }
+              } catch {
+                // optional examples tab
+              }
+            }
+            if (isManual) {
+              setSyncFeedback(
+                `GAS連携から助動詞 ${gasRes.entries.length} 件を同期しました。`
+              );
+              setTimeout(() => setSyncFeedback(null), 3500);
+            }
+            if (isManual) setIsSyncingJodoshi(false);
+            return;
+          }
+        } catch (err) {
+          console.warn('Jodoshi GAS read skipped, falling back to published CSV:', err);
+        }
+      }
+
+      let targetJodoshiCsv = activeUrl;
+      let targetExamplesCsv: string | null = null;
+      if (!overrideUrl && unifiedSheetUrl.trim()) {
+        try {
+          const tabs = await discoverPublishedSheetTabs(unifiedSheetUrl);
+          setDiscoveredTabs({
+            wordsUrl: tabs.wordsUrl,
+            jodoshiUrl: tabs.jodoshiUrl,
+            examplesUrl: tabs.examplesUrl,
+          });
+          if (tabs.jodoshiUrl) targetJodoshiCsv = tabs.jodoshiUrl;
+          targetExamplesCsv = tabs.examplesUrl;
+        } catch {
+          // keep fallback activeUrl
+        }
+      }
+
+      if (!targetJodoshiCsv) {
+        if (isManual) setIsSyncingJodoshi(false);
+        return;
+      }
+
+      if (isManual) setIsSyncingJodoshi(true);
+      try {
+        const [res, exRes] = await Promise.all([
+          fetchRealtimeJodoshiSheet(targetJodoshiCsv),
+          targetExamplesCsv
+            ? fetchRealtimeJodoshiExamplesSheet(targetExamplesCsv).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        setSheetJodoshi(res.entries);
+        setLastJodoshiSyncedTime(res.timestamp);
+        if (exRes && exRes.examples.length > 0) {
+          setSheetExamples(exRes.examples);
+        }
+        if (isManual) {
+          setSyncFeedback(
+            `助動詞スプレッドシートから最新 ${res.entries.length} 件を取得しました。`
+          );
+          setTimeout(() => setSyncFeedback(null), 3500);
+        }
+      } catch (err) {
+        console.warn('Jodoshi spreadsheet fetch error:', err);
+        if (isManual) {
+          setSyncFeedback('助動詞スプレッドシートの取得に失敗しました。現在のデータを使用します。');
+          setTimeout(() => setSyncFeedback(null), 4000);
+        }
+      } finally {
+        if (isManual) setIsSyncingJodoshi(false);
+      }
+    },
+    [jodoshiGasUrl, gasUrl, jodoshiSheetUrl, unifiedSheetUrl]
+  );
+
+  useEffect(() => {
+    void handleSyncJodoshi(false);
+  }, [handleSyncJodoshi]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void handleSyncJodoshi(false);
+      }
+    }, POLL_INTERVAL_MS);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      void handleSyncJodoshi(false);
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [handleSyncJodoshi]);
+
   const handleSaveSheetUrl = useCallback((url: string) => {
     const trimmed = url.trim() || DEFAULT_GOOGLE_SHEET_URL;
     saveConfiguredSheetUrl(trimmed);
@@ -383,6 +617,31 @@ export default function App() {
       setEditSheetUrl(getEditSpreadsheetUrl());
     }
     clearSheetCache();
+  }, []);
+
+  const handleSaveUnifiedSheetUrl = useCallback(async (url: string) => {
+    const trimmed = url.trim() || DEFAULT_UNIFIED_SHEET_URL;
+    saveUnifiedSheetUrl(trimmed);
+    setUnifiedSheetUrl(trimmed);
+    clearSheetCache();
+    try {
+      const tabs = await discoverPublishedSheetTabs(trimmed);
+      setDiscoveredTabs({
+        wordsUrl: tabs.wordsUrl,
+        jodoshiUrl: tabs.jodoshiUrl,
+        examplesUrl: tabs.examplesUrl,
+      });
+      if (tabs.wordsUrl) {
+        saveConfiguredSheetUrl(tabs.wordsUrl);
+        setSheetUrl(tabs.wordsUrl);
+      }
+      if (tabs.jodoshiUrl) {
+        saveConfiguredJodoshiSheetUrl(tabs.jodoshiUrl);
+        setJodoshiSheetUrl(tabs.jodoshiUrl);
+      }
+    } catch {
+      // ignore discovery error
+    }
   }, []);
 
   const handleOpenSettings = useCallback((tab: SettingsTabId = 'display') => {
@@ -453,6 +712,16 @@ export default function App() {
     }
     return applyWordOverrides(base, wordOverrides, addedWords);
   }, [settings.customCsvText, sheetWords, wordOverrides, addedWords]);
+
+  const masterJodoshi: JodoshiEntry[] = useMemo(() => {
+    const base = applyJodoshiOverrides(sheetJodoshi, jodoshiOverrides, addedJodoshi);
+    return mergeExamplesIntoJodoshiEntries(
+      base,
+      sheetExamples,
+      customExamples,
+      deletedExampleIds
+    );
+  }, [sheetJodoshi, jodoshiOverrides, addedJodoshi, sheetExamples, customExamples, deletedExampleIds]);
 
   const getCurrentBaseWords = useCallback((): WordItem[] => {
     if (settings.customCsvText && settings.customCsvText.trim()) {
@@ -714,6 +983,170 @@ export default function App() {
     setAddedWords([]);
     fetch('/api/words/reset', { method: 'POST' }).catch(() => {});
   }, []);
+
+  const pushJodoshiToGas = useCallback(
+    async (entry: JodoshiEntry): Promise<{ gasSynced: boolean; error?: string }> => {
+      const targetGas = (jodoshiGasUrl || gasUrl || '').trim();
+      if (!isValidGasWebAppUrl(targetGas)) {
+        return { gasSynced: false };
+      }
+      try {
+        await upsertJodoshiViaGas(targetGas, entry);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '通信エラー';
+        setSyncFeedback(`助動詞GAS書込に失敗したため端末内に一時保存しました（${msg}）`);
+        setTimeout(() => setSyncFeedback(null), 5000);
+        return { gasSynced: false, error: msg };
+      }
+
+      const cleanEntry: JodoshiEntry = {
+        ...entry,
+        isCustomAdded: false,
+        isCustomEdited: false,
+      };
+      setSheetJodoshi(prev => {
+        const exists = prev.some(e => e.id === cleanEntry.id);
+        const updated = exists
+          ? prev.map(e => (e.id === cleanEntry.id ? cleanEntry : e))
+          : [...prev, cleanEntry].sort((a, b) => a.id - b.id);
+        cacheJodoshiEntries(updated);
+        return updated;
+      });
+      const nextOv = removeJodoshiOverride(entry.id);
+      const nextAdd = removeAddedJodoshi(entry.id);
+      setJodoshiOverrides({ ...nextOv });
+      setAddedJodoshi([...nextAdd]);
+      setLastJodoshiSyncedTime(Date.now());
+
+      try {
+        const fresh = await fetchJodoshiFromGas(targetGas);
+        if (fresh.supported && fresh.entries.length > 0) {
+          setSheetJodoshi(fresh.entries);
+          setLastJodoshiSyncedTime(fresh.timestamp);
+        }
+      } catch {
+        // ignore transient refresh failure after successful write
+      }
+      return { gasSynced: true };
+    },
+    [jodoshiGasUrl, gasUrl]
+  );
+
+  const handleAddJodoshi = useCallback(
+    async (
+      entry: JodoshiEntry
+    ): Promise<{ ok: boolean; gasSynced: boolean; error?: string }> => {
+      const updated = saveAddedJodoshi(entry);
+      setAddedJodoshi([...updated]);
+      const res = await pushJodoshiToGas(entry);
+      return { ok: true, gasSynced: res.gasSynced, error: res.error };
+    },
+    [pushJodoshiToGas]
+  );
+
+  const handleSaveJodoshiOverride = useCallback(
+    async (
+      id: number,
+      entry: JodoshiEntry
+    ): Promise<{ ok: boolean; gasSynced: boolean; error?: string }> => {
+      const updated = saveJodoshiOverride(id, entry);
+      setJodoshiOverrides({ ...updated });
+      const res = await pushJodoshiToGas({ ...entry, id });
+      return { ok: true, gasSynced: res.gasSynced, error: res.error };
+    },
+    [pushJodoshiToGas]
+  );
+
+  const handleDeleteJodoshi = useCallback(
+    async (id: number) => {
+      const nextOv = removeJodoshiOverride(id);
+      const nextAdd = removeAddedJodoshi(id);
+      setJodoshiOverrides({ ...nextOv });
+      setAddedJodoshi([...nextAdd]);
+
+      const targetGas = (jodoshiGasUrl || gasUrl || '').trim();
+      if (isValidGasWebAppUrl(targetGas)) {
+        try {
+          await deleteJodoshiViaGas(targetGas, id);
+          const fresh = await fetchJodoshiFromGas(targetGas);
+          if (fresh.supported) {
+            setSheetJodoshi(fresh.entries);
+            setLastJodoshiSyncedTime(fresh.timestamp);
+            return;
+          }
+        } catch (err) {
+          console.warn('Jodoshi GAS delete failed:', err);
+        }
+      }
+
+      setSheetJodoshi(prev => {
+        const filtered = prev.filter(e => e.id !== id);
+        cacheJodoshiEntries(filtered);
+        return filtered;
+      });
+    },
+    [jodoshiGasUrl, gasUrl]
+  );
+
+  const handleSaveJodoshiExample = useCallback(
+    async (
+      record: JodoshiExampleRecord
+    ): Promise<{ ok: boolean; gasSynced: boolean; error?: string }> => {
+      const nextCustom = saveCustomJodoshiExample(record);
+      setCustomExamples([...nextCustom]);
+      setDeletedExampleIds(getDeletedJodoshiExampleIds());
+
+      const targetGas = (jodoshiGasUrl || gasUrl || '').trim();
+      if (!isValidGasWebAppUrl(targetGas)) {
+        return { ok: true, gasSynced: false };
+      }
+
+      try {
+        await upsertJodoshiExampleViaGas(targetGas, record);
+        setSheetExamples(prev => {
+          const exists = prev.some(x => x.id === record.id);
+          const next = exists
+            ? prev.map(x => (x.id === record.id ? record : x))
+            : [...prev, record];
+          cacheJodoshiExamples(next);
+          return next;
+        });
+        return { ok: true, gasSynced: true };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '例文のGAS同期に失敗しました。';
+        setSyncFeedback(`例文を端末に保存しました（GAS同期未完了：${msg}）`);
+        setTimeout(() => setSyncFeedback(null), 4500);
+        return { ok: true, gasSynced: false, error: msg };
+      }
+    },
+    [jodoshiGasUrl, gasUrl]
+  );
+
+  const handleDeleteJodoshiExample = useCallback(
+    async (exampleId: string): Promise<{ ok: boolean; gasSynced: boolean }> => {
+      const nextCustom = removeCustomJodoshiExample(exampleId);
+      const nextDeleted = markJodoshiExampleDeleted(exampleId);
+      setCustomExamples([...nextCustom]);
+      setDeletedExampleIds([...nextDeleted]);
+      setSheetExamples(prev => {
+        const filtered = prev.filter(x => x.id !== exampleId);
+        cacheJodoshiExamples(filtered);
+        return filtered;
+      });
+
+      const targetGas = (jodoshiGasUrl || gasUrl || '').trim();
+      if (!isValidGasWebAppUrl(targetGas)) {
+        return { ok: true, gasSynced: false };
+      }
+      try {
+        await deleteJodoshiExampleViaGas(targetGas, exampleId);
+        return { ok: true, gasSynced: true };
+      } catch {
+        return { ok: true, gasSynced: false };
+      }
+    },
+    [jodoshiGasUrl, gasUrl]
+  );
 
   const maxWordId = useMemo(
     () => (masterWords.length > 0 ? Math.max(...masterWords.map(w => w.id)) : 0),
@@ -1008,6 +1441,7 @@ export default function App() {
         <HomeScreen
           settings={settings}
           words={masterWords}
+          jodoshiEntries={masterJodoshi}
           activeWordSetId={activeWordSetId}
           onApplyWordSet={handleApplyWordSet}
           onOpenConsole={() => setView('console')}
@@ -1033,6 +1467,7 @@ export default function App() {
         <StudyConsolePage
           settings={settings}
           words={masterWords}
+          jodoshiEntries={masterJodoshi}
           activeWordSetId={activeWordSetId}
           onApplyWordSet={handleApplyWordSet}
           onBackToHome={() => setView('home')}
@@ -1110,10 +1545,13 @@ export default function App() {
 
       {view === 'jodoshi' && (
         <JodoshiScreen
+          entries={masterJodoshi}
           settings={settings}
           onBackToHome={() => setView('home')}
           onOpenWordbook={handleOpenWordbook}
           onStartJodoshiTimer={handleStartJodoshiTimer}
+          isSyncingJodoshi={isSyncingJodoshi}
+          onSyncJodoshi={() => handleSyncJodoshi(true)}
         />
       )}
 
@@ -1158,6 +1596,22 @@ export default function App() {
           onSignInGoogle={handleSignInGoogle}
           onSignOutGoogle={handleSignOutGoogle}
           onSaveEditSheetUrl={handleSaveEditSheetUrl}
+          masterJodoshi={masterJodoshi}
+          jodoshiGasUrl={jodoshiGasUrl}
+          onSaveJodoshiGasUrl={handleSaveJodoshiGasUrl}
+          jodoshiSheetUrl={jodoshiSheetUrl}
+          onSaveJodoshiSheetUrl={handleSaveJodoshiSheetUrl}
+          onSyncJodoshi={() => handleSyncJodoshi(true)}
+          isSyncingJodoshi={isSyncingJodoshi}
+          lastJodoshiSyncedTime={lastJodoshiSyncedTime}
+          onAddJodoshi={handleAddJodoshi}
+          onSaveJodoshiOverride={handleSaveJodoshiOverride}
+          onDeleteJodoshi={handleDeleteJodoshi}
+          onSaveJodoshiExample={handleSaveJodoshiExample}
+          onDeleteJodoshiExample={handleDeleteJodoshiExample}
+          unifiedSheetUrl={unifiedSheetUrl}
+          onSaveUnifiedSheetUrl={handleSaveUnifiedSheetUrl}
+          discoveredTabs={discoveredTabs}
         />
       )}
 
