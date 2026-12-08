@@ -30,12 +30,21 @@ import { getWordBookmarks, getMasteredWords } from '../utils/wordbook';
 import { playQuizPinponSound, playQuizBubuuSound } from '../utils/audio';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
+import { WordWithRelatedDisplay } from './WordWithRelatedDisplay';
+import { getWordKnowledge } from '../utils/wordKnowledge';
 import { SiteLogo } from './SiteLogo';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
+import { WordSetQuickBar } from './WordSetQuickBar';
+import {
+  SavedWordSet,
+  WORD_SETS_UPDATED_EVENT,
+  getSavedWordSets,
+  resolveWordSetWords,
+} from '../utils/wordSets';
 
 export type TestDirection = 'word_to_meaning' | 'meaning_to_word' | 'mixed';
 export type TestAnswerStyle = 'choice' | 'written';
-export type TestScopeMode = 'range' | 'all' | 'bold' | 'review' | 'chapter';
+export type TestScopeMode = 'range' | 'wordset' | 'all' | 'bold' | 'review' | 'chapter';
 export type TestTimeLimit = 'none' | 'total_300' | 'total_600' | 'per_15';
 export type TestGradingMode = 'batch' | 'immediate';
 
@@ -61,8 +70,9 @@ interface GradedItem {
 interface SeriousTestScreenProps {
   words: WordItem[];
   settings: TimerSettings;
+  activeWordSetId?: string | null;
+  onApplyWordSet?: (set: SavedWordSet, target?: 'apply_only' | 'timer' | 'test' | 'dojo') => void;
   onExit: () => void;
-  onSyncProgress?: () => void;
 }
 
 function normalizeAnswerText(raw: string): string {
@@ -151,20 +161,41 @@ function getGradeSeal(pct: number): { seal: string; label: string; colorClass: s
 export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
   words,
   settings,
+  activeWordSetId = null,
+  onApplyWordSet,
   onExit,
-  onSyncProgress,
 }) => {
   // Configuration state
+  const [savedWordSets, setSavedWordSets] = useState<SavedWordSet[]>(() => getSavedWordSets());
+  const [selectedWordSetId, setSelectedWordSetId] = useState<string | null>(() => {
+    if (activeWordSetId) return activeWordSetId;
+    return null;
+  });
   const [stage, setStage] = useState<'setup' | 'active' | 'summary'>('setup');
   const [direction, setDirection] = useState<TestDirection>('word_to_meaning');
   const [answerStyle, setAnswerStyle] = useState<TestAnswerStyle>('choice');
-  const [scopeMode, setScopeMode] = useState<TestScopeMode>('range');
+  const [scopeMode, setScopeMode] = useState<TestScopeMode>(() =>
+    activeWordSetId ? 'wordset' : 'range'
+  );
   const [selectedChapterId, setSelectedChapterId] = useState<string>('ch1');
   const [questionCount, setQuestionCount] = useState<number>(20);
   const [timeLimit, setTimeLimit] = useState<TestTimeLimit>('none');
   const [gradingMode, setGradingMode] = useState<TestGradingMode>('batch');
   const [showKanjiHint, setShowKanjiHint] = useState<boolean>(true);
   const [examSoundOn, setExamSoundOn] = useState<boolean>(false);
+
+  useEffect(() => {
+    const sync = () => setSavedWordSets(getSavedWordSets());
+    window.addEventListener(WORD_SETS_UPDATED_EVENT, sync);
+    return () => window.removeEventListener(WORD_SETS_UPDATED_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
+    if (activeWordSetId) {
+      setSelectedWordSetId(activeWordSetId);
+      setScopeMode('wordset');
+    }
+  }, [activeWordSetId]);
 
   // Active exam state
   const [questions, setQuestions] = useState<ExamQuestion[]>([]);
@@ -189,6 +220,14 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
 
   const poolWords = useMemo(() => {
     if (words.length === 0) return [];
+    if (scopeMode === 'wordset') {
+      const targetSet =
+        savedWordSets.find(s => s.id === selectedWordSetId) || savedWordSets[0] || null;
+      if (targetSet) {
+        const resolved = resolveWordSetWords(targetSet, words);
+        if (resolved.length > 0) return resolved;
+      }
+    }
     if (scopeMode === 'range') {
       const ranged = words.filter(w => w.id >= settings.rangeStart && w.id <= settings.rangeEnd);
       return ranged.length >= 4 ? ranged : words;
@@ -215,7 +254,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
       return summary.dueWords.length >= 4 ? summary.dueWords : summary.todayReview10;
     }
     return words;
-  }, [words, scopeMode, settings.rangeStart, settings.rangeEnd, selectedChapterId]);
+  }, [words, scopeMode, savedWordSets, selectedWordSetId, settings.rangeStart, settings.rangeEnd, selectedChapterId]);
 
   const effectiveMaxQuestions = poolWords.length;
 
@@ -379,9 +418,8 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
         displayMode: 'word_and_timer',
         completed: true,
       });
-      onSyncProgress?.();
     }
-  }, [questions, choiceAnswers, writtenAnswers, gradeSingleQuestion, elapsedSec, onSyncProgress]);
+  }, [questions, choiceAnswers, writtenAnswers, gradeSingleQuestion, elapsedSec]);
 
   // Exam timer tick
   useEffect(() => {
@@ -594,7 +632,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
             <SiteLogo className="w-7 h-7" />
             <div className="min-w-0">
               <h1 className="font-mincho text-sm sm:text-lg font-bold text-[#1F1B18] truncate">
-                本格確認テスト（英日・日英）
+                本格確認テスト（古→現・現→古）
               </h1>
             </div>
           </div>
@@ -640,7 +678,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                   試験要項を設定する
                 </h2>
                 <p className="text-xs text-[#5C544B] mt-1">
-                  ゲーム演出を排した、集中型の確認テストです。「語→意味（英日）」と「意味→語（日英）」に対応しています。
+                  ゲーム演出を排した、集中型の確認テストです。「語→意味（古→現）」と「意味→語（現→古）」に対応しています。
                 </p>
               </div>
               <div className="px-3 py-2 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] text-xs font-mono text-[#1F1B18] shrink-0">
@@ -648,27 +686,27 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
               </div>
             </div>
 
-            {/* 1. Direction (英日 / 日英 / 混合) */}
+            {/* 1. Direction (古→現 / 現→古 / 混合) */}
             <div className="space-y-2">
               <label className="text-xs font-mincho font-bold text-[#1F1B18] flex items-center gap-1.5">
                 <ArrowLeftRight className="w-3.5 h-3.5 text-[#B83B2A]" />
-                <span>出題方向（英日・日英）</span>
+                <span>出題方向（古→現・現→古）</span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {[
                   {
                     id: 'word_to_meaning' as TestDirection,
-                    title: '語 → 意味（英→日）',
+                    title: '語 → 意味（古→現）',
                     desc: '見出し語から訳・意味を答える',
                   },
                   {
                     id: 'meaning_to_word' as TestDirection,
-                    title: '意味 → 語（日→英）',
+                    title: '意味 → 語（現→古）',
                     desc: '訳・意味から見出し語を答える',
                   },
                   {
                     id: 'mixed' as TestDirection,
-                    title: '混合出題（英日＋日英）',
+                    title: '混合出題（古→現＋現→古）',
                     desc: '両方向を交互・ランダムに出題',
                   },
                 ].map(opt => (
@@ -739,11 +777,12 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
             </div>
 
             {/* 3. Scope */}
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <label className="text-xs font-mincho font-bold text-[#1F1B18]">出題範囲</label>
               <div className="flex flex-wrap gap-2">
                 {[
                   { id: 'range' as TestScopeMode, label: `設定範囲 (${settings.rangeStart}〜${settings.rangeEnd})` },
+                  { id: 'wordset' as TestScopeMode, label: `マイ単語セット (${savedWordSets.length})` },
                   { id: 'all' as TestScopeMode, label: `全単語 (${words.length}語)` },
                   { id: 'chapter' as TestScopeMode, label: '章別指定' },
                   { id: 'bold' as TestScopeMode, label: `太字重要語のみ (${boldCount}語)` },
@@ -764,6 +803,22 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                   </button>
                 ))}
               </div>
+
+              {scopeMode === 'wordset' && (
+                <WordSetQuickBar
+                  allWords={words}
+                  currentRangeStart={settings.rangeStart}
+                  currentRangeEnd={settings.rangeEnd}
+                  activeWordSetId={selectedWordSetId}
+                  onApplyWordSet={set => {
+                    setSelectedWordSetId(set.id);
+                    setScopeMode('wordset');
+                    onApplyWordSet?.(set, 'apply_only');
+                  }}
+                  allowCreate
+                  title="出題に使うマイ単語セット"
+                />
+              )}
 
               {scopeMode === 'chapter' && (
                 <div className="flex flex-wrap gap-1.5 pt-1">
@@ -882,8 +937,8 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                   </span>
                   <span className="px-2 py-0.5 rounded bg-[#F5F0E6] border border-[#DDD4C0] text-[11px] font-bold text-[#1E3F5A]">
                     {currentQuestion.direction === 'word_to_meaning'
-                      ? '語 → 意味（英日）'
-                      : '意味 → 語（日英）'}
+                      ? '語 → 意味（古→現）'
+                      : '意味 → 語（現→古）'}
                   </span>
                 </div>
 
@@ -943,30 +998,68 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
 
             {/* Question Card */}
             <div className="wa-card rounded-2xl p-5 sm:p-8 space-y-6">
-              <div className="space-y-2 border-b border-[#E5DEC9] pb-5">
+              <div className="space-y-3 border-b border-[#E5DEC9] pb-5">
                 <div className="flex items-center justify-between text-[11px] text-[#6B635B] font-mono">
                   <span>問題番号 No.{currentQuestion.word.id}</span>
-                  {currentQuestion.word.partOfSpeech && (
-                    <PartOfSpeechBadge
-                      partOfSpeech={currentQuestion.word.partOfSpeech}
-                      conjugation={currentQuestion.word.conjugation}
-                      size="sm"
-                    />
-                  )}
+                  {currentQuestion.direction === 'meaning_to_word' &&
+                    currentQuestion.word.partOfSpeech && (
+                      <PartOfSpeechBadge
+                        partOfSpeech={currentQuestion.word.partOfSpeech}
+                        conjugation={currentQuestion.word.conjugation}
+                        size="sm"
+                      />
+                    )}
                 </div>
 
-                <div
-                  className={`font-mincho font-bold text-[#1F1B18] leading-snug ${
-                    currentQuestion.direction === 'word_to_meaning'
-                      ? 'text-3xl sm:text-4xl py-2'
-                      : 'text-lg sm:text-2xl py-2'
-                  }`}
-                >
-                  {currentQuestion.promptText}
-                </div>
-
-                {currentQuestion.subHint && (
-                  <div className="text-xs text-[#5C544B]">{currentQuestion.subHint}</div>
+                {currentQuestion.direction === 'word_to_meaning' ? (
+                  <WordWithRelatedDisplay
+                    word={currentQuestion.word}
+                    showKanji={showKanjiHint}
+                    showConjugation
+                    showMeanings={false}
+                    includeMeaningArea={false}
+                    size="lg"
+                    centered={false}
+                  />
+                ) : currentQuestion.word.relatedForms &&
+                  currentQuestion.word.relatedForms.length > 0 ? (
+                  <div className="w-full overflow-x-auto">
+                    <div
+                      className="grid divide-x divide-[#D4CBB8] items-stretch"
+                      style={{
+                        gridTemplateColumns: `repeat(${
+                          1 + currentQuestion.word.relatedForms.length
+                        }, minmax(160px, 1fr))`,
+                      }}
+                    >
+                      <div className="pr-3 space-y-1.5">
+                        <span className="inline-block px-2 py-0.5 rounded bg-[#EFE8D8] border border-[#D4CBB8] text-[#5C544B] text-[10px] font-semibold">
+                          見出し語の意味
+                        </span>
+                        <MeaningDisplay
+                          meaning={currentQuestion.word.meaning}
+                          meanings={currentQuestion.word.meanings}
+                        />
+                      </div>
+                      {currentQuestion.word.relatedForms.map((rel, rIdx) => (
+                        <div key={rIdx} className="pl-3 pr-2 space-y-1.5">
+                          <span className="inline-block px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold">
+                            {rel.relationType || '関連語'}の意味
+                          </span>
+                          <MeaningDisplay meaning="" meanings={rel.meanings} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="font-mincho font-bold text-[#1F1B18] leading-snug text-lg sm:text-2xl py-2">
+                      {currentQuestion.promptText}
+                    </div>
+                    {currentQuestion.subHint && (
+                      <div className="text-xs text-[#5C544B]">{currentQuestion.subHint}</div>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -1061,13 +1154,14 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
 
               {/* Immediate Check Feedback */}
               {isCurrentChecked && (
-                <div className="p-4 rounded-xl bg-[#F5F0E6] border border-[#D4CBB8] space-y-2 animate-wa-rise">
+                <div className="p-4 rounded-xl bg-[#F5F0E6] border border-[#D4CBB8] space-y-3 animate-wa-rise">
                   {(() => {
                     const res = gradeSingleQuestion(
                       currentQuestion,
                       choiceAnswers[currentQuestion.index],
                       writtenAnswers[currentQuestion.index]
                     );
+                    const k = getWordKnowledge(currentQuestion.word, words);
                     return (
                       <>
                         <div className="flex items-center gap-2 text-xs font-bold">
@@ -1082,15 +1176,16 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                               不正解
                             </span>
                           )}
-                          <span className="text-[#5C544B] font-normal">
-                            ｜ 正答：{currentQuestion.word.word}
-                            {currentQuestion.word.kanji ? `（${currentQuestion.word.kanji}）` : ''}
-                          </span>
                         </div>
-                        <MeaningDisplay
-                          meaning={currentQuestion.word.meaning}
-                          meanings={currentQuestion.word.meanings}
-                          compact
+                        <WordWithRelatedDisplay
+                          word={currentQuestion.word}
+                          showMeanings
+                          includeMeaningArea
+                          showNotes
+                          mnemonic={k.mnemonic}
+                          compactMeaning
+                          centered={false}
+                          size="sm"
                         />
                       </>
                     );
@@ -1188,7 +1283,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                   {summaryStats.w2mTotal > 0 && (
                     <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex items-center justify-between">
-                      <span className="font-bold text-[#1F1B18]">語 → 意味（英日）正答率</span>
+                      <span className="font-bold text-[#1F1B18]">語 → 意味（古→現）正答率</span>
                       <span className="font-mono font-bold text-[#1E3F5A]">
                         {summaryStats.w2mCorrect}/{summaryStats.w2mTotal}（
                         {Math.round((summaryStats.w2mCorrect / summaryStats.w2mTotal) * 100)}%）
@@ -1197,7 +1292,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                   )}
                   {summaryStats.m2wTotal > 0 && (
                     <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex items-center justify-between">
-                      <span className="font-bold text-[#1F1B18]">意味 → 語（日英）正答率</span>
+                      <span className="font-bold text-[#1F1B18]">意味 → 語（現→古）正答率</span>
                       <span className="font-mono font-bold text-[#2F5D46]">
                         {summaryStats.m2wCorrect}/{summaryStats.m2wTotal}（
                         {Math.round((summaryStats.m2wCorrect / summaryStats.m2wTotal) * 100)}%）
@@ -1269,68 +1364,68 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
               <div className="space-y-2.5">
                 {gradedItems
                   .filter(item => summaryFilter === 'all' || !item.isCorrect)
-                  .map(item => (
-                    <div
-                      key={item.question.index}
-                      className={`p-3.5 rounded-xl border space-y-2 ${
-                        item.isCorrect
-                          ? 'bg-[#FCF9F2] border-[#E5DEC9]'
-                          : 'bg-[#FDF2F0] border-[#B83B2A]/40'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-mono text-xs font-bold text-[#6B635B]">
-                            Q{item.question.index + 1} (No.{item.question.word.id})
-                          </span>
-                          <span className="font-mincho font-bold text-base text-[#1F1B18]">
-                            {item.question.word.word}
-                          </span>
-                          {item.question.word.kanji && (
-                            <span className="text-xs text-[#5C544B]">
-                              【{item.question.word.kanji}】
+                  .map(item => {
+                    const k = getWordKnowledge(item.question.word, words);
+                    return (
+                      <div
+                        key={item.question.index}
+                        className={`p-3.5 rounded-xl border space-y-2.5 ${
+                          item.isCorrect
+                            ? 'bg-[#FCF9F2] border-[#E5DEC9]'
+                            : 'bg-[#FDF2F0] border-[#B83B2A]/40'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-xs font-bold text-[#6B635B]">
+                              Q{item.question.index + 1} (No.{item.question.word.id})
                             </span>
-                          )}
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#F5F0E6] border border-[#DDD4C0] text-[#5C544B]">
-                            {item.question.direction === 'word_to_meaning' ? '語→意味' : '意味→語'}
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#F5F0E6] border border-[#DDD4C0] text-[#5C544B]">
+                              {item.question.direction === 'word_to_meaning' ? '古→現' : '現→古'}
+                            </span>
+                          </div>
+
+                          <span
+                            className={`text-xs font-bold flex items-center gap-1 shrink-0 ${
+                              item.isCorrect ? 'text-[#2F5D46]' : 'text-[#B83B2A]'
+                            }`}
+                          >
+                            {item.isCorrect ? (
+                              <>
+                                <CheckCircle2 className="w-4 h-4" />
+                                <span>正解</span>
+                              </>
+                            ) : (
+                              <>
+                                <XCircle className="w-4 h-4" />
+                                <span>不正解</span>
+                              </>
+                            )}
                           </span>
                         </div>
 
-                        <span
-                          className={`text-xs font-bold flex items-center gap-1 shrink-0 ${
-                            item.isCorrect ? 'text-[#2F5D46]' : 'text-[#B83B2A]'
-                          }`}
-                        >
-                          {item.isCorrect ? (
-                            <>
-                              <CheckCircle2 className="w-4 h-4" />
-                              <span>正解</span>
-                            </>
-                          ) : (
-                            <>
-                              <XCircle className="w-4 h-4" />
-                              <span>不正解</span>
-                            </>
-                          )}
-                        </span>
-                      </div>
+                        <div className="text-xs text-[#5C544B]">
+                          <span>あなたの解答：</span>
+                          <span className={item.isCorrect ? 'font-bold text-[#2F5D46]' : 'font-bold text-[#B83B2A]'}>
+                            {item.userAnswerLabel}
+                          </span>
+                        </div>
 
-                      <div className="text-xs text-[#5C544B]">
-                        <span>あなたの解答：</span>
-                        <span className={item.isCorrect ? 'font-bold text-[#2F5D46]' : 'font-bold text-[#B83B2A]'}>
-                          {item.userAnswerLabel}
-                        </span>
+                        <div className="pt-2 border-t border-[#E5DEC9]/70">
+                          <WordWithRelatedDisplay
+                            word={item.question.word}
+                            showMeanings
+                            includeMeaningArea
+                            showNotes
+                            mnemonic={k.mnemonic}
+                            compactMeaning
+                            centered={false}
+                            size="sm"
+                          />
+                        </div>
                       </div>
-
-                      <div className="pt-1 border-t border-[#E5DEC9]/70">
-                        <MeaningDisplay
-                          meaning={item.question.word.meaning}
-                          meanings={item.question.word.meanings}
-                          compact
-                        />
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
               </div>
             </div>
           </div>

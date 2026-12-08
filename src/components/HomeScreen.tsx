@@ -28,7 +28,6 @@ import {
   Swords,
   ScrollText,
   FileCheck2,
-  Users,
 } from 'lucide-react';
 import { TimerSettings, WordItem } from '../types';
 import { getUserProfile } from '../utils/history';
@@ -51,6 +50,8 @@ import { UmeBlossomSvg, KumoCloudSvg, SeasonalMotifSvg } from './JapaneseDecorat
 import { DojoMode } from './PracticeDojoScreen';
 import { SiteLogo } from './SiteLogo';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
+import { WordSetQuickBar } from './WordSetQuickBar';
+import { SavedWordSet } from '../utils/wordSets';
 import heroSakuraTreeImg from '../assets/images/sakura_hero_tree_1796640461580.jpg';
 import heroAobaTreeImg from '../assets/images/aoba_hero_tree_1796640463903.jpg';
 import heroMomijiTreeImg from '../assets/images/momiji_hero_tree_1796640461661.jpg';
@@ -66,9 +67,10 @@ const SEASON_HERO_IMAGES: Record<SeasonThemeId, string> = {
 interface HomeScreenProps {
   settings: TimerSettings;
   words: WordItem[];
+  activeWordSetId?: string | null;
+  onApplyWordSet?: (set: SavedWordSet, target?: 'apply_only' | 'timer' | 'test' | 'dojo') => void;
   onOpenConsole: () => void;
   onOpenTest: () => void;
-  onOpenFriends: () => void;
   onOpenAnalytics: () => void;
   onStartDojo: (mode: DojoMode) => void;
   onStartExamTimer: () => void;
@@ -77,6 +79,7 @@ interface HomeScreenProps {
   onOpenHistory: () => void;
   onOpenNickname: () => void;
   onOpenWordbook: () => void;
+  onOpenJodoshi: () => void;
   onOpenAdmin: () => void;
   isSyncingSheet?: boolean;
   hasCustomSheetUrl?: boolean;
@@ -86,9 +89,10 @@ interface HomeScreenProps {
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   settings,
   words,
+  activeWordSetId = null,
+  onApplyWordSet,
   onOpenConsole,
   onOpenTest,
-  onOpenFriends,
   onOpenAnalytics,
   onStartDojo,
   onStartExamTimer,
@@ -97,6 +101,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenHistory,
   onOpenNickname,
   onOpenWordbook,
+  onOpenJodoshi,
   onOpenAdmin,
   isSyncingSheet,
   hasCustomSheetUrl,
@@ -313,7 +318,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <div className="ml-3 pl-2.5 border-l-2 border-[#C6A463]/65 space-y-1.5 animate-wa-rise">
                       {[
                         { label: 'タイマー稽古台へ', icon: Clock, onClick: onOpenConsole },
-                        { label: '本格確認テスト（英日・日英）', icon: FileCheck2, onClick: onOpenTest },
+                        { label: '本格確認テスト（古→現・現→古）', icon: FileCheck2, onClick: onOpenTest },
                         {
                           label: `今日の復習10語（要復習 ${memorySummary.dueWords.length}語）`,
                           icon: CalendarCheck,
@@ -406,7 +411,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {/* Other Top-Level Menu Items */}
                 {[
                   { label: '古文単語帳一覧', icon: BookOpen, onClick: onOpenWordbook },
-                  { label: '仲間・友達の学習状況', icon: Users, onClick: onOpenFriends },
+                  { label: '助動詞・縦書き活用表＆道場', icon: ScrollText, onClick: onOpenJodoshi },
                   { label: '学習分析・忘却曲線', icon: BarChart3, onClick: onOpenAnalytics },
                   { label: '学習履歴・朱印帳', icon: Award, onClick: onOpenHistory },
                   { label: '詳細設定（時間・表示・効果音）', icon: Settings, onClick: () => onOpenSettings('display') },
@@ -681,6 +686,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <button
                 type="button"
+                onClick={onOpenJodoshi}
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FDF2F0]/95 hover:bg-[#FCE6E2] border border-[#9E5B63]/60 text-[#7A3540] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                title="28種の古典助動詞を縦書き活用表と専用練習道場で攻略"
+              >
+                <ScrollText className="w-4 h-4 text-[#9E5B63]" />
+                <span>助動詞（縦書き＆道場）</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => onStartDojo('select')}
                 className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
               >
@@ -696,7 +711,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 title="ゲーム演出なしの真剣な実力テスト（語→意味／意味→語）"
               >
                 <FileCheck2 className="w-4 h-4 shrink-0" />
-                <span>本格テスト（英日・日英）</span>
+                <span>本格テスト（古→現・現→古）</span>
               </button>
 
               <button
@@ -707,16 +722,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <BarChart3 className="w-4 h-4 text-[#2F5D46]" />
                 <span>学習分析</span>
               </button>
-
-              <button
-                type="button"
-                onClick={onOpenFriends}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
-              >
-                <Users className="w-4 h-4 text-[#B83B2A]" />
-                <span>友達の学習</span>
-              </button>
             </div>
+
+            {onApplyWordSet && (
+              <div className="pt-1">
+                <WordSetQuickBar
+                  allWords={words}
+                  currentRangeStart={settings.rangeStart}
+                  currentRangeEnd={settings.rangeEnd}
+                  activeWordSetId={activeWordSetId}
+                  onApplyWordSet={onApplyWordSet}
+                  compact
+                  allowCreate
+                  showLaunchActions
+                  title="マイ単語セット（ボタンひとつで開始）"
+                />
+              </div>
+            )}
           </div>
         </section>
 
@@ -858,7 +880,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <div className="flex items-center gap-2">
               <span className="w-1.5 h-5 rounded-full bg-[#B83B2A]" aria-hidden="true" />
               <h2 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
-                各機能の案内（四つの稽古場）
+                各機能の案内（六つの稽古場）
               </h2>
             </div>
             <div className="flex items-center gap-3 text-xs">
@@ -884,7 +906,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {[
               {
                 num: '壱',
@@ -897,8 +919,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               },
               {
                 num: '弐',
-                title: '本格テスト（英日・日英）',
-                desc: 'ゲーム演出なしの集中試験。語→意味／意味→語・四択マーク・記述筆記・一括採点答案で実力を測れます。',
+                title: '本格テスト（古→現・現→古）',
+                desc: 'ゲーム演出なしの集中試験。古→現／現→古・四択マーク・記述筆記・一括採点答案で実力を測れます。',
                 action: '確認テストを受ける',
                 accent: 'border-[#1E3F5A]/35 hover:border-[#1E3F5A]',
                 badge: 'bg-[#1E3F5A] text-[#FCF9F2]',
@@ -931,6 +953,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 badge: 'bg-[#2F5D46] text-[#FCF9F2]',
                 onClick: onOpenAnalytics,
               },
+              {
+                num: '陸',
+                title: '助動詞 縦書き活用表＆道場',
+                desc: '教科書風の縦書き活用一覧表（赤シート対応）で全28種の助動詞を一覧でき、意味・接続・活用・識別テストで定着できます。',
+                action: '助動詞専用ページへ',
+                accent: 'border-[#9E5B63]/45 hover:border-[#9E5B63]',
+                badge: 'bg-[#9E5B63] text-[#FCF9F2]',
+                onClick: onOpenJodoshi,
+              },
             ].map(card => (
               <button
                 key={card.num}
@@ -958,17 +989,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </section>
 
-        {/* Quick Secondary Action Links (Friends, History, Settings, Admin Editor) */}
+        {/* Quick Secondary Action Links (History, Settings, Admin Editor) */}
         <section className="flex flex-wrap items-center justify-center gap-2.5 pt-1 animate-wa-rise" style={{ animationDelay: '160ms' }}>
-          <button
-            type="button"
-            onClick={onOpenFriends}
-            className="min-h-[42px] px-4 py-2 rounded-xl border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs font-semibold text-[#1F1B18] flex items-center gap-2 cursor-pointer"
-          >
-            <Users className="w-4 h-4 text-[#B83B2A]" />
-            <span>友達を追加・学習状況を見る</span>
-          </button>
-
           <button
             type="button"
             onClick={onOpenHistory}

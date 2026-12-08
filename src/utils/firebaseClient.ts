@@ -1,5 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, User } from 'firebase/auth';
+import { getAuth } from 'firebase/auth';
 import {
   getFirestore,
   initializeFirestore,
@@ -93,9 +93,3 @@ async function testConnection() {
 
 void testConnection();
 
-const basicProvider = new GoogleAuthProvider();
-
-export async function signInWithGoogleForFriends(): Promise<User | null> {
-  const result = await signInWithPopup(auth, basicProvider);
-  return result.user;
-}

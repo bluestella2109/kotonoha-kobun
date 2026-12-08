@@ -28,6 +28,7 @@ import { getWordKnowledge, judgeTypingAnswer } from '../../utils/wordKnowledge';
 import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../../utils/meaning';
 import { PartOfSpeechBadge } from '../PartOfSpeechBadge';
 import { MeaningDisplay } from '../MeaningDisplay';
+import { WordWithRelatedDisplay } from '../WordWithRelatedDisplay';
 import { StampCelebrationOverlay, StampCelebrationData } from '../StampCelebrationOverlay';
 
 interface TypingDojoModeProps {
@@ -261,7 +262,7 @@ export const TypingDojoMode: React.FC<TypingDojoModeProps> = ({
   }
 
   return (
-    <div className="w-full max-w-xl space-y-4 animate-tanzaku-unfold my-auto">
+    <div className={`w-full ${currentWord?.relatedForms?.length ? 'max-w-2xl' : 'max-w-xl'} space-y-4 animate-tanzaku-unfold my-auto`}>
       <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
 
       {/* Top Target Mode Switch + Stats */}
@@ -311,7 +312,7 @@ export const TypingDojoMode: React.FC<TypingDojoModeProps> = ({
             <span>
               No.{currentWord.id} ｜ {getKobunPart(currentWord.id)?.shortName}
             </span>
-            {(currentWord.partOfSpeech || currentWord.conjugation) && (
+            {targetKind === 'reading' && (currentWord.partOfSpeech || currentWord.conjugation) && (
               <PartOfSpeechBadge
                 partOfSpeech={currentWord.partOfSpeech}
                 conjugation={currentWord.conjugation}
@@ -326,27 +327,55 @@ export const TypingDojoMode: React.FC<TypingDojoModeProps> = ({
                 <div className="text-[11px] font-bold text-[#1E3F5A]">
                   この古文単語の意味を記述しよう
                 </div>
-                <div className="font-mincho text-4xl sm:text-5xl font-bold text-[#1F1B18] tracking-wide">
-                  {currentWord.word}
-                </div>
-                {currentWord.kanji && (
-                  <div className="text-sm font-mincho text-[#5C544B]">
-                    【{currentWord.kanji}】
-                  </div>
-                )}
+                <WordWithRelatedDisplay
+                  word={currentWord}
+                  includeMeaningArea={false}
+                  size="lg"
+                  centered
+                />
               </>
             ) : (
               <>
                 <div className="text-[11px] font-bold text-[#B83B2A]">
                   この意味に当てはまる古文単語を記述しよう
                 </div>
-                <div className="p-4 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <MeaningDisplay
-                    meaning={currentWord.meaning}
-                    meanings={currentWord.meanings}
-                    centered
-                  />
-                </div>
+                {currentWord.relatedForms && currentWord.relatedForms.length > 0 ? (
+                  <div className="w-full overflow-x-auto rounded-xl bg-[#F5F0E6] border border-[#E5DEC9] p-3">
+                    <div
+                      className="grid divide-x divide-[#D4CBB8] items-stretch"
+                      style={{
+                        gridTemplateColumns: `repeat(${1 + currentWord.relatedForms.length}, minmax(150px, 1fr))`,
+                      }}
+                    >
+                      <div className="px-2.5 flex flex-col items-center gap-1.5">
+                        <span className="inline-block px-2 py-0.5 rounded bg-[#EFE8D8] border border-[#D4CBB8] text-[#5C544B] text-[10px] font-semibold">
+                          見出し語
+                        </span>
+                        <MeaningDisplay
+                          meaning={currentWord.meaning}
+                          meanings={currentWord.meanings}
+                          centered
+                        />
+                      </div>
+                      {currentWord.relatedForms.map((rel, rIdx) => (
+                        <div key={rIdx} className="px-2.5 flex flex-col items-center gap-1.5">
+                          <span className="inline-block px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold">
+                            {rel.relationType || '関連語'}
+                          </span>
+                          <MeaningDisplay meaning="" meanings={rel.meanings} centered />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
+                    <MeaningDisplay
+                      meaning={currentWord.meaning}
+                      meanings={currentWord.meanings}
+                      centered
+                    />
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -428,7 +457,7 @@ export const TypingDojoMode: React.FC<TypingDojoModeProps> = ({
                 ) : (
                   <XCircle className="w-5 h-5 shrink-0 mt-0.5" />
                 )}
-                <div className="space-y-1 text-xs sm:text-sm">
+                <div className="space-y-2 text-xs sm:text-sm flex-1 min-w-0">
                   <div className="font-bold">
                     {judged.isCorrect
                       ? `正解！「${judged.matchedExample}」`
@@ -436,23 +465,15 @@ export const TypingDojoMode: React.FC<TypingDojoModeProps> = ({
                       ? '模範解答を確認しましょう'
                       : `惜しい！（あなたの入力：「${userInput}」）`}
                   </div>
-                  <div className="text-[#1F1B18] pt-1">
-                    <span className="font-mincho font-bold text-base mr-2">
-                      {currentWord.word}
-                    </span>
-                    {currentWord.kanji && (
-                      <span className="text-xs text-[#5C544B]">【{currentWord.kanji}】</span>
-                    )}
-                  </div>
-                  <MeaningDisplay
-                    meaning={currentWord.meaning}
-                    meanings={currentWord.meanings}
+                  <WordWithRelatedDisplay
+                    word={currentWord}
+                    showMeanings
+                    includeMeaningArea
+                    showNotes
+                    mnemonic={knowledge?.mnemonic}
+                    centered={false}
+                    size="md"
                   />
-                  {knowledge?.mnemonic && (
-                    <div className="pt-1.5 text-[11px] text-[#6B4A12] dark:text-[#EBB862]">
-                      語呂メモ：{knowledge.mnemonic}
-                    </div>
-                  )}
                 </div>
               </div>
 

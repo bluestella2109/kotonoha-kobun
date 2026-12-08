@@ -113,20 +113,74 @@ export function saveUserCustomExample(wordId: number, excerpt: CuratedExcerpt | 
   }
 }
 
-function findCuratedKnowledgeEntry(wordText: string) {
-  const key = normalizeKobunKey(wordText);
-  if (!key) return null;
-  if (CURATED_KOBUN_KNOWLEDGE[key]) return CURATED_KOBUN_KNOWLEDGE[key];
+function extractCandidateKeys(wordText: string, kanjiText?: string): string[] {
+  const candidates: string[] = [];
+  const pushFrom = (raw?: string) => {
+    if (!raw) return;
+    const noParen = raw
+      .replace(/（[^）]*）/g, '')
+      .replace(/\([^)]*\)/g, '')
+      .trim();
+    if (noParen) candidates.push(noParen);
+    noParen.split(/[・／/、,\s]+/).forEach(part => {
+      const cleaned = part.trim();
+      if (cleaned && !candidates.includes(cleaned)) {
+        candidates.push(cleaned);
+      }
+    });
+  };
+  pushFrom(wordText);
+  pushFrom(kanjiText);
+  return candidates;
+}
 
-  // Try stripping common conjugation endings or matching stem
-  for (const [dictKey, val] of Object.entries(CURATED_KOBUN_KNOWLEDGE)) {
-    if (key.startsWith(dictKey) || dictKey.startsWith(key)) {
-      if (Math.min(key.length, dictKey.length) >= 2) {
-        return val;
+function findCuratedKnowledgeEntry(wordText: string, kanjiText?: string) {
+  const candidates = extractCandidateKeys(wordText, kanjiText);
+  if (candidates.length === 0) return null;
+
+  // 1. Exact match across all candidate segments (main word & kanji reading)
+  for (const cand of candidates) {
+    if (CURATED_KOBUN_KNOWLEDGE[cand]) {
+      return CURATED_KOBUN_KNOWLEDGE[cand];
+    }
+  }
+
+  // 2. Longest stem/prefix match (>= 2 chars) so longer entries like なかなかなり win over なかなか
+  let bestMatch: (typeof CURATED_KOBUN_KNOWLEDGE)[string] | null = null;
+  let bestScore = 0;
+  for (const cand of candidates) {
+    for (const [dictKey, val] of Object.entries(CURATED_KOBUN_KNOWLEDGE)) {
+      if (cand.startsWith(dictKey) || dictKey.startsWith(cand)) {
+        const minLen = Math.min(cand.length, dictKey.length);
+        if (minLen >= 2 && minLen > bestScore) {
+          bestScore = minLen;
+          bestMatch = val;
+        }
       }
     }
   }
-  return null;
+  return bestMatch;
+}
+
+function synthesizeFallbackMnemonic(item: WordItem): string {
+  const meanings =
+    item.meanings && item.meanings.length > 0
+      ? item.meanings
+      : parseMeaningEntries(item.meaning || '');
+  const primary = meanings
+    .slice(0, 2)
+    .map(m => stripMeaningMarkers(m.text))
+    .filter(Boolean)
+    .join('・');
+  const posNote = [item.partOfSpeech, item.conjugation].filter(Boolean).join('・');
+  const kanjiHint = item.kanji ? `漢字【${item.kanji}】のイメージと結びつけて、` : '';
+  const relHint =
+    item.relatedForms && item.relatedForms.length > 0
+      ? `関連語「${item.relatedForms.map(r => r.word).join('・')}」とセットで、`
+      : '';
+  const meaningCore = primary ? `「${primary}」` : '中心の意味';
+  const posLabel = posNote ? `（${posNote}）` : '';
+  return `${kanjiHint}${relHint}${item.word}${posLabel}は${meaningCore}のイメージで連想して覚えよう！`;
 }
 
 function findMatchingWordItem(wordQuery: string, allWords: WordItem[], excludeId?: number): WordItem | undefined {
@@ -150,7 +204,7 @@ function findMatchingWordItem(wordQuery: string, allWords: WordItem[], excludeId
  */
 export function getWordKnowledge(item: WordItem, allWords: WordItem[]): WordKnowledgeBundle {
   const userMnemonic = getUserMnemonic(item.id);
-  const curated = findCuratedKnowledgeEntry(item.word);
+  const curated = findCuratedKnowledgeEntry(item.word, item.kanji);
   const userExample = getUserCustomExample(item.id);
 
   const relationMap = new Map<string, ResolvedRelationLink>();
@@ -211,7 +265,7 @@ export function getWordKnowledge(item: WordItem, allWords: WordItem[]): WordKnow
   if (curated?.examples) examples.push(...curated.examples);
 
   return {
-    mnemonic: userMnemonic || curated?.mnemonic || '',
+    mnemonic: userMnemonic || curated?.mnemonic || synthesizeFallbackMnemonic(item),
     isUserMnemonic: Boolean(userMnemonic),
     coreImage: curated?.coreImage,
     relations: Array.from(relationMap.values()),

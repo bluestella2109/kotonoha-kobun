@@ -20,6 +20,7 @@ import { recordLearningSession } from '../../utils/history';
 import { recordKarutaResult, recordWordHit, recordWordMiss } from '../../utils/gamification';
 import { buildContextQuizDeck, getWordKnowledge } from '../../utils/wordKnowledge';
 import { PartOfSpeechBadge } from '../PartOfSpeechBadge';
+import { WordWithRelatedDisplay } from '../WordWithRelatedDisplay';
 import { StampCelebrationOverlay, StampCelebrationData } from '../StampCelebrationOverlay';
 
 interface ContextQuizModeProps {
@@ -251,6 +252,20 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
               {renderHighlightedExcerpt(currentQ.excerpt, currentQ.targetForm)}
             </p>
           </div>
+
+          {currentQ.target.relatedForms && currentQ.target.relatedForms.length > 0 && (
+            <div className="p-3 rounded-xl bg-[#FCF9F2] border border-[#DDD4C0]">
+              <WordWithRelatedDisplay
+                word={currentQ.target}
+                showMeanings={pickedIdx !== null}
+                includeMeaningArea={pickedIdx !== null}
+                showNotes={false}
+                size="sm"
+                compactMeaning
+                centered
+              />
+            </div>
+          )}
 
           <div className="text-xs font-semibold text-[#5C544B] flex items-center gap-1.5">
             <BookOpen className="w-3.5 h-3.5 text-[#B83B2A]" />

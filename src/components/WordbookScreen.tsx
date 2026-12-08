@@ -18,6 +18,7 @@ import {
   Grid3x3,
   List,
   CalendarCheck,
+  ScrollText,
 } from 'lucide-react';
 import { WordItem, TimerSettings, KOBUN_CHAPTERS, getKobunPart } from '../types';
 import {
@@ -32,7 +33,11 @@ import { POS_LEGEND_ITEMS, PosCategory, getPartOfSpeechInfo } from '../utils/pos
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
 import { WordKnowledgeCard } from './WordKnowledgeCard';
+import { WordWithRelatedDisplay } from './WordWithRelatedDisplay';
+import { getWordKnowledge } from '../utils/wordKnowledge';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
+import { WordSetQuickBar } from './WordSetQuickBar';
+import { SavedWordSet, resolveWordSetWords } from '../utils/wordSets';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
 import { playCardFlipSound } from '../utils/audio';
 import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers, hasBoldMeaning } from '../utils/meaning';
@@ -43,10 +48,13 @@ const DENSITY_STORAGE_KEY = 'kobuntimer_wordbook_density_v1';
 interface WordbookScreenProps {
   words: WordItem[];
   settings: TimerSettings;
+  activeWordSetId?: string | null;
+  onApplyWordSet?: (set: SavedWordSet, target?: 'apply_only' | 'timer' | 'test' | 'dojo') => void;
   onBackToHome: () => void;
   onStartWithRange: (start: number, end: number) => void;
   onStartSelectedWords: (wordIds: number[]) => void;
   onStartTodayReview10?: () => void;
+  onOpenJodoshi?: () => void;
   isSyncingSheet?: boolean;
   hasCustomSheetUrl?: boolean;
   onSyncSheet?: () => void;
@@ -63,16 +71,21 @@ function getPrimaryMeaningSummary(item: WordItem): string {
 
 export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   words,
+  settings,
+  activeWordSetId = null,
+  onApplyWordSet,
   onBackToHome,
   onStartWithRange,
   onStartSelectedWords,
   onStartTodayReview10,
+  onOpenJodoshi,
   isSyncingSheet,
   hasCustomSheetUrl,
   onSyncSheet,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPart, setSelectedPart] = useState<string>('all');
+  const [appliedWordSet, setAppliedWordSet] = useState<SavedWordSet | null>(null);
   const [selectedPos, setSelectedPos] = useState<'all' | PosCategory>('all');
   const [showPosBar, setShowPosBar] = useState(false);
   const [showMobileFilter, setShowMobileFilter] = useState(false);
@@ -165,6 +178,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       if (selectedPart === 'bookmarked' && !bookmarks.has(item.id)) return false;
       if (selectedPart === 'mastered' && !mastered.has(item.id)) return false;
       if (selectedPart === 'selected' && !selectedIds.has(item.id)) return false;
+      if (selectedPart === 'wordset' && appliedWordSet) {
+        if (appliedWordSet.kind === 'ids' && appliedWordSet.wordIds) {
+          if (!appliedWordSet.wordIds.includes(item.id)) return false;
+        } else if (item.id < appliedWordSet.rangeStart || item.id > appliedWordSet.rangeEnd) {
+          return false;
+        }
+      }
 
       if (selectedPos !== 'all') {
         const pos = getPartOfSpeechInfo(item.partOfSpeech, item.conjugation);
@@ -201,7 +221,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
       return true;
     });
-  }, [words, selectedPart, selectedPos, searchQuery, bookmarks, mastered, selectedIds, memorySummary]);
+  }, [words, selectedPart, appliedWordSet, selectedPos, searchQuery, bookmarks, mastered, selectedIds, memorySummary]);
 
   const masteredPercentage = words.length > 0 ? Math.round((mastered.size / words.length) * 100) : 0;
 
@@ -236,6 +256,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       selectedPart === 'bookmarked' ||
       selectedPart === 'mastered' ||
       selectedPart === 'selected' ||
+      selectedPart === 'wordset' ||
       selectedPos !== 'all' ||
       searchQuery.trim()
     ) {
@@ -295,6 +316,17 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             <div className="hidden lg:block">
               <ThemeSwitcherBar compact />
             </div>
+            {onOpenJodoshi && (
+              <button
+                type="button"
+                onClick={onOpenJodoshi}
+                className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#9E5B63]/50 bg-[#FDF2F0] hover:bg-[#FCE6E2] text-xs font-bold text-[#7A3540] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                title="単語帳とは別の助動詞専用ページへ"
+              >
+                <ScrollText className="w-4 h-4 text-[#9E5B63]" />
+                <span className="hidden sm:inline">助動詞へ</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowMobileFilter(s => !s)}
@@ -410,6 +442,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               })),
               { id: 'bookmarked', label: `要復習(${bookmarks.size})` },
               { id: 'mastered', label: `習得済(${mastered.size})` },
+              ...(appliedWordSet
+                ? [{ id: 'wordset', label: `セット:${appliedWordSet.name}` }]
+                : []),
               ...(selectedIds.size > 0
                 ? [{ id: 'selected', label: `選択中(${selectedIds.size})` }]
                 : []),
@@ -558,7 +593,37 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
       </header>
 
       {/* Main Content Area */}
-      <main className="flex-1 max-w-6xl w-full mx-auto p-3.5 sm:p-6 lg:p-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto p-3.5 sm:p-6 lg:p-8 space-y-4">
+        <WordSetQuickBar
+          allWords={words}
+          currentRangeStart={
+            filteredWords.length > 0
+              ? Math.min(...filteredWords.map(w => w.id))
+              : settings.rangeStart
+          }
+          currentRangeEnd={
+            filteredWords.length > 0
+              ? Math.max(...filteredWords.map(w => w.id))
+              : settings.rangeEnd
+          }
+          selectedWordIds={Array.from(selectedIds)}
+          activeWordSetId={appliedWordSet?.id ?? activeWordSetId}
+          onApplyWordSet={(set, target) => {
+            if (target === 'apply_only' || !target) {
+              setAppliedWordSet(set);
+              setSelectedPart('wordset');
+              const resolved = resolveWordSetWords(set, words);
+              if (set.kind === 'ids' && resolved.length > 0) {
+                setSelectedIds(new Set(resolved.map(w => w.id)));
+              }
+            }
+            onApplyWordSet?.(set, target);
+          }}
+          allowCreate
+          showLaunchActions
+          title="マイ単語セット（範囲・選択語を保存＆1タップ適用）"
+        />
+
         {filteredWords.length === 0 ? (
           <div className="text-center py-20 px-4 rounded-xl border border-dashed border-[#CFC5B0] bg-[#FCF9F2]">
             <BookOpen className="w-10 h-10 text-[#9E9382] mx-auto mb-3" />
@@ -606,7 +671,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     }`}
                   >
                     <div className="px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-x-auto">
                         <button
                           type="button"
                           onClick={() => handleToggleSelect(item.id)}
@@ -626,39 +691,103 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           {item.id}
                         </span>
 
-                        <button
-                          type="button"
-                          onClick={() => setDetailWord(item)}
-                          className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18] hover:text-[#B83B2A] cursor-pointer text-left truncate min-w-[76px] sm:min-w-[110px]"
-                          title="詳細を見る"
-                        >
-                          {item.word}
-                        </button>
-
-                        {item.partOfSpeech && (
-                          <div className="hidden sm:block shrink-0">
-                            <PartOfSpeechBadge partOfSpeech={item.partOfSpeech} size="sm" showDetail={false} />
-                          </div>
-                        )}
-
                         <div
-                          onClick={() => {
-                            if (isRedSheetMode) handleToggleReveal(item.id);
-                            else setDetailWord(item);
-                          }}
-                          className={`flex-1 min-w-0 text-xs sm:text-sm truncate cursor-pointer ${
-                            isHidden
-                              ? 'px-2 py-0.5 rounded bg-[#FDF2F0] text-[#B83B2A] font-medium'
-                              : 'text-[#4A423A]'
+                          className={`flex-1 min-w-0 ${
+                            item.relatedForms && item.relatedForms.length > 0
+                              ? 'grid divide-x divide-[#E5DEC9] items-center'
+                              : 'flex items-center gap-2 sm:gap-3'
                           }`}
+                          style={
+                            item.relatedForms && item.relatedForms.length > 0
+                              ? {
+                                  gridTemplateColumns: `repeat(${
+                                    1 + item.relatedForms.length
+                                  }, minmax(175px, 1fr))`,
+                                }
+                              : undefined
+                          }
                         >
-                          {isHidden ? (
-                            'タップで意味表示'
-                          ) : item.meanings?.length || item.meaning ? (
-                            <MeaningDisplay meaning={item.meaning} meanings={item.meanings} inline compact />
-                          ) : (
-                            summary
-                          )}
+                          <div
+                            className={`flex items-center gap-2 min-w-0 ${
+                              item.relatedForms && item.relatedForms.length > 0
+                                ? 'pr-3'
+                                : 'flex-1'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setDetailWord(item)}
+                              className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18] hover:text-[#B83B2A] cursor-pointer text-left truncate min-w-[72px] sm:min-w-[100px]"
+                              title="詳細を見る"
+                            >
+                              {item.word}
+                            </button>
+
+                            {item.partOfSpeech && (
+                              <div className="hidden sm:block shrink-0">
+                                <PartOfSpeechBadge partOfSpeech={item.partOfSpeech} size="sm" showDetail={false} />
+                              </div>
+                            )}
+
+                            <div
+                              onClick={() => {
+                                if (isRedSheetMode) handleToggleReveal(item.id);
+                                else setDetailWord(item);
+                              }}
+                              className={`flex-1 min-w-0 text-xs sm:text-sm truncate cursor-pointer ${
+                                isHidden
+                                  ? 'px-2 py-0.5 rounded bg-[#FDF2F0] text-[#B83B2A] font-medium'
+                                  : 'text-[#4A423A]'
+                              }`}
+                            >
+                              {isHidden ? (
+                                'タップで意味表示'
+                              ) : item.meanings?.length || item.meaning ? (
+                                <MeaningDisplay meaning={item.meaning} meanings={item.meanings} inline compact />
+                              ) : (
+                                summary
+                              )}
+                            </div>
+                          </div>
+
+                          {item.relatedForms &&
+                            item.relatedForms.map((rel, rIdx) => (
+                              <div key={rIdx} className="pl-3 pr-2 flex items-center gap-1.5 min-w-0">
+                                <span className="px-1.5 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold shrink-0 whitespace-nowrap">
+                                  {rel.relationType || '関連語'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailWord(item)}
+                                  className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18] hover:text-[#B83B2A] cursor-pointer text-left truncate"
+                                  title="詳細を見る"
+                                >
+                                  {rel.word}
+                                </button>
+                                {rel.partOfSpeech && (
+                                  <div className="hidden lg:block shrink-0">
+                                    <PartOfSpeechBadge partOfSpeech={rel.partOfSpeech} size="sm" showDetail={false} />
+                                  </div>
+                                )}
+                                <div
+                                  onClick={() => {
+                                    if (isRedSheetMode) handleToggleReveal(item.id);
+                                    else setDetailWord(item);
+                                  }}
+                                  className={`flex-1 min-w-0 text-xs sm:text-sm truncate cursor-pointer ${
+                                    isHidden
+                                      ? 'px-2 py-0.5 rounded bg-[#FDF2F0] text-[#B83B2A] font-medium'
+                                      : 'text-[#4A423A]'
+                                  }`}
+                                >
+                                  {isHidden ? (
+                                    'タップで意味表示'
+                                  ) : (
+                                    <MeaningDisplay meaning="" meanings={rel.meanings} inline compact />
+                                  )}
+                                </div>
+                              </div>
+                            ))}
                         </div>
                       </div>
 
@@ -685,54 +814,6 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         </button>
                       </div>
                     </div>
-
-                    {item.relatedForms && item.relatedForms.length > 0 && (
-                      <div className="border-t border-dashed border-[#E5DEC9]">
-                        {item.relatedForms.map((rel, rIdx) => (
-                          <div
-                            key={rIdx}
-                            className="px-3 sm:px-4 py-2 flex items-center justify-between gap-2.5 border-t first:border-t-0 border-[#EFE8D8]/70"
-                          >
-                            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-                              <span className="w-6 shrink-0" aria-hidden="true" />
-                              <span className="px-1.5 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold shrink-0 whitespace-nowrap">
-                                {rel.relationType || '関連語'}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setDetailWord(item)}
-                                className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18] hover:text-[#B83B2A] cursor-pointer text-left truncate min-w-[76px] sm:min-w-[110px]"
-                                title="詳細を見る"
-                              >
-                                {rel.word}
-                              </button>
-                              {rel.partOfSpeech && (
-                                <div className="hidden sm:block shrink-0">
-                                  <PartOfSpeechBadge partOfSpeech={rel.partOfSpeech} size="sm" showDetail={false} />
-                                </div>
-                              )}
-                              <div
-                                onClick={() => {
-                                  if (isRedSheetMode) handleToggleReveal(item.id);
-                                  else setDetailWord(item);
-                                }}
-                                className={`flex-1 min-w-0 text-xs sm:text-sm truncate cursor-pointer ${
-                                  isHidden
-                                    ? 'px-2 py-0.5 rounded bg-[#FDF2F0] text-[#B83B2A] font-medium'
-                                    : 'text-[#4A423A]'
-                                }`}
-                              >
-                                {isHidden ? (
-                                  'タップで意味表示'
-                                ) : (
-                                  <MeaningDisplay meaning="" meanings={rel.meanings} inline compact />
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 );
               })}
@@ -748,10 +829,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               const isHidden = isRedSheetMode && !revealedWordIds.has(item.id);
               const summary = getPrimaryMeaningSummary(item);
 
+              const hasRelated = Boolean(item.relatedForms && item.relatedForms.length > 0);
+              const compactKnowledge = getWordKnowledge(item, words);
+
               return (
                 <div
                   key={item.id}
                   className={`p-3.5 rounded-xl border transition-colors flex flex-col justify-between gap-2.5 ${
+                    hasRelated ? 'sm:col-span-2' : ''
+                  } ${
                     isSelected
                       ? 'bg-[#FDF8F6] border-[#B83B2A] shadow-xs'
                       : isMastered
@@ -802,66 +888,36 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     </div>
                   </div>
 
-                  <div className="space-y-2.5 flex-1">
-                    <div className="space-y-2">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setDetailWord(item)}
-                          className="font-mincho text-lg font-bold text-[#1F1B18] hover:text-[#B83B2A] text-left cursor-pointer truncate"
-                          title="詳細（漢字・備考・派生語）を見る"
+                  <div className="flex-1 flex flex-col justify-between gap-2">
+                    {hasRelated ? (
+                      <div className="w-full overflow-x-auto">
+                        <div
+                          className="grid divide-x divide-[#D4CBB8] items-stretch"
+                          style={{
+                            gridTemplateColumns: `repeat(${
+                              1 + item.relatedForms!.length
+                            }, minmax(120px, 1fr))`,
+                          }}
                         >
-                          {item.word}
-                        </button>
-                        {item.partOfSpeech && (
-                          <PartOfSpeechBadge partOfSpeech={item.partOfSpeech} size="sm" showDetail={false} />
-                        )}
-                      </div>
-
-                      <div
-                        onClick={() => {
-                          if (isRedSheetMode) handleToggleReveal(item.id);
-                          else setDetailWord(item);
-                        }}
-                        className={`px-2.5 py-2 rounded-lg text-xs leading-snug cursor-pointer ${
-                          isHidden
-                            ? 'bg-[#FDF2F0] border border-[#B83B2A]/30 text-[#B83B2A] text-center font-medium'
-                            : 'bg-[#F5F0E6] border border-[#E5DEC9] text-[#2F2824]'
-                        }`}
-                      >
-                        {isHidden ? (
-                          <span>タップで表示</span>
-                        ) : (
-                          <span className="line-clamp-2">
-                            {item.meanings?.length || item.meaning ? (
-                              <MeaningDisplay meaning={item.meaning} meanings={item.meanings} inline compact />
-                            ) : (
-                              summary
-                            )}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {item.relatedForms && item.relatedForms.length > 0 && (
-                      <div className="pt-2.5 border-t border-dashed border-[#D4CBB8] space-y-2.5">
-                        {item.relatedForms.map((rel, rIdx) => (
-                          <div key={rIdx} className="space-y-1.5">
-                            <span className="inline-block px-1.5 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold">
-                              {rel.relationType || '関連語'}
-                            </span>
-                            <div className="flex items-baseline justify-between gap-2">
-                              <button
-                                type="button"
-                                onClick={() => setDetailWord(item)}
-                                className="font-mincho text-lg font-bold text-[#1F1B18] hover:text-[#B83B2A] text-left cursor-pointer truncate"
-                                title="詳細（漢字・備考・派生語）を見る"
-                              >
-                                {rel.word}
-                              </button>
-                              {rel.partOfSpeech && (
-                                <PartOfSpeechBadge partOfSpeech={rel.partOfSpeech} size="sm" showDetail={false} />
-                              )}
+                          {/* Main Word Column */}
+                          <div className="pr-2.5 flex flex-col justify-between gap-2 min-w-0">
+                            <div>
+                              <span className="inline-block px-1.5 py-0.5 rounded bg-[#EFE8D8] border border-[#D4CBB8] text-[#5C544B] text-[9px] font-semibold mb-1">
+                                見出し語
+                              </span>
+                              <div className="flex items-baseline justify-between gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailWord(item)}
+                                  className="font-mincho text-lg font-bold text-[#1F1B18] hover:text-[#B83B2A] text-left cursor-pointer truncate"
+                                  title="詳細（漢字・備考・派生語）を見る"
+                                >
+                                  {item.word}
+                                </button>
+                                {item.partOfSpeech && (
+                                  <PartOfSpeechBadge partOfSpeech={item.partOfSpeech} size="sm" showDetail={false} />
+                                )}
+                              </div>
                             </div>
                             <div
                               onClick={() => {
@@ -878,12 +934,105 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                                 <span>タップで表示</span>
                               ) : (
                                 <span className="line-clamp-2">
-                                  <MeaningDisplay meaning="" meanings={rel.meanings} inline compact />
+                                  {item.meanings?.length || item.meaning ? (
+                                    <MeaningDisplay meaning={item.meaning} meanings={item.meanings} inline compact />
+                                  ) : (
+                                    summary
+                                  )}
                                 </span>
                               )}
                             </div>
                           </div>
-                        ))}
+
+                          {/* Derived / Related Columns to the Right */}
+                          {item.relatedForms!.map((rel, rIdx) => (
+                            <div key={rIdx} className="pl-2.5 pr-1 flex flex-col justify-between gap-2 min-w-0">
+                              <div>
+                                <span className="inline-block px-1.5 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[9px] font-semibold mb-1">
+                                  {rel.relationType || '関連語'}
+                                </span>
+                                <div className="flex items-baseline justify-between gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setDetailWord(item)}
+                                    className="font-mincho text-lg font-bold text-[#1F1B18] hover:text-[#B83B2A] text-left cursor-pointer truncate"
+                                    title="詳細（漢字・備考・派生語）を見る"
+                                  >
+                                    {rel.word}
+                                  </button>
+                                  {rel.partOfSpeech && (
+                                    <PartOfSpeechBadge partOfSpeech={rel.partOfSpeech} size="sm" showDetail={false} />
+                                  )}
+                                </div>
+                              </div>
+                              <div
+                                onClick={() => {
+                                  if (isRedSheetMode) handleToggleReveal(item.id);
+                                  else setDetailWord(item);
+                                }}
+                                className={`px-2.5 py-2 rounded-lg text-xs leading-snug cursor-pointer ${
+                                  isHidden
+                                    ? 'bg-[#FDF2F0] border border-[#B83B2A]/30 text-[#B83B2A] text-center font-medium'
+                                    : 'bg-[#F5F0E6] border border-[#E5DEC9] text-[#2F2824]'
+                                }`}
+                              >
+                                {isHidden ? (
+                                  <span>タップで表示</span>
+                                ) : (
+                                  <span className="line-clamp-2">
+                                    <MeaningDisplay meaning="" meanings={rel.meanings} inline compact />
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setDetailWord(item)}
+                            className="font-mincho text-lg font-bold text-[#1F1B18] hover:text-[#B83B2A] text-left cursor-pointer truncate"
+                            title="詳細（漢字・備考・派生語）を見る"
+                          >
+                            {item.word}
+                          </button>
+                          {item.partOfSpeech && (
+                            <PartOfSpeechBadge partOfSpeech={item.partOfSpeech} size="sm" showDetail={false} />
+                          )}
+                        </div>
+
+                        <div
+                          onClick={() => {
+                            if (isRedSheetMode) handleToggleReveal(item.id);
+                            else setDetailWord(item);
+                          }}
+                          className={`px-2.5 py-2 rounded-lg text-xs leading-snug cursor-pointer ${
+                            isHidden
+                              ? 'bg-[#FDF2F0] border border-[#B83B2A]/30 text-[#B83B2A] text-center font-medium'
+                              : 'bg-[#F5F0E6] border border-[#E5DEC9] text-[#2F2824]'
+                          }`}
+                        >
+                          {isHidden ? (
+                            <span>タップで表示</span>
+                          ) : (
+                            <span className="line-clamp-2">
+                              {item.meanings?.length || item.meaning ? (
+                                <MeaningDisplay meaning={item.meaning} meanings={item.meanings} inline compact />
+                              ) : (
+                                summary
+                              )}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {!isHidden && compactKnowledge.mnemonic && (
+                      <div className="text-[10px] text-[#6B4A12] dark:text-[#EBB862] bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] dark:border-[#4B3E2B] rounded px-2 py-1 line-clamp-1">
+                        覚え方：{compactKnowledge.mnemonic}
                       </div>
                     )}
                   </div>
@@ -906,6 +1055,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 <div
                   key={item.id}
                   className={`p-5 rounded-xl border transition-colors flex flex-col justify-between ${
+                    hasRelated ? 'md:col-span-2' : ''
+                  } ${
                     isSelected
                       ? 'bg-[#FDF8F6] border-[#B83B2A] shadow-sm'
                       : isMastered
@@ -968,124 +1119,26 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     </div>
 
                     <div className="pt-3.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="font-mincho text-2xl font-bold text-[#1F1B18] tracking-tight leading-snug">
-                            {item.word}
-                          </div>
-                          {item.kanji && (
-                            <div className="text-xs font-mincho text-[#5C544B] mt-0.5">
-                              【{item.kanji}】
-                            </div>
-                          )}
-                        </div>
-                        {(item.partOfSpeech || item.conjugation) && (
-                          <PartOfSpeechBadge
-                            partOfSpeech={item.partOfSpeech}
-                            conjugation={item.conjugation}
-                            size="sm"
+                      <WordWithRelatedDisplay
+                        word={item}
+                        showMeanings={!isHidden}
+                        includeMeaningArea
+                        showNotes
+                        centered={false}
+                        size="md"
+                        onRevealMeanings={
+                          isRedSheetMode ? () => handleToggleReveal(item.id) : undefined
+                        }
+                        revealPromptText="タップして意味を表示"
+                        mainExtraSlot={
+                          <WordKnowledgeCard
+                            word={item}
+                            allWords={words}
+                            compact
+                            onJumpToWord={target => setDetailWord(target)}
                           />
-                        )}
-                      </div>
-
-                      <div
-                        onClick={() => {
-                          if (isRedSheetMode) handleToggleReveal(item.id);
-                        }}
-                        className={`mt-3 p-3 rounded-lg text-xs sm:text-sm leading-relaxed transition-colors ${
-                          isHidden
-                            ? 'bg-[#FDF2F0] border border-[#B83B2A]/30 text-[#B83B2A] select-none text-center cursor-pointer'
-                            : 'bg-[#F5F0E6] border border-[#E5DEC9] text-[#2F2824]'
-                        }`}
-                      >
-                        {isHidden ? (
-                          <span className="flex items-center justify-center gap-1.5 text-xs font-medium">
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>タップして意味を表示</span>
-                          </span>
-                        ) : (
-                          <div className="space-y-2">
-                            <MeaningDisplay
-                              meaning={item.meaning}
-                              meanings={item.meanings}
-                            />
-
-                            {item.notes && (
-                              <div className="pt-1.5 border-t border-[#E5DEC9] text-[11px] text-[#6B635B]">
-                                備考：{item.notes}
-                              </div>
-                            )}
-
-                            <WordKnowledgeCard
-                              word={item}
-                              allWords={words}
-                              compact
-                              onJumpToWord={target => setDetailWord(target)}
-                            />
-                          </div>
-                        )}
-                      </div>
-
-                      {hasRelated && (
-                        <div className="mt-4 pt-3.5 border-t border-dashed border-[#D4CBB8] space-y-4">
-                          {item.relatedForms!.map((rel, rIdx) => (
-                            <div key={rIdx} className="space-y-2">
-                              <div>
-                                <span className="inline-block px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold">
-                                  {rel.relationType || '関連語'}
-                                </span>
-                              </div>
-
-                              <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <div className="font-mincho text-2xl font-bold text-[#1F1B18] tracking-tight leading-snug">
-                                    {rel.word}
-                                  </div>
-                                  {rel.kanji && (
-                                    <div className="text-xs font-mincho text-[#5C544B] mt-0.5">
-                                      【{rel.kanji}】
-                                    </div>
-                                  )}
-                                </div>
-                                {(rel.partOfSpeech || rel.conjugation) && (
-                                  <PartOfSpeechBadge
-                                    partOfSpeech={rel.partOfSpeech}
-                                    conjugation={rel.conjugation}
-                                    size="sm"
-                                  />
-                                )}
-                              </div>
-
-                              <div
-                                onClick={() => {
-                                  if (isRedSheetMode) handleToggleReveal(item.id);
-                                }}
-                                className={`p-3 rounded-lg text-xs sm:text-sm leading-relaxed transition-colors ${
-                                  isHidden
-                                    ? 'bg-[#FDF2F0] border border-[#B83B2A]/30 text-[#B83B2A] select-none text-center cursor-pointer'
-                                    : 'bg-[#F5F0E6] border border-[#E5DEC9] text-[#2F2824]'
-                                }`}
-                              >
-                                {isHidden ? (
-                                  <span className="flex items-center justify-center gap-1.5 text-xs font-medium">
-                                    <Eye className="w-3.5 h-3.5" />
-                                    <span>タップして意味を表示</span>
-                                  </span>
-                                ) : (
-                                  <div className="space-y-2">
-                                    <MeaningDisplay meaning="" meanings={rel.meanings} />
-                                    {rel.notes && (
-                                      <div className="pt-1.5 border-t border-[#E5DEC9] text-[11px] text-[#6B635B]">
-                                        備考：{rel.notes}
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                        }
+                      />
                     </div>
                   </div>
 
@@ -1121,49 +1174,35 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           onClick={() => setDetailWord(null)}
         >
           <div
-            className="w-full max-w-lg wa-card rounded-2xl p-6 space-y-4 animate-tanzaku-unfold max-h-[85dvh] overflow-y-auto"
+            className={`w-full ${
+              detailWord.relatedForms && detailWord.relatedForms.length > 0
+                ? 'max-w-3xl'
+                : 'max-w-lg'
+            } wa-card rounded-2xl p-6 space-y-4 animate-tanzaku-unfold max-h-[85dvh] overflow-y-auto`}
             onClick={e => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-2 pb-3 border-b border-[#E5DEC9]">
-              <div>
-                <div className="text-xs font-mono text-[#6B635B]">
-                  No.{detailWord.id} ｜ {getKobunPart(detailWord.id)?.shortName}
-                </div>
-                <h2 className="font-mincho text-2xl font-bold text-[#1F1B18] mt-0.5">
-                  {detailWord.word}
-                </h2>
-                {detailWord.kanji && (
-                  <div className="text-xs font-mincho text-[#5C544B]">【{detailWord.kanji}】</div>
-                )}
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9]">
+              <div className="text-xs font-mono text-[#6B635B]">
+                No.{detailWord.id} ｜ {getKobunPart(detailWord.id)?.shortName}
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setDetailWord(null)}
-                  className="min-h-[38px] min-w-[38px] p-2 rounded-lg hover:bg-[#EFE8D8] text-[#5C544B] cursor-pointer"
-                  aria-label="閉じる"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setDetailWord(null)}
+                className="min-h-[38px] min-w-[38px] p-2 rounded-lg hover:bg-[#EFE8D8] text-[#5C544B] cursor-pointer"
+                aria-label="閉じる"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            {(detailWord.partOfSpeech || detailWord.conjugation) && (
-              <PartOfSpeechBadge
-                partOfSpeech={detailWord.partOfSpeech}
-                conjugation={detailWord.conjugation}
-                size="md"
-              />
-            )}
-
-            <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9] space-y-2.5">
-              <MeaningDisplay meaning={detailWord.meaning} meanings={detailWord.meanings} />
-              {detailWord.notes && (
-                <div className="pt-2 border-t border-[#E5DEC9] text-xs text-[#6B635B]">
-                  備考：{detailWord.notes}
-                </div>
-              )}
-            </div>
+            <WordWithRelatedDisplay
+              word={detailWord}
+              showMeanings
+              includeMeaningArea
+              showNotes
+              centered={false}
+              size="lg"
+            />
 
             <WordKnowledgeCard
               word={detailWord}
@@ -1173,43 +1212,6 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 setDetailWord(target);
               }}
             />
-
-            {detailWord.relatedForms && detailWord.relatedForms.length > 0 && (
-              <div className="pt-4 border-t border-dashed border-[#D4CBB8] space-y-4">
-                {detailWord.relatedForms.map((rel, idx) => (
-                  <div key={idx} className="space-y-3">
-                    <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#E5DEC9]">
-                      <div>
-                        <span className="inline-block px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold mb-1">
-                          {rel.relationType || '関連語'}
-                        </span>
-                        <h3 className="font-mincho text-2xl font-bold text-[#1F1B18]">
-                          {rel.word}
-                        </h3>
-                        {rel.kanji && (
-                          <div className="text-xs font-mincho text-[#5C544B]">【{rel.kanji}】</div>
-                        )}
-                      </div>
-                      {(rel.partOfSpeech || rel.conjugation) && (
-                        <PartOfSpeechBadge
-                          partOfSpeech={rel.partOfSpeech}
-                          conjugation={rel.conjugation}
-                          size="md"
-                        />
-                      )}
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9] space-y-2.5">
-                      <MeaningDisplay meaning="" meanings={rel.meanings} />
-                      {rel.notes && (
-                        <div className="pt-2 border-t border-[#E5DEC9] text-xs text-[#6B635B]">
-                          備考：{rel.notes}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       )}

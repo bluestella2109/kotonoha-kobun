@@ -55,6 +55,8 @@ import {
 } from '../utils/meaning';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
+import { WordWithRelatedDisplay } from './WordWithRelatedDisplay';
+import { getWordKnowledge } from '../utils/wordKnowledge';
 import { UmeBlossomSvg } from './JapaneseDecorations';
 import { SiteLogo } from './SiteLogo';
 import { StampCelebrationOverlay, StampCelebrationData } from './StampCelebrationOverlay';
@@ -100,6 +102,7 @@ interface ReverseQuizQuestion {
     wordId: number;
     wordText: string;
     kanjiText: string;
+    relatedForms?: WordItem['relatedForms'];
     isCorrect: boolean;
   }>;
 }
@@ -223,11 +226,18 @@ function buildReverseQuizDeck(
       .slice(0, 3);
 
     const choices = [
-      { wordId: target.id, wordText: target.word, kanjiText: target.kanji || '', isCorrect: true },
+      {
+        wordId: target.id,
+        wordText: target.word,
+        kanjiText: target.kanji || '',
+        relatedForms: target.relatedForms,
+        isCorrect: true,
+      },
       ...others.map(o => ({
         wordId: o.id,
         wordText: o.word,
         kanjiText: o.kanji || '',
+        relatedForms: o.relatedForms,
         isCorrect: false,
       })),
     ].sort(() => Math.random() - 0.5);
@@ -1714,26 +1724,13 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   </div>
                 </div>
 
-                <div className="wa-card rounded-2xl p-5 sm:p-7 text-center space-y-2.5 relative">
-                  <div className="font-mincho text-3xl sm:text-4xl font-bold text-[#1F1B18] tracking-wide pt-1">
-                    {currentQuestion.target.word}
-                  </div>
-
-                  {currentQuestion.target.kanji && (
-                    <div className="text-xs sm:text-sm font-mincho text-[#5C544B]">
-                      【{currentQuestion.target.kanji}】
-                    </div>
-                  )}
-
-                  {(currentQuestion.target.partOfSpeech || currentQuestion.target.conjugation) && (
-                    <div className="flex justify-center pt-0.5">
-                      <PartOfSpeechBadge
-                        partOfSpeech={currentQuestion.target.partOfSpeech}
-                        conjugation={currentQuestion.target.conjugation}
-                        size="sm"
-                      />
-                    </div>
-                  )}
+                <div className="wa-card rounded-2xl p-5 sm:p-7 text-center relative">
+                  <WordWithRelatedDisplay
+                    word={currentQuestion.target}
+                    includeMeaningArea={false}
+                    size="lg"
+                    centered
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1932,26 +1929,12 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     最頻出の太字意味を選んでください
                   </div>
 
-                  <div className="font-mincho text-3xl sm:text-4xl font-bold text-[#1F1B18] tracking-wide">
-                    {currentBoldQuestion.target.word}
-                  </div>
-
-                  {currentBoldQuestion.target.kanji && (
-                    <div className="text-xs sm:text-sm font-mincho text-[#5C544B]">
-                      【{currentBoldQuestion.target.kanji}】
-                    </div>
-                  )}
-
-                  {(currentBoldQuestion.target.partOfSpeech ||
-                    currentBoldQuestion.target.conjugation) && (
-                    <div className="flex justify-center pt-0.5">
-                      <PartOfSpeechBadge
-                        partOfSpeech={currentBoldQuestion.target.partOfSpeech}
-                        conjugation={currentBoldQuestion.target.conjugation}
-                        size="sm"
-                      />
-                    </div>
-                  )}
+                  <WordWithRelatedDisplay
+                    word={currentBoldQuestion.target}
+                    includeMeaningArea={false}
+                    size="lg"
+                    centered
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2201,16 +2184,49 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         <span className="w-6 h-6 rounded-md bg-[#EFE8D8] border border-[#CFC5B0] text-[11px] font-mincho font-bold text-[#1F1B18] flex items-center justify-center shrink-0">
                           {labels[idx]}
                         </span>
-                        <div className="min-w-0">
-                          <div className="font-mincho text-lg sm:text-xl font-bold leading-snug truncate">
-                            {choice.wordText}
-                          </div>
-                          {isAnswered && choice.kanjiText && (
-                            <div className="text-[11px] text-[#5C544B] truncate">
-                              【{choice.kanjiText}】
+                        {choice.relatedForms && choice.relatedForms.length > 0 ? (
+                          <div className="flex-1 min-w-0 overflow-x-auto">
+                            <div className="flex items-stretch divide-x divide-[#D4CBB8] gap-2">
+                              <div className="min-w-0 pr-1.5">
+                                <div className="text-[9px] font-semibold text-[#6B635B]">見出し語</div>
+                                <div className="font-mincho text-base sm:text-lg font-bold leading-snug">
+                                  {choice.wordText}
+                                </div>
+                                {isAnswered && choice.kanjiText && (
+                                  <div className="text-[11px] text-[#5C544B] truncate">
+                                    【{choice.kanjiText}】
+                                  </div>
+                                )}
+                              </div>
+                              {choice.relatedForms.map((rel, rIdx) => (
+                                <div key={rIdx} className="min-w-0 pl-2">
+                                  <div className="text-[9px] font-semibold text-[#1E3F5A]">
+                                    {rel.relationType || '関連語'}
+                                  </div>
+                                  <div className="font-mincho text-base sm:text-lg font-bold leading-snug">
+                                    {rel.word}
+                                  </div>
+                                  {isAnswered && rel.kanji && (
+                                    <div className="text-[11px] text-[#5C544B] truncate">
+                                      【{rel.kanji}】
+                                    </div>
+                                  )}
+                                </div>
+                              ))}
                             </div>
-                          )}
-                        </div>
+                          </div>
+                        ) : (
+                          <div className="min-w-0">
+                            <div className="font-mincho text-lg sm:text-xl font-bold leading-snug truncate">
+                              {choice.wordText}
+                            </div>
+                            {isAnswered && choice.kanjiText && (
+                              <div className="text-[11px] text-[#5C544B] truncate">
+                                【{choice.kanjiText}】
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </button>
                     );
                   })}
@@ -2373,27 +2389,13 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 </div>
 
                 {/* Target Word Card */}
-                <div className="wa-card rounded-2xl p-5 sm:p-6 text-center space-y-2 relative border-[#0F766E]/35">
-                  <div className="font-mincho text-3xl sm:text-4xl font-bold text-[#1F1B18] tracking-wide">
-                    {currentPolyQuestion.target.word}
-                  </div>
-
-                  {currentPolyQuestion.target.kanji && (
-                    <div className="text-xs sm:text-sm font-mincho text-[#5C544B]">
-                      【{currentPolyQuestion.target.kanji}】
-                    </div>
-                  )}
-
-                  {(currentPolyQuestion.target.partOfSpeech ||
-                    currentPolyQuestion.target.conjugation) && (
-                    <div className="flex justify-center">
-                      <PartOfSpeechBadge
-                        partOfSpeech={currentPolyQuestion.target.partOfSpeech}
-                        conjugation={currentPolyQuestion.target.conjugation}
-                        size="sm"
-                      />
-                    </div>
-                  )}
+                <div className="wa-card rounded-2xl p-5 sm:p-6 text-center space-y-2.5 relative border-[#0F766E]/35">
+                  <WordWithRelatedDisplay
+                    word={currentPolyQuestion.target}
+                    includeMeaningArea={false}
+                    size="lg"
+                    centered
+                  />
 
                   <div className="pt-1 text-xs font-semibold text-[#0F766E]">
                     この単語の意味が <strong>{currentPolyQuestion.trueCount}個</strong> あります。すべて選んで判定してください
@@ -2672,14 +2674,13 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 {/* Question Card */}
                 <div className="wa-card rounded-2xl p-5 sm:p-7 text-center space-y-2 relative">
                   <div className="text-[11px] font-mono text-[#6B635B]">No.{rushQuestion.target.id}</div>
-                  <div className="font-mincho text-3xl sm:text-4xl font-bold text-[#1F1B18]">
-                    {rushQuestion.target.word}
-                  </div>
-                  {rushQuestion.target.kanji && (
-                    <div className="text-xs font-mincho text-[#5C544B]">
-                      【{rushQuestion.target.kanji}】
-                    </div>
-                  )}
+                  <WordWithRelatedDisplay
+                    word={rushQuestion.target}
+                    includeMeaningArea={false}
+                    showConjugation={false}
+                    size="lg"
+                    centered
+                  />
                   {rushFeedback && (
                     <div
                       className={`inline-block mt-1 px-3 py-0.5 rounded text-xs font-bold ${
@@ -2834,15 +2835,33 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                           >
                             {card.kind === 'word' ? '古語' : '意味'}
                           </span>
-                          <span
-                            className={`${
-                              card.kind === 'word'
-                                ? 'font-mincho text-base sm:text-lg font-bold'
-                                : 'text-[11px] sm:text-xs font-medium leading-snug line-clamp-3'
-                            }`}
-                          >
-                            {card.text}
-                          </span>
+                          {card.kind === 'word' &&
+                          card.wordItem.relatedForms &&
+                          card.wordItem.relatedForms.length > 0 ? (
+                            <div className="flex items-center justify-center gap-1.5 divide-x divide-[#D4CBB8] flex-wrap">
+                              <span className="font-mincho text-sm sm:text-base font-bold">
+                                {card.text}
+                              </span>
+                              {card.wordItem.relatedForms.map((rel, rIdx) => (
+                                <span
+                                  key={rIdx}
+                                  className="pl-1.5 font-mincho text-sm sm:text-base font-bold"
+                                >
+                                  {rel.word}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span
+                              className={`${
+                                card.kind === 'word'
+                                  ? 'font-mincho text-base sm:text-lg font-bold'
+                                  : 'text-[11px] sm:text-xs font-medium leading-snug line-clamp-3'
+                              }`}
+                            >
+                              {card.text}
+                            </span>
+                          )}
                         </>
                       ) : (
                         <div className="flex flex-col items-center gap-1 opacity-75">
@@ -2919,7 +2938,13 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
         ) : (
           /* ACTIVE 3D FLIP FLASHCARD */
           currentFlashWord && (
-            <div className="w-full max-w-lg flex flex-col gap-4 animate-wa-rise">
+            <div
+              className={`w-full ${
+                currentFlashWord.relatedForms && currentFlashWord.relatedForms.length > 0
+                  ? 'max-w-2xl'
+                  : 'max-w-lg'
+              } flex flex-col gap-4 animate-wa-rise`}
+            >
               <div className="flex items-center justify-between text-xs text-[#5C544B] px-1">
                 <span className="font-mono font-semibold">
                   札 {flashIndex + 1} / {flashDeck.length}
@@ -2935,45 +2960,38 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 className="perspective-1000 w-full cursor-pointer"
               >
                 <div
-                  className={`relative w-full min-h-[290px] sm:min-h-[330px] transition-transform duration-500 transform-style-3d ${
+                  className={`relative w-full ${
+                    currentFlashWord.relatedForms && currentFlashWord.relatedForms.length > 0
+                      ? 'min-h-[340px] sm:min-h-[380px]'
+                      : 'min-h-[290px] sm:min-h-[330px]'
+                  } transition-transform duration-500 transform-style-3d ${
                     isFlipped ? 'rotate-y-180' : ''
                   }`}
                 >
                   {/* FRONT */}
-                  <div className="absolute inset-0 backface-hidden wa-card rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-between text-center">
-                    <div className="w-full flex items-center justify-between text-xs text-[#6B635B] font-mono">
+                  <div className="absolute inset-0 backface-hidden wa-card rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-between text-center overflow-y-auto">
+                    <div className="w-full flex items-center justify-between text-xs text-[#6B635B] font-mono shrink-0">
                       <span>
                         No.{currentFlashWord.id} ｜ {getKobunPart(currentFlashWord.id)?.shortName}
                       </span>
                     </div>
 
-                    <div className="space-y-2.5 py-4">
-                      <div className="font-mincho text-4xl sm:text-5xl font-bold text-[#1F1B18]">
-                        {currentFlashWord.word}
-                      </div>
-                      {currentFlashWord.kanji && (
-                        <div className="text-sm font-mincho text-[#5C544B]">
-                          【{currentFlashWord.kanji}】
-                        </div>
-                      )}
-                      {(currentFlashWord.partOfSpeech || currentFlashWord.conjugation) && (
-                        <div className="flex justify-center pt-1">
-                          <PartOfSpeechBadge
-                            partOfSpeech={currentFlashWord.partOfSpeech}
-                            conjugation={currentFlashWord.conjugation}
-                            size="md"
-                          />
-                        </div>
-                      )}
+                    <div className="w-full py-3">
+                      <WordWithRelatedDisplay
+                        word={currentFlashWord}
+                        includeMeaningArea={false}
+                        size="lg"
+                        centered
+                      />
                     </div>
 
-                    <div className="text-xs text-[#8C8378] font-mincho">
+                    <div className="text-xs text-[#8C8378] font-mincho shrink-0">
                       タップして意味を確認 ↻
                     </div>
                   </div>
 
                   {/* BACK */}
-                  <div className="absolute inset-0 backface-hidden rotate-y-180 wa-card rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-between text-center overflow-y-auto">
+                  <div className="absolute inset-0 backface-hidden rotate-y-180 wa-card rounded-2xl p-5 sm:p-7 flex flex-col items-center justify-between text-center overflow-y-auto">
                     <div className="w-full flex items-center justify-between pb-2 border-b border-[#E5DEC9] text-xs shrink-0">
                       <span className="font-mincho font-bold text-[#1F1B18]">
                         {currentFlashWord.word}
@@ -2982,54 +3000,19 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       <span className="font-mono text-[#6B635B]">No.{currentFlashWord.id}</span>
                     </div>
 
-                    <div className="py-4 w-full flex flex-col items-center gap-3">
-                      <MeaningDisplay
-                        meaning={currentFlashWord.meaning}
-                        meanings={currentFlashWord.meanings}
+                    <div className="py-3 w-full">
+                      <WordWithRelatedDisplay
+                        word={currentFlashWord}
+                        showMeanings
+                        includeMeaningArea
+                        showNotes
+                        mnemonic={getWordKnowledge(currentFlashWord, allWords).mnemonic}
+                        size="md"
                         centered
                       />
-                      {currentFlashWord.notes && (
-                        <div className="text-xs text-[#5C544B] bg-[#F5F0E6] px-3 py-1.5 rounded-lg border border-[#E5DEC9]">
-                          備考：{currentFlashWord.notes}
-                        </div>
-                      )}
-                      {currentFlashWord.relatedForms && currentFlashWord.relatedForms.length > 0 && (
-                        <div className="w-full mt-2 pt-3 border-t border-dashed border-[#D4CBB8] space-y-3">
-                          {currentFlashWord.relatedForms.map((rel, rIdx) => (
-                            <div key={rIdx} className="flex flex-col items-center text-center gap-1.5 w-full">
-                              <span className="px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold">
-                                {rel.relationType || '関連語'}
-                              </span>
-                              <div className="font-mincho text-2xl sm:text-3xl font-bold text-[#1F1B18]">
-                                {rel.word}
-                              </div>
-                              {rel.kanji && (
-                                <div className="text-xs font-mincho text-[#5C544B]">
-                                  【{rel.kanji}】
-                                </div>
-                              )}
-                              {(rel.partOfSpeech || rel.conjugation) && (
-                                <div className="flex justify-center">
-                                  <PartOfSpeechBadge
-                                    partOfSpeech={rel.partOfSpeech}
-                                    conjugation={rel.conjugation}
-                                    size="md"
-                                  />
-                                </div>
-                              )}
-                              <MeaningDisplay meaning="" meanings={rel.meanings} centered />
-                              {rel.notes && (
-                                <div className="text-xs text-[#5C544B] bg-[#F5F0E6] px-3 py-1.5 rounded-lg border border-[#E5DEC9]">
-                                  備考：{rel.notes}
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
                     </div>
 
-                    <div className="text-xs text-[#8C8378]">下のボタンで記憶状況を記録</div>
+                    <div className="text-xs text-[#8C8378] shrink-0">下のボタンで記憶状況を記録</div>
                   </div>
                 </div>
               </div>

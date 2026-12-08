@@ -20,7 +20,7 @@ import {
 import { recordLearningSession } from '../../utils/history';
 import { recordKarutaResult, recordWordHit, recordWordMiss } from '../../utils/gamification';
 import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../../utils/meaning';
-import { PartOfSpeechBadge } from '../PartOfSpeechBadge';
+import { WordWithRelatedDisplay } from '../WordWithRelatedDisplay';
 import { StampCelebrationOverlay, StampCelebrationData } from '../StampCelebrationOverlay';
 
 interface BossStage {
@@ -601,24 +601,15 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
             <span>
               No.{currentQuestion.target.id} ｜ {getKobunPart(currentQuestion.target.id)?.shortName}
             </span>
-            {(currentQuestion.target.partOfSpeech || currentQuestion.target.conjugation) && (
-              <PartOfSpeechBadge
-                partOfSpeech={currentQuestion.target.partOfSpeech}
-                conjugation={currentQuestion.target.conjugation}
-                size="sm"
-              />
-            )}
           </div>
 
-          <div className="text-center py-2">
-            <div className="font-mincho text-3xl sm:text-4xl font-bold">
-              {currentQuestion.target.word}
-            </div>
-            {currentQuestion.target.kanji && (
-              <div className="text-xs font-mincho text-[#5C544B] mt-1">
-                【{currentQuestion.target.kanji}】
-              </div>
-            )}
+          <div className="py-1">
+            <WordWithRelatedDisplay
+              word={currentQuestion.target}
+              includeMeaningArea={false}
+              size="lg"
+              centered
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

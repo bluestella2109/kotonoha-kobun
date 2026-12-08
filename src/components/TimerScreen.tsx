@@ -29,6 +29,8 @@ import { recordWordStudied } from '../utils/gamification';
 import confetti from 'canvas-confetti';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { MeaningDisplay } from './MeaningDisplay';
+import { WordWithRelatedDisplay } from './WordWithRelatedDisplay';
+import { getWordKnowledge } from '../utils/wordKnowledge';
 import { UmeBlossomSvg } from './JapaneseDecorations';
 import { SiteLogo } from './SiteLogo';
 
@@ -391,6 +393,10 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   const isCurrentBookmarked = bookmarks.has(currentWord.id);
   const isCurrentMastered = mastered.has(currentWord.id);
   const hasRelated = Boolean(currentWord.relatedForms && currentWord.relatedForms.length > 0);
+  const currentKnowledge = useMemo(
+    () => (currentWord ? getWordKnowledge(currentWord, words) : null),
+    [currentWord, words]
+  );
 
   // FINISHED STATE
   if (phase === 'finished') {
@@ -518,7 +524,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       <main className="flex-1 min-h-0 flex items-center justify-center px-3 py-2 sm:px-6 sm:py-3 max-w-5xl mx-auto w-full relative z-10 overflow-hidden">
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-5 md:gap-7 w-full max-w-4xl max-h-full">
           {/* Central Area */}
-          <div className="flex-1 flex flex-col items-center justify-center min-w-0 w-full max-w-2xl">
+          <div className={`flex-1 flex flex-col items-center justify-center min-w-0 w-full ${hasRelated ? 'max-w-3xl' : 'max-w-2xl'}`}>
             {/* Compact 1/100s Digital Urushi Timepiece + Real-time Countdown Bar */}
             <div className="flex flex-col items-center mb-2 sm:mb-2.5 shrink-0">
               <div className="relative inline-flex items-center justify-center font-7seg select-none px-5 py-1.5 sm:px-7 sm:py-2 rounded-xl urushi-surface border border-[#2F2824] shadow-md">
@@ -656,110 +662,30 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                   </div>
                 </div>
 
-                {/* ① 単語 + ② 漢字等 + ③ 品詞・④ 活用の種類 */}
-                <div className="py-1.5 sm:py-2 flex flex-col items-center justify-center w-full shrink-0">
-                  <h2 className="font-mincho text-2xl sm:text-4xl font-bold tracking-wide text-[#1F1B18] break-words max-w-full leading-tight">
-                    {currentWord.word}
-                  </h2>
-
-                  {settings.showKanji !== false && currentWord.kanji && (
-                    <div className="mt-0.5 text-xs sm:text-sm font-mincho text-[#5C544B] tracking-wider">
-                      【{currentWord.kanji}】
-                    </div>
-                  )}
-
-                  {settings.showConjugation !== false && (currentWord.partOfSpeech || currentWord.conjugation) && (
-                    <div className="mt-1.5 flex items-center justify-center">
-                      <PartOfSpeechBadge
-                        partOfSpeech={currentWord.partOfSpeech}
-                        conjugation={currentWord.conjugation}
-                        size="md"
-                      />
-                    </div>
-                  )}
+                {/* ① 見出し語 + 派生語（意味表示前から右横に同一レイアウトで表示） & 意味・備考・覚え方 */}
+                <div className="w-full py-1.5 sm:py-2">
+                  <WordWithRelatedDisplay
+                    word={currentWord}
+                    showKanji={settings.showKanji !== false}
+                    showConjugation={settings.showConjugation !== false}
+                    showMeanings={settings.showMeaning && isMeaningVisible}
+                    includeMeaningArea={settings.showMeaning}
+                    showNotes={settings.showNotes !== false}
+                    mnemonic={currentKnowledge?.mnemonic}
+                    boldOnly={boldOnly}
+                    centered
+                    size="lg"
+                    compactMeaning
+                    onRevealMeanings={() => setIsManualMeaningRevealed(true)}
+                    revealPromptText={
+                      settings.meaningTimingMode === 'after_delay'
+                        ? '想起中（タップで即時表示）'
+                        : settings.meaningTimingMode === 'last_seconds'
+                        ? `残り${Math.max(1, Math.round(wordTimeRemaining - (settings.meaningDelaySeconds || 2)))}秒で意味を表示`
+                        : 'タップして意味を表示'
+                    }
+                  />
                 </div>
-
-                {/* ⑤ 意味（丸付き番号・太字） & ⑥ 備考・補足 & 派生語等 */}
-                {settings.showMeaning && (
-                  <div className="w-full pt-2 border-t border-[#E5DEC9] min-h-[2.5rem] flex flex-col items-center justify-center gap-1">
-                    {isMeaningVisible ? (
-                      <div className="w-full flex flex-col items-center gap-1 animate-tanzaku-unfold">
-                        <MeaningDisplay
-                          meaning={currentWord.meaning}
-                          meanings={currentWord.meanings}
-                          compact
-                          centered
-                          boldOnly={boldOnly}
-                        />
-                        {settings.showNotes !== false && currentWord.notes && (
-                          <p className="text-[11px] text-[#6B635B] leading-snug max-w-lg line-clamp-1">
-                            備考：{currentWord.notes}
-                          </p>
-                        )}
-                        {hasRelated && (
-                          <div className="w-full mt-2.5 pt-2.5 border-t border-dashed border-[#D4CBB8] space-y-3">
-                            {currentWord.relatedForms!.map((rel, rIdx) => (
-                              <div key={rIdx} className="flex flex-col items-center text-center w-full">
-                                <span className="inline-block px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold tracking-wider mb-1">
-                                  {rel.relationType || '関連語'}
-                                </span>
-                                <div className="font-mincho text-2xl sm:text-4xl font-bold tracking-wide text-[#1F1B18] break-words max-w-full leading-tight">
-                                  {rel.word}
-                                </div>
-                                {settings.showKanji !== false && rel.kanji && (
-                                  <div className="mt-0.5 text-xs sm:text-sm font-mincho text-[#5C544B] tracking-wider">
-                                    【{rel.kanji}】
-                                  </div>
-                                )}
-                                {settings.showConjugation !== false && (rel.partOfSpeech || rel.conjugation) && (
-                                  <div className="mt-1.5 flex items-center justify-center">
-                                    <PartOfSpeechBadge
-                                      partOfSpeech={rel.partOfSpeech}
-                                      conjugation={rel.conjugation}
-                                      size="md"
-                                    />
-                                  </div>
-                                )}
-                                <div className="w-full pt-2 mt-1.5 border-t border-[#E5DEC9] flex flex-col items-center gap-1">
-                                  <MeaningDisplay
-                                    meaning=""
-                                    meanings={rel.meanings}
-                                    compact
-                                    centered
-                                    boldOnly={boldOnly}
-                                  />
-                                  {settings.showNotes !== false && rel.notes && (
-                                    <p className="text-[11px] text-[#6B635B] leading-snug max-w-lg">
-                                      備考：{rel.notes}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setIsManualMeaningRevealed(true)}
-                        className="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#F5F0E6] hover:bg-[#EFE8D8] border border-[#CFC5B0] text-xs font-medium text-[#5C544B] hover:text-[#1F1B18] transition-colors cursor-pointer"
-                        title="クリックして今すぐ意味を表示"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-[#B83B2A]" />
-                        {settings.meaningTimingMode === 'after_delay' ? (
-                          <span>想起中（タップで即時表示）</span>
-                        ) : settings.meaningTimingMode === 'last_seconds' ? (
-                          <span>
-                            残り{Math.max(1, Math.round(wordTimeRemaining - (settings.meaningDelaySeconds || 2)))}秒で意味を表示
-                          </span>
-                        ) : (
-                          <span>タップして意味を表示</span>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                )}
 
                 {/* Mutually Exclusive Bookmark / Mastered Buttons */}
                 <div className="w-full mt-2 pt-2 border-t border-[#E5DEC9] flex items-center justify-center gap-2.5">

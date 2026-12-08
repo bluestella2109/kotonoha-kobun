@@ -19,6 +19,7 @@ import {
   ArrowLeftRight,
   ListChecks,
   FileCheck2,
+  ScrollText,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, KOBUN_CHAPTERS } from '../types';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
@@ -26,15 +27,18 @@ import { getDailyOmikujiWord, getGamificationStats } from '../utils/gamification
 import { getWordBookmarks, getMasteredWords } from '../utils/wordbook';
 import { getForgettingCurveSummary } from '../utils/forgettingCurve';
 import { hasBoldMeaning } from '../utils/meaning';
-import { PartOfSpeechBadge } from './PartOfSpeechBadge';
-import { MeaningDisplay } from './MeaningDisplay';
+import { WordWithRelatedDisplay } from './WordWithRelatedDisplay';
 import { UmeBlossomSvg } from './JapaneseDecorations';
 import { DojoMode } from './PracticeDojoScreen';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
+import { WordSetQuickBar } from './WordSetQuickBar';
+import { SavedWordSet } from '../utils/wordSets';
 
 interface StudyConsolePageProps {
   settings: TimerSettings;
   words: WordItem[];
+  activeWordSetId?: string | null;
+  onApplyWordSet?: (set: SavedWordSet, target?: 'apply_only' | 'timer' | 'test' | 'dojo') => void;
   onBackToHome: () => void;
   onStart: () => void;
   onOpenTest: () => void;
@@ -43,6 +47,7 @@ interface StudyConsolePageProps {
   onStartDojo: (mode: DojoMode) => void;
   onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
   onOpenWordbook: () => void;
+  onOpenJodoshi?: () => void;
   onQuickIntervalChange: (sec: number) => void;
   onQuickRangeChange: (start: number, end: number) => void;
   onDisplayModeChange: (mode: ScreenDisplayMode) => void;
@@ -54,6 +59,8 @@ interface StudyConsolePageProps {
 export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   settings,
   words,
+  activeWordSetId = null,
+  onApplyWordSet,
   onBackToHome,
   onStart,
   onOpenTest,
@@ -62,6 +69,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   onStartDojo,
   onOpenSettings,
   onOpenWordbook,
+  onOpenJodoshi,
   onQuickIntervalChange,
   onQuickRangeChange,
   onDisplayModeChange,
@@ -324,6 +332,18 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
               <span className="hidden sm:inline">単語帳</span>
             </button>
 
+            {onOpenJodoshi && (
+              <button
+                type="button"
+                onClick={onOpenJodoshi}
+                className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#9E5B63]/50 bg-[#FDF2F0] hover:bg-[#FCE6E2] text-xs font-bold text-[#7A3540] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                title="助動詞・縦書き活用表＆専用道場を開く"
+              >
+                <ScrollText className="w-4 h-4 text-[#9E5B63]" />
+                <span className="hidden sm:inline">助動詞</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => onOpenSettings('display')}
@@ -552,38 +572,24 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
               </div>
 
               {dailyWord && (
-                <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+                <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex items-center gap-1.5 text-[10px] font-mincho font-bold text-[#8C2A1C]">
                       <span>今日の一語</span>
                       <span className="font-mono text-[#6B635B]">No.{dailyWord.id}</span>
                     </div>
-                    <div className="flex items-center gap-2 flex-wrap mt-0.5">
-                      <span className="font-mincho font-bold text-sm text-[#1F1B18]">
-                        {dailyWord.word}
-                      </span>
-                      {dailyWord.kanji && (
-                        <span className="text-[11px] text-[#5C544B]">【{dailyWord.kanji}】</span>
-                      )}
-                      {(dailyWord.partOfSpeech || dailyWord.conjugation) && (
-                        <PartOfSpeechBadge
-                          partOfSpeech={dailyWord.partOfSpeech}
-                          conjugation={dailyWord.conjugation}
-                          size="sm"
-                        />
-                      )}
-                    </div>
-                    {omikujiRevealed && (
-                      <div className="mt-1.5 pt-1.5 border-t border-[#E5DEC9]">
-                        <MeaningDisplay
-                          meaning={dailyWord.meaning}
-                          meanings={dailyWord.meanings}
-                          compact
-                        />
-                      </div>
-                    )}
+                    <WordWithRelatedDisplay
+                      word={dailyWord}
+                      showMeanings={omikujiRevealed}
+                      includeMeaningArea
+                      centered={false}
+                      size="sm"
+                      compactMeaning
+                      onRevealMeanings={() => setOmikujiRevealed(true)}
+                      revealPromptText="意味を見る"
+                    />
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-start">
                     <button
                       type="button"
                       onClick={() => setOmikujiRevealed(r => !r)}
@@ -600,6 +606,19 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
           {/* Right Zone: Direct Range Input (with Contradiction Validation) + 7 Chapters */}
           <section className="lg:col-span-5 wa-card rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5">
             <div className="space-y-4">
+              {onApplyWordSet && (
+                <WordSetQuickBar
+                  allWords={words}
+                  currentRangeStart={settings.rangeStart}
+                  currentRangeEnd={settings.rangeEnd}
+                  activeWordSetId={activeWordSetId}
+                  onApplyWordSet={onApplyWordSet}
+                  allowCreate
+                  showLaunchActions
+                  title="保存済み単語セット（1タップ適用）"
+                />
+              )}
+
               {/* Direct Number Input Bar */}
               <div className="pb-4 border-b border-[#E5DEC9] space-y-3">
                 <div className="flex items-center justify-between">

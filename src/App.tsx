@@ -55,12 +55,12 @@ import { AdminModal } from './components/AdminModal';
 import { EditorPage } from './components/EditorPage';
 import { PracticeDojoScreen, DojoMode } from './components/PracticeDojoScreen';
 import { SeriousTestScreen } from './components/SeriousTestScreen';
-import { FriendsScreen } from './components/FriendsScreen';
 import { WordOverridePatch } from './components/AdminDebugPanel';
 import { WordbookScreen } from './components/WordbookScreen';
+import { JodoshiScreen } from './components/JodoshiScreen';
 import { SheetWriteConfirmModal } from './components/SheetWriteConfirmModal';
 import { WaAmbientBackdrop, WaTouchRippleLayer } from './components/JapaneseDecorations';
-import { hasLocalFriendAccount, syncMyStudyProfileToServer } from './utils/friendsService';
+import { SavedWordSet, resolveWordSetWords } from './utils/wordSets';
 import {
   isAdminAuthenticated,
   getWordOverrides,
@@ -128,18 +128,10 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
-  const [initialInviteCode] = useState<string>(() => {
-    if (typeof window === 'undefined') return '';
-    const params = new URLSearchParams(window.location.search);
-    return (params.get('friend') || '').trim().toUpperCase();
-  });
-  const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'test' | 'friends' | 'analytics' | 'editor'>(() =>
-    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('friend')
-      ? 'friends'
-      : 'home'
-  );
+  const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'test' | 'analytics' | 'jodoshi' | 'editor'>('home');
   const [dojoMode, setDojoMode] = useState<DojoMode>('select');
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
+  const [activeWordSetId, setActiveWordSetId] = useState<string | null>(null);
   const [timerBoldOnly, setTimerBoldOnly] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTabId>('display');
@@ -408,13 +400,16 @@ export default function App() {
   }, []);
 
   const handleStartDojo = useCallback((mode: DojoMode) => {
-    setCustomSessionWordIds(null);
+    if (!activeWordSetId) {
+      setCustomSessionWordIds(null);
+    }
     setTimerBoldOnly(false);
     setDojoMode(mode);
     setView('dojo');
-  }, []);
+  }, [activeWordSetId]);
 
   const handleStartWithRange = useCallback((start: number, end: number) => {
+    setActiveWordSetId(null);
     setCustomSessionWordIds(null);
     setTimerBoldOnly(false);
     setSettings(prev => ({
@@ -427,6 +422,7 @@ export default function App() {
 
   const handleStartSelectedWords = useCallback((wordIds: number[]) => {
     if (wordIds.length === 0) return;
+    setActiveWordSetId(null);
     setTimerBoldOnly(false);
     setCustomSessionWordIds(wordIds);
     setView('timer');
@@ -770,7 +766,60 @@ export default function App() {
     return ranged.length >= 4 ? ranged : masterWords;
   }, [masterWords, customSessionWordIds, settings.rangeStart, settings.rangeEnd]);
 
+  const handleApplyWordSet = useCallback(
+    (set: SavedWordSet, target: 'apply_only' | 'timer' | 'test' | 'dojo' = 'apply_only') => {
+      const matched = resolveWordSetWords(set, masterWords);
+      setActiveWordSetId(set.id);
+      setTimerBoldOnly(false);
+
+      if (matched.length === 0) {
+        setSyncFeedback(`「${set.name}」に一致する単語がありません。`);
+        setTimeout(() => setSyncFeedback(null), 3000);
+        return;
+      }
+
+      if (set.kind === 'ids' && set.wordIds && set.wordIds.length > 0) {
+        const matchedIds = matched.map(w => w.id);
+        setCustomSessionWordIds(matchedIds);
+        const minId = Math.min(...matchedIds);
+        const maxId = Math.max(...matchedIds);
+        setSettings(prev => ({
+          ...prev,
+          rangeStart: minId,
+          rangeEnd: maxId,
+        }));
+      } else {
+        setCustomSessionWordIds(null);
+        const safeStart = Math.max(1, Math.min(set.rangeStart, maxAllowedRangeId));
+        const safeEnd = Math.max(safeStart, Math.min(set.rangeEnd, maxAllowedRangeId));
+        setSettings(prev => ({
+          ...prev,
+          rangeStart: safeStart,
+          rangeEnd: safeEnd,
+        }));
+      }
+
+      if (target === 'timer') {
+        setView('timer');
+      } else if (target === 'test') {
+        setView('test');
+      } else if (target === 'dojo') {
+        setDojoMode('select');
+        setView('dojo');
+      } else {
+        setSyncFeedback(`「${set.name}」（${matched.length}語）を設定しました。`);
+        setTimeout(() => setSyncFeedback(null), 2800);
+      }
+    },
+    [masterWords, maxAllowedRangeId]
+  );
+
   const handleStart = useCallback(() => {
+    if (activeWordSetId && customSessionWordIds && customSessionWordIds.length > 0) {
+      setTimerBoldOnly(false);
+      setView('timer');
+      return;
+    }
     const matched = masterWords.filter(
       w => w.id >= settings.rangeStart && w.id <= settings.rangeEnd
     );
@@ -778,9 +827,10 @@ export default function App() {
     setCustomSessionWordIds(null);
     setTimerBoldOnly(false);
     setView('timer');
-  }, [masterWords, settings.rangeStart, settings.rangeEnd]);
+  }, [activeWordSetId, customSessionWordIds, masterWords, settings.rangeStart, settings.rangeEnd]);
 
   const handleStartExamTimer = useCallback(() => {
+    setActiveWordSetId(null);
     const rangedBold = masterWords.filter(
       w => w.id >= settings.rangeStart && w.id <= settings.rangeEnd && hasBoldMeaning(w)
     );
@@ -799,6 +849,7 @@ export default function App() {
   const handleStartTodayReview10 = useCallback(
     (target: 'timer' | DojoMode = 'timer') => {
       if (masterWords.length === 0) return;
+      setActiveWordSetId(null);
       const summary = getForgettingCurveSummary({
         words: masterWords,
         bookmarks: getWordBookmarks(),
@@ -819,18 +870,13 @@ export default function App() {
     [masterWords]
   );
 
-  const syncFriendProfileSilently = useCallback((activity?: string) => {
-    if (hasLocalFriendAccount()) {
-      void syncMyStudyProfileToServer({ recentActivity: activity }).catch(() => {});
-    }
-  }, []);
-
   const handleExit = useCallback(() => {
-    setCustomSessionWordIds(null);
+    if (!activeWordSetId) {
+      setCustomSessionWordIds(null);
+    }
     setTimerBoldOnly(false);
     setView('home');
-    syncFriendProfileSilently('稽古を完了');
-  }, [syncFriendProfileSilently]);
+  }, [activeWordSetId]);
 
   const handleQuickIntervalChange = useCallback((sec: number) => {
     setSettings(prev => ({
@@ -844,6 +890,8 @@ export default function App() {
 
   const handleQuickRangeChange = useCallback(
     (start: number, end: number) => {
+      setActiveWordSetId(null);
+      setCustomSessionWordIds(null);
       const safeStart = Math.max(1, Math.min(start, maxAllowedRangeId));
       const safeEnd = Math.max(safeStart, Math.min(maxAllowedRangeId, end));
       setSettings(prev => ({
@@ -926,9 +974,10 @@ export default function App() {
         <HomeScreen
           settings={settings}
           words={masterWords}
+          activeWordSetId={activeWordSetId}
+          onApplyWordSet={handleApplyWordSet}
           onOpenConsole={() => setView('console')}
           onOpenTest={() => setView('test')}
-          onOpenFriends={() => setView('friends')}
           onOpenAnalytics={() => setView('analytics')}
           onStartDojo={handleStartDojo}
           onStartExamTimer={handleStartExamTimer}
@@ -937,6 +986,7 @@ export default function App() {
           onOpenHistory={handleOpenHistory}
           onOpenNickname={handleOpenNickname}
           onOpenWordbook={handleOpenWordbook}
+          onOpenJodoshi={() => setView('jodoshi')}
           onOpenAdmin={handleOpenAdmin}
           isSyncingSheet={isSyncingSheet}
           hasCustomSheetUrl={Boolean(sheetUrl || isValidGasWebAppUrl(gasUrl))}
@@ -948,6 +998,8 @@ export default function App() {
         <StudyConsolePage
           settings={settings}
           words={masterWords}
+          activeWordSetId={activeWordSetId}
+          onApplyWordSet={handleApplyWordSet}
           onBackToHome={() => setView('home')}
           onStart={handleStart}
           onOpenTest={() => setView('test')}
@@ -956,6 +1008,7 @@ export default function App() {
           onStartDojo={handleStartDojo}
           onOpenSettings={handleOpenSettings}
           onOpenWordbook={handleOpenWordbook}
+          onOpenJodoshi={() => setView('jodoshi')}
           onQuickIntervalChange={handleQuickIntervalChange}
           onQuickRangeChange={handleQuickRangeChange}
           onDisplayModeChange={handleDisplayModeChange}
@@ -969,15 +1022,9 @@ export default function App() {
         <SeriousTestScreen
           words={masterWords}
           settings={settings}
+          activeWordSetId={activeWordSetId}
+          onApplyWordSet={handleApplyWordSet}
           onExit={handleExit}
-          onSyncProgress={() => syncFriendProfileSilently('本格確認テスト完了')}
-        />
-      )}
-
-      {view === 'friends' && (
-        <FriendsScreen
-          onBackToHome={() => setView('home')}
-          initialFriendCode={initialInviteCode}
         />
       )}
 
@@ -1010,13 +1057,24 @@ export default function App() {
         <WordbookScreen
           words={masterWords}
           settings={settings}
+          activeWordSetId={activeWordSetId}
+          onApplyWordSet={handleApplyWordSet}
           onBackToHome={() => setView('home')}
           onStartWithRange={handleStartWithRange}
           onStartSelectedWords={handleStartSelectedWords}
           onStartTodayReview10={() => handleStartTodayReview10('timer')}
+          onOpenJodoshi={() => setView('jodoshi')}
           isSyncingSheet={isSyncingSheet}
           hasCustomSheetUrl={Boolean(sheetUrl || isValidGasWebAppUrl(gasUrl))}
           onSyncSheet={() => handleSyncSheet(true)}
+        />
+      )}
+
+      {view === 'jodoshi' && (
+        <JodoshiScreen
+          settings={settings}
+          onBackToHome={() => setView('home')}
+          onOpenWordbook={handleOpenWordbook}
         />
       )}
 
@@ -1074,10 +1132,20 @@ export default function App() {
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         settings={settings}
-        onSave={newSettings => setSettings(newSettings)}
+        onSave={newSettings => {
+          setActiveWordSetId(null);
+          setCustomSessionWordIds(null);
+          setSettings(newSettings);
+        }}
         totalAvailableWords={masterWords.length}
         maxWordId={maxWordId}
         initialTab={settingsTab}
+        allWords={masterWords}
+        activeWordSetId={activeWordSetId}
+        onApplyWordSet={set => {
+          handleApplyWordSet(set, 'apply_only');
+          setIsSettingsOpen(false);
+        }}
       />
 
       <HistoryModal isOpen={isHistoryOpen} onClose={() => setIsHistoryOpen(false)} />
@@ -1085,7 +1153,7 @@ export default function App() {
       <NicknameModal
         isOpen={isNicknameOpen}
         onClose={() => setIsNicknameOpen(false)}
-        onSaved={() => syncFriendProfileSilently()}
+        onSaved={() => {}}
       />
 
       <AdminModal

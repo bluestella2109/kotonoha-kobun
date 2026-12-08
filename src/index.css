@@ -777,3 +777,29 @@ html.dark select {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Vertical classical textbook chart utilities (助動詞縦書き活用表) */
+.wa-vertical-rl {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+.wa-vertical-upright {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+
+.wa-jodoshi-rose {
+  background-color: #EED8D4;
+}
+
+:root.dark .wa-jodoshi-rose {
+  background-color: #4A2C2A;
+}
+
+.wa-jodoshi-split-grid {
+  direction: ltr;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+

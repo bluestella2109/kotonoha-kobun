@@ -20,10 +20,13 @@ import {
   TimerSettings,
   SoundType,
   KOBUN_CHAPTERS,
+  WordItem,
 } from '../types';
 import { playAlertSound, playQuizPinponSound, playQuizBubuuSound } from '../utils/audio';
 import { parseCsv } from '../utils/csv';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
+import { WordSetQuickBar } from './WordSetQuickBar';
+import { SavedWordSet } from '../utils/wordSets';
 
 export type SettingsTabId = 'display' | 'time' | 'range' | 'audio';
 
@@ -35,6 +38,9 @@ interface SettingsModalProps {
   totalAvailableWords: number;
   maxWordId?: number;
   initialTab?: SettingsTabId;
+  allWords?: WordItem[];
+  activeWordSetId?: string | null;
+  onApplyWordSet?: (set: SavedWordSet, target?: 'apply_only' | 'timer' | 'test' | 'dojo') => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -45,6 +51,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   totalAvailableWords,
   maxWordId = 0,
   initialTab = 'display',
+  allWords = [],
+  activeWordSetId = null,
+  onApplyWordSet,
 }) => {
   const [localSettings, setLocalSettings] = useState<TimerSettings>({ ...settings });
   const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
@@ -680,6 +689,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {onApplyWordSet && (
+                  <WordSetQuickBar
+                    allWords={allWords}
+                    currentRangeStart={Number(rangeStartInput) || localSettings.rangeStart}
+                    currentRangeEnd={Number(rangeEndInput) || localSettings.rangeEnd}
+                    activeWordSetId={activeWordSetId}
+                    onApplyWordSet={(set, target) => {
+                      setRangeStartInput(String(set.rangeStart));
+                      setRangeEndInput(String(set.rangeEnd));
+                      setLocalSettings(prev => ({
+                        ...prev,
+                        rangeStart: set.rangeStart,
+                        rangeEnd: set.rangeEnd,
+                      }));
+                      onApplyWordSet(set, target);
+                    }}
+                    allowCreate
+                    title="マイ単語セット（保存・ワンタップ設定）"
+                  />
+                )}
 
                 <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-4 sm:p-5 divide-y divide-[#E5DEC9]">
                   <label className="flex items-center justify-between gap-4 pb-3.5 cursor-pointer min-h-[44px]">
