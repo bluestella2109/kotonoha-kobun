@@ -9,12 +9,8 @@ import {
   Music,
   Flame,
   Lightbulb,
-  Coins,
-  TrendingUp,
-  TrendingDown,
-  Utensils,
-  HelpCircle,
-  XCircle,
+  BookOpen,
+  X,
 } from 'lucide-react';
 import { WordItem, TimerSettings } from '../../types';
 import {
@@ -52,6 +48,8 @@ import {
   SUSHI_VARIETIES,
   SushiVariety,
   SushiPlateIllustration,
+  SoySauceDishSvg,
+  YunomiTeaCupSvg,
   SushiChefIllustration,
 } from './SushidaArtwork';
 import {
@@ -77,11 +75,10 @@ type DeckSourceMode = 'supplement' | 'range_only';
 interface CourseConfig {
   id: CourseId;
   label: string;
-  badge: string;
+  shortLabel: string;
   secondsPerPlate: number;
   plateCount: number;
-  entryFee: number;
-  yenPerPlate: number;
+  showcaseSushi: SushiVariety;
   accentColor: string;
   desc: string;
 }
@@ -93,36 +90,33 @@ const KB_LAYOUT_STORAGE_KEY = 'kobuntimer_sushida_kb_layout_v1';
 const COURSES: Record<CourseId, CourseConfig> = {
   easy: {
     id: 'easy',
-    label: 'お手軽・梅コース',
-    badge: 'ゆっくり 10秒 / 全35皿',
+    label: 'お手軽 3,000円コース',
+    shortLabel: 'お手軽',
     secondsPerPlate: 10.0,
     plateCount: 35,
-    entryFee: ENTRY_FEE_YEN,
-    yenPerPlate: YEN_PER_PLATE,
-    accentColor: '#2F5D46',
-    desc: '1皿10秒でじっくり味わう。最大3,500円分（+500円お得）まで狙えます。',
+    showcaseSushi: SUSHI_VARIETIES[0], // 玉子
+    accentColor: '#D97706',
+    desc: '1皿 10秒 / 全35皿（最大 3,500円）',
   },
   normal: {
     id: 'normal',
-    label: 'お勧め・竹コース',
-    badge: '標準 7.5秒 / 全42皿',
+    label: 'お勧め 3,000円コース',
+    shortLabel: 'お勧め',
     secondsPerPlate: 7.5,
     plateCount: 42,
-    entryFee: ENTRY_FEE_YEN,
-    yenPerPlate: YEN_PER_PLATE,
-    accentColor: '#B46914',
-    desc: '本家さながらの爽快テンポ！最大4,200円分（+1,200円お得）を目指せます。',
+    showcaseSushi: SUSHI_VARIETIES[1], // まぐろ
+    accentColor: '#2563EB',
+    desc: '1皿 7.5秒 / 全42皿（最大 4,200円）',
   },
   hard: {
     id: 'hard',
-    label: '高級通・松コース',
-    badge: '高速 5.5秒 / 全50皿',
+    label: '高級通 3,000円コース',
+    shortLabel: '高級通',
     secondsPerPlate: 5.5,
     plateCount: 50,
-    entryFee: ENTRY_FEE_YEN,
-    yenPerPlate: YEN_PER_PLATE,
+    showcaseSushi: SUSHI_VARIETIES[6], // うに
     accentColor: '#B83B2A',
-    desc: '超高速回転レーン！完食できれば最大5,000円分（+2,000円の大黒字）！',
+    desc: '1皿 5.5秒 / 全50皿（最大 5,000円）',
   },
 };
 
@@ -144,9 +138,6 @@ function getDefaultKeyboardLayout(): SushidaKeyboardLayout {
   try {
     const saved = localStorage.getItem(KB_LAYOUT_STORAGE_KEY);
     if (saved === 'kana50' || saved === 'qwerty') return saved;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
-      return 'kana50';
-    }
   } catch {
     // ignore
   }
@@ -254,7 +245,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
   const [combo, setCombo] = useState(0);
   const [bestCombo, setBestCombo] = useState(0);
   const [chefMood, setChefMood] = useState<'idle' | 'happy' | 'miss' | 'celebrate'>('idle');
-  const [chefSpeech, setChefSpeech] = useState('へい、らっしゃい！');
+  const [chefSpeech, setChefSpeech] = useState('へいお待ち！');
   const [floatingCoins, setFloatingCoins] = useState<FloatingCoin[]>([]);
   const [plateResolution, setPlateResolution] = useState<{
     type: 'eaten' | 'missed';
@@ -263,6 +254,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
   } | null>(null);
   const [wrongShake, setWrongShake] = useState(false);
   const [manualHintRevealed, setManualHintRevealed] = useState(false);
+  const [showMissedModal, setShowMissedModal] = useState(false);
   const [stamp, setStamp] = useState<StampCelebrationData | null>(null);
   const [bestRecord, setBestRecord] = useState(() => {
     const s = getGamificationStats();
@@ -307,7 +299,6 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     return () => ro.disconnect();
   }, [phase]);
 
-  // Procedural Edo Japanese BGM Lifecycle
   useEffect(() => {
     if (phase === 'PLAYING' && bgmEnabled && !muted) {
       startSushiBgm(Math.max(0.2, settings.soundVolume * 0.55), isFever);
@@ -326,14 +317,14 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
   const earnedYen = eatenPlates.length * YEN_PER_PLATE;
   const netProfitYen = earnedYen - ENTRY_FEE_YEN;
-  const platesNeededForBreakEven = Math.max(0, 30 - eatenPlates.length);
+  const remainingPlatesCount = Math.max(0, orders.length - plateIndex);
 
   const spawnCoin = useCallback((text: string, isBonus = false) => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
     setFloatingCoins(prev => [...prev.slice(-4), { id, text, isBonus }]);
     window.setTimeout(() => {
       setFloatingCoins(prev => prev.filter(c => c.id !== id));
-    }, 1100);
+    }, 1050);
   }, []);
 
   const flashKeyVisual = useCallback((keyVal: string) => {
@@ -343,15 +334,15 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     }
     flashTimerRef.current = window.setTimeout(() => {
       setActiveFlashKey(null);
-    }, 130);
+    }, 120);
   }, []);
 
   const triggerSmallConfetti = useCallback((big = false) => {
     try {
       confetti({
         particleCount: big ? 95 : 32,
-        spread: big ? 86 : 56,
-        origin: { y: 0.58 },
+        spread: big ? 84 : 55,
+        origin: { y: 0.55 },
         colors: ['#B83B2A', '#EAB308', '#2F5D46', '#1E3F5A', '#FB923C'],
       });
     } catch {
@@ -362,6 +353,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
   const finishRound = useCallback(
     (finalEaten: PlateOrder[], finalBestCombo: number) => {
       stopSushiBgm();
+      setShowMissedModal(false);
       setPhase('ROUND_SUMMARY');
       const finalEarned = finalEaten.length * YEN_PER_PLATE;
       const finalNet = finalEarned - ENTRY_FEE_YEN;
@@ -384,16 +376,13 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
       if (finalNet > 0) {
         setChefMood('celebrate');
-        setChefSpeech(`お見事！${finalNet.toLocaleString()}円のお得だ！`);
         triggerSmallConfetti(true);
         if (!muted) playDojoFanfareSound(settings.soundVolume);
       } else if (finalNet === 0) {
         setChefMood('happy');
-        setChefSpeech('ぴったり元を取ったね！');
         if (!muted) playHyoshigiSound(settings.soundVolume, 2);
       } else {
         setChefMood('miss');
-        setChefSpeech('次はもっと食べて元を取ろう！');
         if (!muted) playSushiMissSound(settings.soundVolume);
       }
     },
@@ -421,8 +410,12 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     [finishRound, muted, settings.soundVolume]
   );
 
-  const startGame = () => {
-    const built = buildSushidaOrders(words, allWords, course.plateCount, sourceMode);
+  const startGame = (overrideCourseId?: CourseId) => {
+    const activeCourseId = overrideCourseId || courseId;
+    if (overrideCourseId) setCourseId(overrideCourseId);
+    const activeCourse = COURSES[activeCourseId];
+
+    const built = buildSushidaOrders(words, allWords, activeCourse.plateCount, sourceMode);
     if (built.length === 0) return;
 
     if (!muted) playHyoshigiSound(settings.soundVolume, 2);
@@ -436,9 +429,10 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     setBestCombo(0);
     bestComboRef.current = 0;
     setChefMood('idle');
-    setChefSpeech('へいお待ち！一皿目！');
+    setChefSpeech('へいお待ち！');
     setPlateResolution(null);
     setManualHintRevealed(false);
+    setShowMissedModal(false);
     setPlateElapsedMs(0);
     lastUrgentTickSecRef.current = -1;
     resolvingRef.current = false;
@@ -462,7 +456,6 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     }
   }, [phase]);
 
-  // Handle plate solved
   const handlePlateSolved = useCallback(
     (solvedOrder: PlateOrder) => {
       if (resolvingRef.current) return;
@@ -482,12 +475,12 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
       setChefMood(nextCombo >= 5 ? 'celebrate' : 'happy');
       setChefSpeech(
         nextCombo >= 10
-          ? `神業 ${nextCombo}連続！へいお次！`
+          ? `神業 ${nextCombo}連続！`
           : nextCombo >= 5
             ? `${nextCombo}連食フィーバー！`
             : nextEaten.length === 30
-              ? '30皿達成！元を取ったぞ！'
-              : 'あいよっ！＋100円！'
+              ? '30皿で元取り！'
+              : 'あいよ＋100円！'
       );
 
       if (!muted) {
@@ -497,7 +490,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
         }
       }
       spawnCoin(
-        nextCombo >= 5 ? `+100円 (${nextCombo}連食!)` : '+100円',
+        nextCombo >= 5 ? `+100円 (${nextCombo}連!)` : '+100円',
         nextEaten.length >= 31 || nextCombo >= 5
       );
 
@@ -506,7 +499,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
         setStamp({
           id: Date.now(),
           sealText: '黒字',
-          label: '31皿達成！ここから丸儲け！',
+          label: '31皿達成！ここからお得！',
           tone: 'gold',
         });
       } else if (nextCombo > 0 && nextCombo % 5 === 0) {
@@ -521,12 +514,11 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
       window.setTimeout(() => {
         advanceToPlate(plateIndex + 1, orders, nextEaten, nextBestCombo);
-      }, 360);
+      }, 340);
     },
     [combo, muted, settings.soundVolume, spawnCoin, triggerSmallConfetti, advanceToPlate, plateIndex, orders]
   );
 
-  // Handle plate missed (timeout or manual skip)
   const handlePlateMissed = useCallback(
     (missedOrder: PlateOrder, manualSkip = false) => {
       if (resolvingRef.current) return;
@@ -536,7 +528,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
       setCombo(0);
       setMissedPlates(prev => [...prev, missedOrder]);
       setChefMood('miss');
-      setChefSpeech(manualSkip ? 'おっと見送り！次いくよ！' : 'あちゃ〜流れちまった！');
+      setChefSpeech(manualSkip ? 'おっと見送り！' : 'あちゃ〜流れた！');
       if (!muted) playSushiMissSound(settings.soundVolume);
 
       setPlateResolution({
@@ -549,12 +541,11 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
       window.setTimeout(() => {
         advanceToPlate(plateIndex + 1, orders, eatenRef.current, bestComboRef.current);
-      }, 920);
+      }, 860);
     },
     [muted, settings.soundVolume, advanceToPlate, plateIndex, orders]
   );
 
-  // Smooth 60fps per-plate timer loop driving the conveyor sushi motion + urgent tick sound
   useEffect(() => {
     if (phase !== 'PLAYING' || !currentOrder) return;
 
@@ -585,7 +576,6 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     return () => window.cancelAnimationFrame(rafId);
   }, [phase, currentOrder, limitMs, handlePlateMissed, muted, settings.soundVolume]);
 
-  // Unified Key Input Handler (from on-screen keyboard OR hardware keyboard)
   const applyNewInputValue = useCallback(
     (nextRaw: string, isBackspace = false) => {
       if (phase !== 'PLAYING' || resolvingRef.current || !currentOrder) return;
@@ -611,8 +601,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     (ch: string) => {
       if (phase !== 'PLAYING' || resolvingRef.current || !currentOrder) return;
       flashKeyVisual(ch);
-      const nextVal = inputValue + ch;
-      applyNewInputValue(nextVal, false);
+      applyNewInputValue(inputValue + ch, false);
     },
     [phase, currentOrder, inputValue, flashKeyVisual, applyNewInputValue]
   );
@@ -633,9 +622,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
   const handleBackspace = useCallback(() => {
     if (phase !== 'PLAYING' || resolvingRef.current || !currentOrder || !inputValue) return;
     flashKeyVisual('backspace');
-    // If input has converted kana + pending or raw romaji, trim 1 character cleanly
-    const nextVal = inputValue.slice(0, -1);
-    applyNewInputValue(nextVal, true);
+    applyNewInputValue(inputValue.slice(0, -1), true);
   }, [phase, currentOrder, inputValue, flashKeyVisual, applyNewInputValue]);
 
   const handleClearAll = useCallback(() => {
@@ -657,7 +644,6 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     }
   }, [phase, currentOrder, inputValue, flashKeyVisual, handlePlateSolved, muted, settings.soundVolume]);
 
-  // Global physical hardware keyboard listener (works cleanly alongside custom touch keyboard without popping iPad OS keyboard)
   useEffect(() => {
     if (phase !== 'PLAYING' && phase !== 'PAUSED') return;
 
@@ -695,7 +681,6 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [phase, currentOrder, handleBackspace, handleSubmit, handleCharInput, handlePauseToggle]);
 
-  // Live conversion & prefix tracking for centered big display
   const liveConverted = useMemo(() => convertRomajiLive(inputValue, false), [inputValue]);
   const liveJudgement = useMemo(() => {
     if (!currentOrder) return null;
@@ -711,8 +696,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
   const remainingSec = Math.max(0, (limitMs - plateElapsedMs) / 1000);
   const isTimeUrgent = progress >= 0.7;
 
-  // Bigger conveyor travel bounds for enlarged sushi illustration
-  const carrierWidth = beltWidthPx < 520 ? 236 : 292;
+  const carrierWidth = beltWidthPx < 520 ? 228 : 274;
   const usableTravel = Math.max(36, beltWidthPx - carrierWidth - 16);
   const carrierX = 8 + (1 - progress) * usableTravel;
 
@@ -730,7 +714,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     if (hintPolicy === 'always' && !manualHintRevealed && progress < 0.65) {
       return `${target.slice(0, 1)}${'◯'.repeat(Math.max(0, target.length - 1))}（${target.length}文字）`;
     }
-    return `最初「${target.slice(0, Math.min(2, target.length))}…」・全${target.length}文字`;
+    return `頭「${target.slice(0, Math.min(2, target.length))}…」全${target.length}字`;
   }, [currentOrder, hintPolicy, manualHintRevealed, progress]);
 
   const validSourceCount = useMemo(
@@ -738,575 +722,456 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     [words]
   );
 
-  // ================= 1. TITLE & COURSE MENU =================
+  // ================= 1. TITLE & COURSE SELECTION (IMG_0082 Wooden Board Style) =================
   if (phase === 'TITLE_MENU') {
     return (
-      <div className="w-full max-w-4xl my-auto py-2 space-y-4 animate-wa-rise">
+      <div className="w-full max-w-3xl my-auto animate-wa-rise">
         <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
 
-        <div className="rounded-3xl border-2 border-[#B46914]/50 bg-[#FCF9F2] dark:bg-[#1E1A17] overflow-hidden shadow-lg">
-          {/* Hanging Indigo Noren & Lantern Shop Header */}
-          <div className="relative bg-gradient-to-b from-[#1E3F5A] to-[#163047] px-4 sm:px-6 pt-3 pb-4 text-[#FCF9F2] border-b-4 border-[#C68B2C]">
-            <div className="flex items-center justify-between gap-3">
-              <div className="hidden sm:flex flex-col items-center animate-sushi-lantern shrink-0">
-                <div className="w-11 h-14 rounded-full bg-gradient-to-b from-[#DC2626] to-[#991B1B] border-2 border-[#FDE68A] flex items-center justify-center shadow-md">
-                  <span className="font-mincho font-bold text-lg text-[#FEF9C3]">寿</span>
-                </div>
+        <div className="relative sushi-wood-frame rounded-2xl border-4 border-[#9C6624] p-3 sm:p-5 shadow-2xl">
+          {/* Decorative Corner Wood Pegs */}
+          <span className="absolute top-2 left-2 w-2.5 h-2.5 rounded-full bg-[#B67C34] border border-[#7C4F19]" />
+          <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[#B67C34] border border-[#7C4F19]" />
+          <span className="absolute bottom-2 left-2 w-2.5 h-2.5 rounded-full bg-[#B67C34] border border-[#7C4F19]" />
+          <span className="absolute bottom-2 right-2 w-2.5 h-2.5 rounded-full bg-[#B67C34] border border-[#7C4F19]" />
+
+          <div className="space-y-3 sm:space-y-4">
+            {/* Title Header */}
+            <div className="text-center space-y-1">
+              <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-[#FCF6E8] border border-[#A66E2B] text-[11px] font-bold text-[#7C4A12]">
+                <span>先払い 3,000円 ・ 1皿完食ごとに ＋100円（31皿目からお得！）</span>
+              </div>
+              <h2 className="font-mincho text-lg sm:text-2xl font-black text-[#2B1B0C] dark:text-[#FEF3C7]">
+                設定を決めた後、コースを選んでください。
+              </h2>
+            </div>
+
+            {/* Settings Cream Strip (IMG_0082 Cream Tab Bar Style) */}
+            <div className="rounded-xl bg-[#F9F0DB] dark:bg-[#2A1E13] border-2 border-[#B37C3A] p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-2 shadow-inner">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-bold text-[#6E491E] dark:text-[#D4CBB8]">
+                  出題({validSourceCount}語):
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSourceMode('supplement')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border-2 transition-colors ${
+                    sourceMode === 'supplement'
+                      ? 'bg-[#FFFDF8] text-[#B83B2A] border-[#B83B2A]'
+                      : 'bg-transparent text-[#5C4630] dark:text-[#C2B8AA] border-transparent hover:bg-white/50'
+                  }`}
+                >
+                  範囲＋補充
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSourceMode('range_only')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border-2 transition-colors ${
+                    sourceMode === 'range_only'
+                      ? 'bg-[#FFFDF8] text-[#B83B2A] border-[#B83B2A]'
+                      : 'bg-transparent text-[#5C4630] dark:text-[#C2B8AA] border-transparent hover:bg-white/50'
+                  }`}
+                >
+                  選択範囲のみ
+                </button>
               </div>
 
-              <div className="flex-1 flex flex-col items-center text-center space-y-2">
-                <div className="flex items-center gap-1.5 sm:gap-2.5">
-                  {['古', '文', '寿', '司', '打'].map((char, idx) => (
-                    <div
-                      key={idx}
-                      className="w-10 sm:w-12 h-11 sm:h-13 rounded-b-xl bg-[#102538] border border-[#C6A463]/60 shadow-inner flex items-center justify-center animate-sushi-noren"
-                      style={{ animationDelay: `${idx * 0.18}s` }}
-                    >
-                      <span className="font-mincho text-lg sm:text-xl font-bold text-[#FCF9F2]">
-                        {char}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <p className="text-xs sm:text-sm text-[#FDE68A] font-semibold">
-                  意味を見て制限時間内に「古文単語」をタイピング！一皿 ＋100円で3,000円の元を取れ！
-                </p>
-              </div>
-
-              <div className="shrink-0 flex flex-col items-center">
-                <SushiChefIllustration mood="happy" className="w-18 h-18 sm:w-22 sm:h-22" />
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-bold text-[#6E491E] dark:text-[#D4CBB8]">
+                  ヒント:
+                </span>
+                {[
+                  { id: 'auto' as HintPolicy, label: '終盤' },
+                  { id: 'always' as HintPolicy, label: '文字数' },
+                  { id: 'none' as HintPolicy, label: 'なし' },
+                ].map(h => (
+                  <button
+                    key={h.id}
+                    type="button"
+                    onClick={() => setHintPolicy(h.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border-2 transition-colors ${
+                      hintPolicy === h.id
+                        ? 'bg-[#FFFDF8] text-[#B83B2A] border-[#B83B2A]'
+                        : 'bg-transparent text-[#5C4630] dark:text-[#C2B8AA] border-transparent hover:bg-white/50'
+                    }`}
+                  >
+                    {h.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Live Preview Conveyor Belt with Enlarged Sushi */}
-            <div className="mt-3 relative h-22 sm:h-24 rounded-xl bg-[#2A211B] border border-[#5C4938] overflow-hidden flex items-center">
-              <div className="absolute inset-0 flex items-center opacity-55">
-                <div className="flex animate-sushi-belt whitespace-nowrap">
-                  {Array.from({ length: 24 }).map((_, i) => (
-                    <div
-                      key={i}
-                      className="w-16 h-22 border-r-2 border-[#5C4938]/70 bg-gradient-to-b from-[#3E3128] to-[#28201A] shrink-0"
-                    />
-                  ))}
-                </div>
-              </div>
-              <div className="relative z-10 w-full flex items-center justify-around px-2">
-                {[SUSHI_VARIETIES[0], SUSHI_VARIETIES[2], SUSHI_VARIETIES[5], SUSHI_VARIETIES[7]].map(
-                  (v, idx) => (
-                    <div
-                      key={v.id}
-                      className="animate-sushi-float flex flex-col items-center"
-                      style={{ animationDelay: `${idx * 0.35}s` }}
-                    >
-                      <SushiPlateIllustration variety={v} className="w-24 h-18 sm:w-28 sm:h-22" />
+            {/* 3 Horizontal Sushi Course Banners (IMG_0082 Iconic Layout) */}
+            <div className="space-y-2.5">
+              {(['easy', 'normal', 'hard'] as CourseId[]).map(id => {
+                const c = COURSES[id];
+                const selected = courseId === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    disabled={allWords.length === 0}
+                    onClick={() => startGame(id)}
+                    className={`w-full group relative pl-24 sm:pl-32 pr-4 py-3 rounded-xl border-2 text-left transition-all cursor-pointer flex items-center justify-between gap-2 bg-[#FAF2E1] dark:bg-[#2B2015] hover:bg-[#FFFDF7] hover:-translate-y-0.5 active:scale-[0.99] shadow-md ${
+                      selected
+                        ? 'border-[#B83B2A] ring-2 ring-[#B83B2A]/40'
+                        : 'border-[#8D5A20]'
+                    }`}
+                  >
+                    {/* Overlapping 2-Piece Sushi Dish Illustration on Left */}
+                    <div className="absolute -left-2 sm:left-1 top-1/2 -translate-y-1/2 pointer-events-none group-hover:scale-105 transition-transform">
+                      <SushiPlateIllustration
+                        variety={c.showcaseSushi}
+                        className="w-24 h-16 sm:w-28 sm:h-20"
+                      />
                     </div>
-                  )
-                )}
-              </div>
+
+                    <div className="min-w-0">
+                      <div
+                        className="font-mincho text-xs sm:text-sm font-black"
+                        style={{ color: c.accentColor }}
+                      >
+                        {c.shortLabel}
+                      </div>
+                      <div className="font-mincho text-base sm:text-xl font-black text-[#1F1B18] truncate">
+                        3,000円コース
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0 space-y-0.5">
+                      <div className="text-xs sm:text-sm font-bold text-[#3B2A18] dark:text-[#F4EFE6]">
+                        {c.desc}
+                      </div>
+                      <div className="text-[11px] font-bold text-[#B83B2A]">
+                        クリックして開店スタート →
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Footer Record & Note */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#4A2E10] dark:text-[#FDE68A] px-1">
+              <span>
+                {bestRecord.plates > 0
+                  ? `自己ベスト：${bestRecord.plates}皿（${
+                      bestRecord.profit !== null
+                        ? `${bestRecord.profit >= 0 ? '+' : ''}${bestRecord.profit.toLocaleString()}円`
+                        : ''
+                    }）`
+                  : '画面上の専用キーボードで入力できます（PCキーボードもOK）'}
+              </span>
+              <button
+                type="button"
+                onClick={onBackToDojo}
+                className="px-3 py-1 rounded-lg bg-[#FAF2E1] border border-[#8D5A20] text-[#3B2611] hover:bg-white cursor-pointer"
+              >
+                道場選択へ戻る
+              </button>
             </div>
           </div>
+        </div>
+      </div>
+    );
+  }
 
-          {/* Course Rules & Selection Body */}
-          <div className="p-4 sm:p-6 space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center">
-              <div className="p-3 rounded-xl bg-[#FDF2F0] dark:bg-[#2E1E1D] border border-[#B83B2A]/30">
-                <div className="text-[11px] font-bold text-[#8C2A1C]">最初のお支払い</div>
-                <div className="font-mono text-xl font-black text-[#B83B2A] tabular-nums mt-0.5">
-                  3,000円
-                </div>
-                <div className="text-[10px] text-[#5C544B]">入店時に先払いします</div>
-              </div>
-              <div className="p-3 rounded-xl bg-[#FEF8EC] dark:bg-[#2A2215] border border-[#B46914]/35">
-                <div className="text-[11px] font-bold text-[#92400E]">1問正解するごと</div>
-                <div className="font-mono text-xl font-black text-[#B46914] tabular-nums mt-0.5">
-                  ＋100円
-                </div>
-                <div className="text-[10px] text-[#5C544B]">お皿が流れていく前に入力！</div>
-              </div>
-              <div className="p-3 rounded-xl bg-[#EEF6F1] dark:bg-[#172921] border border-[#2F5D46]/35">
-                <div className="text-[11px] font-bold text-[#2F5D46]">お得になるライン</div>
-                <div className="font-mono text-xl font-black text-[#2F5D46] tabular-nums mt-0.5">
-                  31皿以上！
-                </div>
-                <div className="text-[10px] text-[#5C544B]">30皿で±0円、31皿目から黒字！</div>
-              </div>
-            </div>
+  // ================= 2. RESULT / SETTLEMENT SCREEN (IMG_0084 Paper Slip Style) =================
+  if (phase === 'ROUND_SUMMARY') {
+    const isProfit = netProfitYen > 0;
+    const isBreakEven = netProfitYen === 0;
 
-            {/* Course Selector */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mincho text-sm font-bold text-[#1F1B18]">
-                  コース（お皿の流れる速さ）を選ぶ
-                </span>
-                {bestRecord.plates > 0 && (
-                  <span className="text-xs font-mono tabular-nums text-[#8C2A1C] font-bold">
-                    自己最高：{bestRecord.plates}皿（
-                    {bestRecord.profit !== null
-                      ? `${bestRecord.profit >= 0 ? '+' : ''}${bestRecord.profit.toLocaleString()}円`
-                      : ''}
-                    ）
-                  </span>
-                )}
-              </div>
+    return (
+      <div className="w-full max-w-2xl my-auto animate-wa-rise">
+        <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {(['easy', 'normal', 'hard'] as CourseId[]).map(id => {
-                  const c = COURSES[id];
-                  const active = courseId === id;
+        {/* Missed Words Modal Overlay */}
+        {showMissedModal && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="w-full max-w-lg rounded-2xl bg-[#FCF9F2] dark:bg-[#1E1A17] border-2 border-[#B83B2A] p-4 space-y-3 shadow-2xl max-h-[80vh] flex flex-col">
+              <div className="flex items-center justify-between border-b border-[#E5DEC9] pb-2">
+                <h3 className="font-mincho font-bold text-base text-[#8C2A1C]">
+                  流れてしまったお寿司（復習・{missedPlates.length}語）
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowMissedModal(false)}
+                  className="w-8 h-8 rounded-lg bg-[#F5F0E6] flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="overflow-y-auto space-y-2 pr-1">
+                {missedPlates.map(mp => {
+                  const kn = getWordKnowledge(mp.word, allWords);
                   return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setCourseId(id)}
-                      className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
-                        active
-                          ? 'bg-[#FEF8EC] dark:bg-[#2B2418] border-[#B83B2A] shadow-sm -translate-y-0.5'
-                          : 'bg-[#F5F0E6] dark:bg-[#25201C] border-[#DDD4C0] hover:border-[#B46914]'
-                      }`}
+                    <div
+                      key={mp.uid}
+                      className="p-2.5 rounded-xl bg-[#F5F0E6] dark:bg-[#25201C] border border-[#E5DEC9] text-xs space-y-1"
                     >
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="font-mincho font-bold text-sm text-[#1F1B18]">
-                            {c.label}
-                          </span>
-                          {active && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] font-bold">
-                              選択中
-                            </span>
-                          )}
-                        </div>
-                        <div
-                          className="text-xs font-mono font-bold"
-                          style={{ color: c.accentColor }}
-                        >
-                          {c.badge}
-                        </div>
+                      <div className="font-mincho font-bold text-sm text-[#1F1B18]">
+                        {mp.word.word}
+                        {mp.word.kanji ? `【${mp.word.kanji}】` : ''}
                       </div>
-                      <p className="text-[11px] text-[#5C544B] leading-relaxed">{c.desc}</p>
-                    </button>
+                      <div className="text-[#5C544B]">{mp.meaningSummary}</div>
+                      {kn?.mnemonic && (
+                        <div className="text-[11px] text-[#92400E] dark:text-[#EBB862]">
+                          覚え方：{kn.mnemonic}
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
             </div>
-
-            {/* Secondary Options */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-              <div className="p-3 rounded-xl bg-[#F5F0E6] dark:bg-[#25201C] border border-[#DDD4C0] space-y-2">
-                <div className="text-[11px] font-bold text-[#5C544B]">
-                  出題対象（現在範囲：{validSourceCount}語）
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setSourceMode('supplement')}
-                    className={`min-h-[38px] px-2 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
-                      sourceMode === 'supplement'
-                        ? 'bg-[#1E3F5A] text-[#FCF9F2] border-[#1E3F5A]'
-                        : 'bg-[#FCF9F2] text-[#5C544B] border-[#D4CBB8]'
-                    }`}
-                  >
-                    選択範囲＋不足補充
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSourceMode('range_only')}
-                    className={`min-h-[38px] px-2 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
-                      sourceMode === 'range_only'
-                        ? 'bg-[#1E3F5A] text-[#FCF9F2] border-[#1E3F5A]'
-                        : 'bg-[#FCF9F2] text-[#5C544B] border-[#D4CBB8]'
-                    }`}
-                  >
-                    選択範囲のみ（反復）
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-[#F5F0E6] dark:bg-[#25201C] border border-[#DDD4C0] space-y-2">
-                <div className="text-[11px] font-bold text-[#5C544B]">
-                  文字ヒント表示
-                </div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {[
-                    { id: 'auto' as HintPolicy, label: '終盤ヒント' },
-                    { id: 'always' as HintPolicy, label: '文字数表示' },
-                    { id: 'none' as HintPolicy, label: 'なし' },
-                  ].map(h => (
-                    <button
-                      key={h.id}
-                      type="button"
-                      onClick={() => setHintPolicy(h.id)}
-                      className={`min-h-[38px] px-2 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
-                        hintPolicy === h.id
-                          ? 'bg-[#B46914] text-[#FCF9F2] border-[#B46914]'
-                          : 'bg-[#FCF9F2] text-[#5C544B] border-[#D4CBB8]'
-                      }`}
-                    >
-                      {h.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-1">
-              <div className="text-[11px] text-[#5C544B] flex items-center gap-1.5">
-                <HelpCircle className="w-3.5 h-3.5 text-[#1E3F5A] shrink-0" />
-                <span>専用キーボード（かな50音・ローマ字切替）を画面に搭載！iPadでも快適操作</span>
-              </div>
-              <button
-                type="button"
-                onClick={startGame}
-                disabled={allWords.length === 0}
-                className="min-h-[52px] px-7 py-3 rounded-2xl bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-45 text-[#FCF9F2] font-mincho text-base font-bold flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-[0.99] transition-all shrink-0"
-              >
-                <Utensils className="w-5 h-5" />
-                <span>3,000円を払って開店スタート！</span>
-              </button>
-            </div>
           </div>
-        </div>
-      </div>
-    );
-  }
+        )}
 
-  // ================= 2. RESULT / SETTLEMENT SCREEN =================
-  if (phase === 'ROUND_SUMMARY') {
-    const isProfit = netProfitYen > 0;
-    const isBreakEven = netProfitYen === 0;
-    const rankLabel =
-      eatenPlates.length >= 45
-        ? '特上・古文寿司の大食漢'
-        : eatenPlates.length >= 36
-          ? '黒字達成・粋な常連客'
-          : eatenPlates.length >= 30
-            ? '元取り名人・堅実派'
-            : eatenPlates.length >= 20
-              ? '腹八分目・修行中の客'
-              : '見習い食いしん坊';
+        <div className="relative sushi-wood-frame rounded-2xl border-4 border-[#9C6624] p-3 sm:p-4 shadow-2xl space-y-3">
+          {/* Top Wood Bar */}
+          <div className="flex items-center justify-between px-1 text-[#2B1B0C] dark:text-[#FEF3C7]">
+            <span className="font-mincho text-lg sm:text-xl font-black tabular-nums">
+              完食 {eatenPlates.length} 皿
+            </span>
+            <SushiChefIllustration
+              mood={isProfit ? 'celebrate' : isBreakEven ? 'happy' : 'miss'}
+              className="w-12 h-12"
+            />
+          </div>
 
-    return (
-      <div className="w-full max-w-2xl my-auto py-2 space-y-4 animate-wa-rise">
-        <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
+          {/* Crisp White Paper Settlement Slip (IMG_0084) */}
+          <div className="rounded-xl bg-[#FFFDF9] dark:bg-[#221D18] border-2 border-[#A66E2B] overflow-hidden shadow-md">
+            <div className="bg-[#2D2823] text-[#FDE68A] px-4 py-2 text-center font-mincho text-base sm:text-lg font-black">
+              {course.label}
+            </div>
 
-        <div className="rounded-3xl border-2 border-[#C6A463] bg-[#FCF9F2] dark:bg-[#1E1A17] overflow-hidden shadow-xl">
-          <div
-            className={`px-5 py-5 text-center border-b-2 ${
-              isProfit
-                ? 'bg-gradient-to-r from-[#B83B2A] via-[#C94836] to-[#B46914] text-[#FCF9F2] border-[#E5B85C]'
-                : isBreakEven
-                  ? 'bg-[#2F5D46] text-[#FCF9F2] border-[#8CA97B]'
-                  : 'bg-[#2B2420] text-[#FCF9F2] border-[#5C4938]'
-            }`}
-          >
-            <div className="flex items-center justify-center gap-3">
-              <SushiChefIllustration
-                mood={isProfit ? 'celebrate' : isBreakEven ? 'happy' : 'miss'}
-                className="w-18 h-18 shrink-0"
-              />
-              <div className="text-left">
-                <div className="text-xs font-bold opacity-90">{course.label}・お会計伝票</div>
-                <h2 className="font-mincho text-2xl sm:text-3xl font-black tracking-tight tabular-nums">
-                  {isProfit
-                    ? `${netProfitYen.toLocaleString()}円分 お得！！`
+            <div className="p-4 sm:p-5 space-y-3.5">
+              <div className="flex items-center justify-center gap-4">
+                <div className="-rotate-12 border-2 border-[#B83B2A] rounded-md px-2.5 py-1 font-mincho font-black text-base text-[#B83B2A] shrink-0">
+                  成績
+                </div>
+                <div className="space-y-1 text-left">
+                  <div className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] tabular-nums">
+                    <span className="text-2xl sm:text-3xl font-black mr-1">
+                      {earnedYen.toLocaleString()}
+                    </span>
+                    円分のお寿司をゲット！
+                  </div>
+                  <div className="font-mincho text-sm sm:text-base font-bold text-[#5C544B] tabular-nums">
+                    <span className="text-lg sm:text-xl font-black text-[#1F1B18] mr-1">
+                      3,000
+                    </span>
+                    円 払って…
+                  </div>
+                </div>
+              </div>
+
+              {/* Bold Profit / Loss Highlight Box */}
+              <div
+                className={`rounded-xl border-2 px-4 py-2.5 text-center font-mincho font-black tabular-nums ${
+                  isProfit
+                    ? 'border-[#6CA336] bg-[#F5FBEF] dark:bg-[#1A2B16] text-[#4E841F] dark:text-[#9BE15D]'
                     : isBreakEven
-                      ? '±0円（元を取った！）'
-                      : `${Math.abs(netProfitYen).toLocaleString()}円分 損…`}
-                </h2>
-                <div className="text-xs font-semibold opacity-95 mt-0.5">
-                  称号：{rankLabel}
+                      ? 'border-[#1E3F5A] bg-[#F0F4F8] text-[#1E3F5A]'
+                      : 'border-[#B83B2A] bg-[#FDF2F0] dark:bg-[#311A18] text-[#B83B2A]'
+                }`}
+              >
+                <span className="text-2xl sm:text-3xl mr-2">
+                  {isBreakEven ? '±0' : Math.abs(netProfitYen).toLocaleString()}
+                </span>
+                <span className="text-lg sm:text-xl">
+                  {isProfit
+                    ? '円分 お得でした！'
+                    : isBreakEven
+                      ? '円（元を取った！）'
+                      : '円分 損でした…'}
+                </span>
+              </div>
+
+              {/* 3 Stat Columns */}
+              <div className="grid grid-cols-3 gap-2 pt-1 border-t border-dashed border-[#D4CBB8] text-center">
+                <div>
+                  <div className="text-[11px] font-bold text-[#B83B2A]">正しく打った数</div>
+                  <div className="font-mono text-xl sm:text-2xl font-black text-[#1F1B18] tabular-nums">
+                    {eatenPlates.length}
+                    <span className="text-xs font-normal"> 皿</span>
+                  </div>
+                </div>
+                <div className="border-x border-dashed border-[#D4CBB8]">
+                  <div className="text-[11px] font-bold text-[#B83B2A]">最高連続コンボ</div>
+                  <div className="font-mono text-xl sm:text-2xl font-black text-[#1F1B18] tabular-nums">
+                    {bestCombo}
+                    <span className="text-xs font-normal"> 連</span>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-bold text-[#B83B2A]">流れたお皿</div>
+                  <div className="font-mono text-xl sm:text-2xl font-black text-[#1F1B18] tabular-nums">
+                    {missedPlates.length}
+                    <span className="text-xs font-normal"> 皿</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="p-5 sm:p-6 space-y-5">
-            <div className="rounded-2xl bg-[#F5F0E6] dark:bg-[#25201C] border border-[#D4CBB8] p-4 space-y-2.5">
-              <div className="flex items-center justify-between text-xs sm:text-sm text-[#5C544B]">
-                <span>最初にお支払いした金額</span>
-                <span className="font-mono font-bold tabular-nums text-[#1F1B18]">
-                  3,000円
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-xs sm:text-sm text-[#5C544B]">
-                <span>
-                  食べたお寿司（{eatenPlates.length}皿 × 100円）
-                </span>
-                <span className="font-mono font-bold tabular-nums text-[#B46914]">
-                  {earnedYen.toLocaleString()}円分
-                </span>
-              </div>
-              <div className="border-t-2 border-dashed border-[#CFC5B0] pt-2.5 flex items-center justify-between">
-                <span className="font-mincho font-bold text-sm sm:text-base text-[#1F1B18]">
-                  最終収支（獲得 − 3,000円）
-                </span>
-                <span
-                  className={`font-mono text-xl sm:text-2xl font-black tabular-nums flex items-center gap-1.5 ${
-                    isProfit
-                      ? 'text-[#2F5D46]'
-                      : isBreakEven
-                        ? 'text-[#1E3F5A]'
-                        : 'text-[#B83B2A]'
-                  }`}
-                >
-                  {isProfit ? (
-                    <TrendingUp className="w-5 h-5" />
-                  ) : (
-                    !isBreakEven && <TrendingDown className="w-5 h-5" />
-                  )}
-                  <span>
-                    {netProfitYen >= 0 ? '+' : ''}
-                    {netProfitYen.toLocaleString()}円（
-                    {isProfit ? '得' : isBreakEven ? '引分' : '損'}）
-                  </span>
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div className="p-3 rounded-xl bg-[#FCF9F2] border border-[#E5DEC9] flex flex-col justify-between">
-                <div className="text-[11px] text-[#5C544B]">完食したお皿タワー</div>
-                <div className="mt-2 flex items-end justify-between gap-2">
-                  <div className="font-mono text-2xl font-black text-[#1F1B18] tabular-nums">
-                    {eatenPlates.length}
-                    <span className="text-xs font-normal text-[#5C544B]"> / {orders.length}皿</span>
-                  </div>
-                  <div className="flex flex-col-reverse gap-0.5 max-h-12 overflow-hidden">
-                    {eatenPlates.slice(0, 12).map((p, idx) => (
-                      <div
-                        key={idx}
-                        className="w-9 h-1 rounded-full border border-black/15"
-                        style={{ backgroundColor: p.sushi.plateColor }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-[#FCF9F2] border border-[#E5DEC9]">
-                <div className="text-[11px] text-[#5C544B]">最高連続完食（コンボ）</div>
-                <div className="font-mono text-2xl font-black text-[#B83B2A] mt-2 tabular-nums">
-                  {bestCombo}
-                  <span className="text-xs font-normal text-[#5C544B]"> 皿連続</span>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-xl bg-[#FCF9F2] border border-[#E5DEC9]">
-                <div className="text-[11px] text-[#5C544B]">見逃したお皿</div>
-                <div className="font-mono text-2xl font-black text-[#5C544B] mt-2 tabular-nums">
-                  {missedPlates.length}
-                  <span className="text-xs font-normal"> 皿</span>
-                </div>
-              </div>
-            </div>
-
+          {/* Action Buttons Bar (IMG_0084 Wooden Cream Buttons) */}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={() => startGame()}
+              className="flex-1 min-w-[130px] min-h-[42px] px-4 py-2 rounded-xl bg-[#FAF2E1] hover:bg-white border-2 border-[#8D5A20] text-[#1F1B18] font-mincho text-sm font-black cursor-pointer shadow-sm"
+            >
+              もう一度
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playCardFlipSound(0.35);
+                setPhase('TITLE_MENU');
+              }}
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#FAF2E1] hover:bg-white border-2 border-[#8D5A20] text-[#1F1B18] font-mincho text-sm font-bold cursor-pointer shadow-sm"
+            >
+              コース選択
+            </button>
             {missedPlates.length > 0 && (
-              <div className="rounded-2xl bg-[#FDF2F0] dark:bg-[#2E1E1D] border border-[#B83B2A]/30 p-3.5 space-y-2 text-left max-h-48 overflow-y-auto">
-                <div className="text-xs font-bold text-[#8C2A1C] flex items-center gap-1.5">
-                  <XCircle className="w-3.5 h-3.5" />
-                  <span>流れてしまったお寿司（復習チェック・{missedPlates.length}語）</span>
-                </div>
-                <div className="space-y-1.5">
-                  {missedPlates.map(mp => {
-                    const kn = getWordKnowledge(mp.word, allWords);
-                    return (
-                      <div
-                        key={mp.uid}
-                        className="p-2 rounded-lg bg-[#FCF9F2] dark:bg-[#1E1A17] border border-[#E5DEC9] text-xs space-y-0.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mincho font-bold text-sm text-[#1F1B18]">
-                            {mp.word.word}
-                            {mp.word.kanji ? `【${mp.word.kanji}】` : ''}
-                          </span>
-                          <span className="text-[10px] font-semibold text-[#6B635B]">
-                            {mp.sushi.netaName}皿
-                          </span>
-                        </div>
-                        <div className="text-[#5C544B]">{mp.meaningSummary}</div>
-                        {kn?.mnemonic && (
-                          <div className="text-[11px] text-[#92400E] dark:text-[#EBB862]">
-                            覚え方：{kn.mnemonic}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => setShowMissedModal(true)}
+                className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#FDF2F0] hover:bg-[#FCE6E2] border-2 border-[#B83B2A] text-[#B83B2A] text-xs font-bold flex items-center gap-1 cursor-pointer shadow-sm"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>誤答復習({missedPlates.length})</span>
+              </button>
             )}
-
-            <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={startGame}
-                className="flex-1 min-h-[48px] px-4 py-2.5 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>同じコースでもう一度食べる</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playCardFlipSound(0.35);
-                  setPhase('TITLE_MENU');
-                }}
-                className="min-h-[48px] px-4 py-2.5 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs sm:text-sm font-semibold text-[#1F1B18] cursor-pointer"
-              >
-                コース選択へ
-              </button>
-              <button
-                type="button"
-                onClick={onBackToDojo}
-                className="min-h-[48px] px-4 py-2.5 rounded-xl border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs sm:text-sm font-semibold text-[#5C544B] cursor-pointer"
-              >
-                道場トップ
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={onBackToDojo}
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#FAF2E1] hover:bg-white border-2 border-[#8D5A20] text-[#5C544B] font-mincho text-sm font-bold cursor-pointer shadow-sm"
+            >
+              道場に戻る
+            </button>
           </div>
         </div>
       </div>
     );
   }
 
-  // ================= 3. ACTIVE SUSHIDA CONVEYOR + CUSTOM KEYBOARD STAGE =================
+  // ================= 3. ACTIVE ONE-SCREEN ZERO-SCROLL SUSHIDA STAGE =================
   const targetCharsLen = liveJudgement?.targetLengthChars || currentOrder?.primaryTarget.length || 3;
   const matchedPrefixLen = liveJudgement?.matchedPrefixChars || 0;
+  const comboGaugeSlots = [1, 2, 3, 4, 5];
 
   return (
-    <div className="w-full max-w-4xl my-auto space-y-2.5 animate-wa-rise">
+    <div className="w-full max-w-4xl h-full max-h-full flex flex-col justify-center animate-wa-rise">
       <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
 
-      {/* Compact Top Economics & Audio/Pause HUD */}
-      <div className="rounded-2xl bg-[#FCF9F2]/95 dark:bg-[#1E1A17]/95 border border-[#D4CBB8] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shadow-xs">
-        <div className="flex items-center gap-2 sm:gap-3.5 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <Coins className="w-4 h-4 text-[#B46914]" />
-            <span className="font-mono text-sm sm:text-base font-black text-[#B46914] tabular-nums">
-              {earnedYen.toLocaleString()}円
+      {/* Outer Authentic Wooden Sushida Cabinet */}
+      <div
+        className={`sushi-wood-frame w-full max-h-full rounded-2xl border-2 sm:border-4 p-1.5 sm:p-2.5 flex flex-col justify-between gap-1.5 shadow-2xl transition-all ${
+          isFever
+            ? 'border-[#EAB308] animate-sushi-fever-border'
+            : 'border-[#9C6624]'
+        }`}
+      >
+        {/* 1. Wooden Top Header Bar: Remaining Plates + Streak Meter + Audio/Pause */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 px-1.5 py-0.5 text-[#2B1B0C] dark:text-[#FEF3C7]">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <span className="font-mincho text-sm sm:text-lg font-black tabular-nums">
+              残り{String(remainingPlatesCount).padStart(3, '0')}皿
+            </span>
+            <span className="px-2 py-0.5 rounded-md bg-[#FAF2E1] dark:bg-[#2A1F14] border border-[#9C6624] font-mono text-xs font-black text-[#B83B2A] tabular-nums">
+              ¥{earnedYen.toLocaleString()}
+            </span>
+            <span
+              className={`hidden sm:inline-block px-2 py-0.5 rounded-md border font-mono text-[11px] font-black tabular-nums ${
+                netProfitYen > 0
+                  ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#2F5D46]'
+                  : netProfitYen === 0
+                    ? 'bg-[#F0F4F8] border-[#1E3F5A] text-[#1E3F5A]'
+                    : 'bg-[#FFFDF7] border-[#9C6624] text-[#8C2A1C]'
+              }`}
+            >
+              {netProfitYen > 0
+                ? `+${netProfitYen.toLocaleString()}円 お得!`
+                : netProfitYen === 0
+                  ? '±0円 元取!'
+                  : `${netProfitYen.toLocaleString()}円`}
             </span>
           </div>
 
-          <div
-            className={`px-2 py-0.5 rounded-lg border text-xs font-mono font-bold tabular-nums ${
-              netProfitYen > 0
-                ? 'bg-[#ECFDF5] border-[#2F5D46]/45 text-[#2F5D46]'
-                : netProfitYen === 0
-                  ? 'bg-[#F0F4F8] border-[#1E3F5A]/45 text-[#1E3F5A]'
-                  : 'bg-[#FDF2F0] border-[#B83B2A]/35 text-[#B83B2A]'
-            }`}
-          >
-            {netProfitYen > 0
-              ? `＋${netProfitYen.toLocaleString()}円 お得！`
-              : netProfitYen === 0
-                ? '±0円 元取達成！'
-                : `${netProfitYen.toLocaleString()}円（あと${platesNeededForBreakEven}皿）`}
+          {/* 連打メーター (IMG_0081 Authentic Combo Streak Meter) */}
+          <div className="hidden md:flex items-center gap-2">
+            <span className="font-mincho text-xs font-black">連打メーター</span>
+            <div className="flex items-center gap-1 bg-[#7C4E19]/25 px-2 py-1 rounded-full border border-[#8D5A20]/50">
+              {comboGaugeSlots.map(slot => {
+                const active = combo >= slot;
+                return (
+                  <span
+                    key={slot}
+                    className={`w-4 h-2 rounded-full transition-all ${
+                      active
+                        ? isFever
+                          ? 'bg-[#DC2626] ring-1 ring-[#FDE68A]'
+                          : 'bg-[#B83B2A]'
+                        : 'bg-[#FAF2E1]/60'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+            {combo >= 2 && (
+              <span className="text-xs font-mono font-black text-[#B83B2A] flex items-center gap-0.5">
+                <Flame className="w-3.5 h-3.5 fill-current" />
+                {combo}
+              </span>
+            )}
           </div>
 
-          {combo >= 2 && (
-            <div
-              className={`flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-mono font-black ${
-                isFever
-                  ? 'bg-[#FEF3C7] text-[#B83B2A] border border-[#EAB308] animate-pulse'
-                  : 'text-[#B83B2A]'
+          {/* Right Mini Utility Controls */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setBgmEnabled(b => !b)}
+              className={`h-7 px-2 rounded-md border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+                bgmEnabled && !muted
+                  ? 'bg-[#FFF8E6] border-[#9C6624] text-[#92400E]'
+                  : 'bg-[#EAD9BC] border-[#A67438] text-[#7A6248]'
               }`}
             >
-              <Flame className="w-3.5 h-3.5 fill-current" />
-              <span>{combo}連食{isFever ? ' FEVER!' : ''}</span>
-            </div>
-          )}
+              <Music className="w-3 h-3" />
+              <span className="hidden sm:inline">BGM</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMuted(m => !m)}
+              aria-label={muted ? '音声をオンにする' : '音声をオフにする'}
+              className="w-7 h-7 rounded-md border border-[#9C6624] bg-[#FAF2E1] text-[#2B1B0C] flex items-center justify-center cursor-pointer"
+            >
+              {muted ? <VolumeX className="w-3.5 h-3.5 text-[#B83B2A]" /> : <Volume2 className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={handlePauseToggle}
+              className="h-7 px-2 rounded-md border border-[#9C6624] bg-[#FAF2E1] text-[#2B1B0C] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              {phase === 'PAUSED' ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+              <span>{phase === 'PAUSED' ? '再開' : '休憩'}</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-mono font-bold tabular-nums text-[#5C544B] px-1.5">
-            {plateIndex + 1}/{orders.length}皿
-          </span>
-          <button
-            type="button"
-            onClick={() => setBgmEnabled(b => !b)}
-            title={bgmEnabled ? 'お祭りBGMをオフ' : 'お祭りBGMをオン'}
-            className={`h-8 px-2 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
-              bgmEnabled && !muted
-                ? 'bg-[#FEF8EC] border-[#B46914]/50 text-[#92400E]'
-                : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#8C8378]'
-            }`}
-          >
-            <Music className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">BGM</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMuted(m => !m)}
-            aria-label={muted ? '音声をオンにする' : '音声をオフにする'}
-            className="w-8 h-8 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] flex items-center justify-center cursor-pointer"
-          >
-            {muted ? <VolumeX className="w-4 h-4 text-[#8C2A1C]" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={handlePauseToggle}
-            className="h-8 px-2.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-bold text-[#1F1B18] flex items-center gap-1 cursor-pointer"
-          >
-            {phase === 'PAUSED' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-            <span>{phase === 'PAUSED' ? '再開' : '休憩'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Kaiten-Sushi Theater + Centered Large Display + Custom Keyboard */}
-      <div
-        className={`relative rounded-3xl border-2 bg-gradient-to-b from-[#FBF4E4] via-[#F4E6CC] to-[#EAD3AE] dark:from-[#211A15] dark:via-[#1C1612] dark:to-[#16110E] overflow-hidden shadow-xl transition-all ${
-          isFever
-            ? 'border-[#EAB308] animate-sushi-fever-border'
-            : 'border-[#B46914]/60'
-        }`}
-      >
-        {/* Top Hanging Noren / Chef / Eaten Stack Bar */}
-        <div className="relative px-3 sm:px-5 pt-2 pb-1.5 flex items-center justify-between gap-2 border-b border-[#C6A463]/40 bg-[#1E3F5A]/10 dark:bg-black/25">
-          {/* Customer Eaten Plate Stack */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="flex flex-col items-center">
-              <div className="text-[10px] font-bold text-[#5C544B]">
-                完食 {eatenPlates.length}皿
-              </div>
-              <div className="w-14 h-12 rounded-lg bg-[#FCF9F2]/85 dark:bg-[#2A221B] border border-[#D4CBB8] flex flex-col-reverse items-center justify-start p-1 overflow-hidden">
-                {eatenPlates.length === 0 ? (
-                  <span className="text-[9px] text-[#9E9382] my-auto">皿待ち</span>
-                ) : (
-                  eatenPlates.slice(-7).map((p, idx) => (
-                    <div
-                      key={p.uid + idx}
-                      className="w-10 h-1.5 rounded-full border border-black/20 shrink-0 animate-sushi-plate-drop"
-                      style={{ backgroundColor: p.sushi.plateColor }}
-                    />
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Chef & Speech Bubble */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <SushiChefIllustration mood={chefMood} className="w-14 h-14 sm:w-16 sm:h-16 shrink-0" />
-            <div className="px-3 py-1.5 rounded-2xl bg-[#FCF9F2] dark:bg-[#2C241E] border-2 border-[#C6A463] shadow-xs max-w-[210px] sm:max-w-xs">
-              <div className="text-xs sm:text-sm font-mincho font-bold text-[#1F1B18] leading-snug">
-                {chefSpeech}
-              </div>
-            </div>
-          </div>
-
-          {/* Paper Lantern Accent */}
-          <div className="hidden sm:flex items-center gap-2 shrink-0 animate-sushi-lantern">
-            <div className="w-9 h-11 rounded-full bg-gradient-to-b from-[#DC2626] to-[#991B1B] border-2 border-[#FDE68A] flex items-center justify-center shadow-sm">
-              <span className="font-mincho font-bold text-sm text-[#FEF9C3]">百</span>
-            </div>
-          </div>
-
+        {/* 2. Authentic Matcha Wall + Oak Wooden Belt + Counter Stage (Fluid height, zero overflow!) */}
+        <div
+          ref={beltRef}
+          className="relative flex-1 min-h-[178px] max-h-[252px] w-full rounded-xl border-2 border-[#8D5A20] overflow-hidden select-none bg-[#AAB96B] dark:bg-[#232A18]"
+        >
           {/* Floating +100 yen Coins Popups */}
-          <div className="pointer-events-none absolute inset-x-0 top-10 flex justify-center z-30">
+          <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center z-30">
             {floatingCoins.map(fc => (
               <div
                 key={fc.id}
-                className={`animate-sushi-coin px-4 py-1.5 rounded-full font-mono text-sm sm:text-base font-black shadow-lg border-2 ${
+                className={`animate-sushi-coin px-3.5 py-1 rounded-full font-mono text-sm font-black shadow-lg border-2 ${
                   fc.isBonus
                     ? 'bg-[#EAB308] text-[#1F1B18] border-[#FEF08A]'
                     : 'bg-[#B83B2A] text-[#FCF9F2] border-[#FDE68A]'
@@ -1316,144 +1181,156 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
               </div>
             ))}
           </div>
-        </div>
 
-        {/* === CONVEYOR BELT STAGE (With Enlarged Sushi Plates!) === */}
-        <div
-          ref={beltRef}
-          className={`relative w-full h-[252px] sm:h-[282px] overflow-hidden select-none transition-colors ${
-            isTimeUrgent && phase === 'PLAYING' && !plateResolution
-              ? 'bg-[#DC2626]/5'
-              : ''
-          }`}
-        >
-          {/* Subtle Ambient Rear Conveyor Tier */}
+          {/* Top-Left Mini Chef Badge Reaction + Ambient Upper Conveyor */}
+          <div className="absolute top-1.5 left-2 z-10 flex items-center gap-1.5 pointer-events-none">
+            <SushiChefIllustration mood={chefMood} className="w-10 h-10 sm:w-12 sm:h-12" />
+            <div className="px-2 py-0.5 rounded-lg bg-[#FFFDF8]/95 border border-[#A66E2B] text-[10px] sm:text-xs font-mincho font-bold text-[#1F1B18] shadow-xs">
+              {chefSpeech}
+            </div>
+          </div>
+
+          {/* Subtle Rear Sushi Plates Gliding Along Matcha Wall */}
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 top-2 h-11 pointer-events-none overflow-hidden opacity-25"
+            className="absolute inset-x-0 top-1 h-10 pointer-events-none overflow-hidden opacity-25"
           >
-            <div className="flex items-center gap-24 animate-sushi-bg-glide whitespace-nowrap">
-              {[SUSHI_VARIETIES[1], SUSHI_VARIETIES[3], SUSHI_VARIETIES[4], SUSHI_VARIETIES[6]].map(
-                (v, i) => (
-                  <SushiPlateIllustration key={i} variety={v} className="w-16 h-12 shrink-0" />
-                )
+            <div className="flex items-center gap-28 animate-sushi-bg-glide whitespace-nowrap">
+              {[SUSHI_VARIETIES[2], SUSHI_VARIETIES[4], SUSHI_VARIETIES[6]].map((v, i) => (
+                <SushiPlateIllustration key={i} variety={v} className="w-16 h-11 shrink-0" />
+              ))}
+            </div>
+          </div>
+
+          {/* Warm Light-Oak Curved Wooden Conveyor Lane (IMG_0081 Iconic Lane!) */}
+          <div className="absolute inset-x-0 bottom-[52px] sm:bottom-[58px] h-[56px] sm:h-[64px] bg-[#DFB26D] dark:bg-[#7A5324] border-t-2 border-b-2 border-[#B37C3A] shadow-inner overflow-hidden">
+            <div
+              className={`flex h-full ${
+                phase === 'PLAYING'
+                  ? courseId === 'hard' || isFever
+                    ? 'animate-sushi-belt-fast'
+                    : 'animate-sushi-belt'
+                  : ''
+              }`}
+            >
+              {Array.from({ length: 34 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="w-16 h-full shrink-0 border-r-2 border-[#B67E38]/55 relative"
+                >
+                  <div className="absolute inset-y-0 right-1 w-3 rounded-l-full border-r border-[#C48C46]/35" />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Foreground Customer Table Counter (Sign + Soy Sauce | Stacked Plates | Steaming Tea) */}
+          <div className="absolute inset-x-0 bottom-0 h-[52px] sm:h-[58px] bg-gradient-to-b from-[#E5B873] to-[#CFA056] dark:from-[#5D3F1E] dark:to-[#482F15] px-2.5 sm:px-5 flex items-end justify-between pb-1">
+            {/* Left: Table Plate Counter Sign + Soy Sauce */}
+            <div className="flex items-end gap-2">
+              <div className="flex flex-col items-center">
+                <div className="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#9CA3AF] shadow-xs font-mincho text-xs sm:text-sm font-black text-[#1F1B18] tabular-nums leading-tight">
+                  {eatenPlates.length}皿
+                </div>
+                <div className="w-1 h-2 bg-[#9CA3AF]" />
+                <div className="w-5 h-1 rounded-full bg-[#9CA3AF]" />
+              </div>
+              <SoySauceDishSvg className="w-12 h-7 sm:w-14 sm:h-8 hidden sm:block" />
+            </div>
+
+            {/* Center: Stacked Ceramic Eaten Plates */}
+            <div className="flex flex-col-reverse items-center justify-start max-h-[44px] overflow-hidden pb-0.5">
+              {eatenPlates.length === 0 ? (
+                <div className="w-20 h-2.5 rounded-full bg-white/45 border border-black/10" />
+              ) : (
+                eatenPlates.slice(-8).map((p, idx) => (
+                  <div
+                    key={p.uid + idx}
+                    className="w-20 sm:w-24 h-1.5 rounded-full bg-white border-x-4 shadow-2xs animate-sushi-plate-drop -mt-0.5"
+                    style={{
+                      borderColor: p.sushi.plateColor,
+                    }}
+                  />
+                ))
               )}
             </div>
-          </div>
 
-          {/* Kitchen Arch Tunnels (Left Exit / Right Entry) */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-y-0 left-0 w-4 sm:w-7 bg-gradient-to-r from-[#1A130F] via-[#1A130F]/60 to-transparent z-20 pointer-events-none"
-          />
-          <div
-            aria-hidden="true"
-            className="absolute inset-y-0 right-0 w-4 sm:w-7 bg-gradient-to-l from-[#1A130F] via-[#1A130F]/60 to-transparent z-20 pointer-events-none"
-          />
-
-          {/* Metallic & Hinoki Belt Track Base */}
-          <div className="absolute inset-x-0 bottom-0 h-[118px] sm:h-[132px] bg-[#2D231C] border-t-4 border-[#B46914]/80 shadow-inner">
-            <div className="absolute inset-0 overflow-hidden opacity-90">
-              <div
-                className={`flex h-full ${
-                  phase === 'PLAYING'
-                    ? courseId === 'hard' || isFever
-                      ? 'animate-sushi-belt-fast'
-                      : 'animate-sushi-belt'
-                    : ''
-                }`}
-              >
-                {Array.from({ length: 34 }).map((_, idx) => (
-                  <div
-                    key={idx}
-                    className="w-16 h-full border-r-2 border-[#1A1410] bg-gradient-to-b from-[#4B3D33] via-[#3A2E26] to-[#271F19] shrink-0 relative"
-                  >
-                    <div className="w-2 h-2 rounded-full bg-[#7A6857]/60 absolute top-2.5 left-2.5" />
-                    <div className="w-2 h-2 rounded-full bg-[#7A6857]/60 absolute bottom-3 right-2.5" />
-                  </div>
-                ))}
-              </div>
+            {/* Right: Steaming Green Tea Cup */}
+            <div className="flex items-end">
+              <YunomiTeaCupSvg className="w-11 h-12 sm:w-12 sm:h-14" />
             </div>
-            <div className="absolute inset-x-0 bottom-0 h-3 bg-gradient-to-r from-[#8C5828] via-[#B4783A] to-[#8C5828] border-t border-[#E5B85C]/50" />
           </div>
 
-          {/* Active Moving Sushi Plate + Meaning Plaque */}
+          {/* Active Moving 2-Piece Sushi Plate + Dark Plaque Overlay (IMG_0081 Style!) */}
           {currentOrder && phase !== 'PAUSED' && !plateResolution && (
             <div
-              className="absolute bottom-2 z-10 will-change-transform flex flex-col items-center"
+              className="absolute bottom-[56px] sm:bottom-[64px] z-20 will-change-transform flex flex-col items-center"
               style={{
                 width: `${carrierWidth}px`,
                 transform: `translate3d(${carrierX}px, 0, 0)`,
               }}
             >
+              {/* Large 2-Piece Sushi Plate */}
+              <div className={isTimeUrgent ? 'animate-sushi-wobble' : 'animate-sushi-float'}>
+                <SushiPlateIllustration
+                  variety={currentOrder.sushi}
+                  className="w-40 h-26 sm:w-48 sm:h-30"
+                />
+              </div>
+
+              {/* Iconic Dark-Espresso White-Bordered Meaning Plaque overlapping lower plate */}
               <div
-                className={`w-full rounded-2xl border-2 px-3 py-2 shadow-md transition-colors ${
+                className={`-mt-6 w-full rounded-xl border-2 px-3 py-1.5 shadow-xl transition-colors ${
                   isTimeUrgent
-                    ? 'bg-[#FDF2F0] dark:bg-[#331B1A] border-[#DC2626] ring-2 ring-[#DC2626]/30'
-                    : 'bg-[#FCF9F2] dark:bg-[#231D18] border-[#C6A463]'
+                    ? 'bg-[#5A1814]/95 border-[#FCA5A5]'
+                    : 'bg-[#2E241C]/95 border-white'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-[#6B635B]">
-                  <span className="flex items-center gap-1">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full inline-block border border-black/20"
-                      style={{ backgroundColor: currentOrder.sushi.plateColor }}
-                    />
-                    <span>{currentOrder.sushi.netaName}皿（＋100円）</span>
-                  </span>
+                <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-[#FDE68A]">
+                  <span>{currentOrder.sushi.netaName}皿（＋100円）</span>
                   <span
                     className={`font-mono font-black tabular-nums ${
-                      isTimeUrgent ? 'text-[#DC2626] animate-pulse' : 'text-[#1E3F5A]'
+                      isTimeUrgent ? 'text-[#FCA5A5] animate-pulse' : 'text-white'
                     }`}
                   >
                     残 {remainingSec.toFixed(1)}s
                   </span>
                 </div>
-
-                <div className="mt-1 font-mincho text-base sm:text-lg font-bold text-[#1F1B18] leading-snug text-center line-clamp-2">
+                <div className="font-mincho text-sm sm:text-base font-bold text-white leading-snug text-center line-clamp-2">
                   {currentOrder.meaningSummary}
                 </div>
-
-                <div className="mt-1.5 h-1.5 w-full rounded-full bg-[#E5DEC9] dark:bg-[#3B332C] overflow-hidden">
+                <div className="mt-1 h-1 w-full rounded-full bg-white/20 overflow-hidden">
                   <div
                     className={`h-full rounded-full ${
-                      isTimeUrgent ? 'bg-[#DC2626]' : 'bg-[#2F5D46]'
+                      isTimeUrgent ? 'bg-[#F87171]' : 'bg-[#86EFAC]'
                     }`}
                     style={{ width: `${Math.max(0, (1 - progress) * 100)}%` }}
                   />
                 </div>
-              </div>
-
-              {/* Larger Illustrated Sushi Dish */}
-              <div className={isTimeUrgent ? 'animate-sushi-wobble' : 'animate-sushi-float'}>
-                <SushiPlateIllustration
-                  variety={currentOrder.sushi}
-                  className="w-40 h-28 sm:w-48 sm:h-36 -mt-0.5"
-                />
               </div>
             </div>
           )}
 
           {/* Resolution Celebration / Miss Overlay */}
           {plateResolution && (
-            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center pointer-events-none">
+            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center pointer-events-none">
               {plateResolution.type === 'eaten' ? (
                 <div className="relative flex flex-col items-center">
-                  <div className="absolute w-32 h-32 rounded-full bg-[#FACC15]/45 animate-sushi-spark-burst" />
+                  <div className="absolute w-28 h-28 rounded-full bg-[#FACC15]/50 animate-sushi-spark-burst" />
                   <div className="animate-sushi-eat-fly flex flex-col items-center">
                     <SushiPlateIllustration
                       variety={plateResolution.sushi}
-                      className="w-40 h-28 sm:w-48 sm:h-36"
+                      className="w-36 h-24 sm:w-44 sm:h-28"
                     />
-                    <span className="px-4 py-1 rounded-full bg-[#2F5D46] text-[#FCF9F2] font-mincho font-bold text-base shadow-lg">
+                    <span className="px-3.5 py-0.5 rounded-full bg-[#2F5D46] text-white font-mincho font-bold text-sm shadow-lg">
                       完食！ {plateResolution.answerText}
                     </span>
                   </div>
                 </div>
               ) : (
-                <div className="px-6 py-3.5 rounded-2xl bg-[#1F1B18]/92 text-[#FCF9F2] border-2 border-[#B83B2A] shadow-xl text-center animate-wa-rise">
-                  <div className="text-xs text-[#FCA5A5] font-bold">流れてしまった答え</div>
-                  <div className="font-mincho text-2xl font-bold mt-0.5">
+                <div className="px-5 py-2.5 rounded-xl bg-[#2E241C]/95 text-white border-2 border-[#FCA5A5] shadow-xl text-center animate-wa-rise">
+                  <div className="text-[11px] text-[#FCA5A5] font-bold">流れてしまった答え</div>
+                  <div className="font-mincho text-lg sm:text-xl font-bold">
                     {plateResolution.answerText}
                   </div>
                 </div>
@@ -1463,100 +1340,91 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
           {/* Paused Overlay */}
           {phase === 'PAUSED' && (
-            <div className="absolute inset-0 z-30 bg-[#1F1B18]/80 backdrop-blur-xs flex flex-col items-center justify-center gap-3 text-[#FCF9F2]">
-              <div className="font-mincho text-2xl font-bold">ひと休み中</div>
-              <p className="text-xs text-[#D4CBB8]">再開を押すとお皿が再び流れ始めます</p>
+            <div className="absolute inset-0 z-30 bg-[#1F1B18]/80 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-[#FCF9F2]">
+              <div className="font-mincho text-xl font-bold">ひと休み中</div>
               <button
                 type="button"
                 onClick={handlePauseToggle}
-                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-sm font-bold flex items-center gap-2 cursor-pointer shadow-md"
+                className="min-h-[40px] px-5 py-2 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-md"
               >
                 <Play className="w-4 h-4" />
-                <span>稽古を再開する</span>
+                <span>再開する</span>
               </button>
             </div>
           )}
         </div>
 
-        {/* === CENTERED LARGE TYPING DISPLAY BOX (Zero native iPad keyboard!) === */}
-        <div className="bg-[#FCF9F2] dark:bg-[#1E1A17] border-t-2 border-[#D4CBB8] px-3 sm:px-5 py-3 space-y-2.5">
-          <div
-            className={`mx-auto w-full max-w-2xl rounded-2xl border-2 px-4 py-3 bg-[#F5F0E6] dark:bg-[#26201B] shadow-inner transition-colors ${
-              wrongShake
-                ? 'border-[#DC2626] animate-battle-shake'
-                : matchedPrefixLen > 0
-                  ? 'border-[#2F5D46]'
-                  : 'border-[#C6A463]'
-            }`}
-          >
-            {/* Big Centered Typed Text Display */}
-            <div className="min-h-[54px] sm:min-h-[64px] flex items-center justify-center text-center">
-              {inputValue.length === 0 ? (
-                <span className="text-sm sm:text-base text-[#8C8378] font-medium">
-                  下のキーボードで古文単語を入力してください
-                </span>
-              ) : (
-                <div className="inline-flex items-baseline justify-center flex-wrap gap-0.5">
-                  <span className="font-mincho text-3xl sm:text-4xl md:text-5xl font-black tracking-[0.14em] text-[#1F1B18] leading-none">
-                    {liveConverted.kana}
-                  </span>
-                  {liveConverted.pendingRomaji && (
-                    <span className="font-mono text-2xl sm:text-3xl font-bold text-[#B46914] opacity-85 leading-none">
-                      {liveConverted.pendingRomaji}
-                    </span>
-                  )}
-                  <span
-                    aria-hidden="true"
-                    className="inline-block w-0.5 h-8 sm:h-10 bg-[#B83B2A] ml-1 animate-pulse align-middle"
-                  />
-                </div>
-              )}
-            </div>
-
-            {/* Sub-row: Match Progress Dots + Hint Toggle */}
-            <div className="mt-2 pt-2 border-t border-[#E5DEC9] dark:border-[#3A322A] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold text-[#6B635B]">一致度</span>
-                {currentOrder && (
-                  <div className="inline-flex items-center gap-1.5">
-                    {Array.from({ length: Math.min(8, targetCharsLen) }).map((_, i) => (
-                      <span
-                        key={i}
-                        className={`w-2.5 h-2.5 rounded-full transition-all ${
-                          i < matchedPrefixLen
-                            ? 'bg-[#2F5D46] scale-125'
-                            : 'bg-[#D4CBB8] dark:bg-[#3A322B]'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {currentOrder && (
-                <div>
-                  {showHintBox ? (
-                    <span className="px-2.5 py-0.5 rounded-lg bg-[#FEF8EC] border border-[#B46914]/40 text-[#92400E] font-bold">
-                      {hintText}
-                    </span>
-                  ) : (
-                    hintPolicy !== 'none' && (
-                      <button
-                        type="button"
-                        onClick={() => setManualHintRevealed(true)}
-                        className="text-[11px] font-bold text-[#B46914] hover:underline flex items-center gap-1 cursor-pointer"
-                      >
-                        <Lightbulb className="w-3.5 h-3.5" />
-                        <span>ヒントを見る</span>
-                      </button>
-                    )
-                  )}
-                </div>
-              )}
-            </div>
+        {/* 3. Centered Large Input Display Box (Zero native iPad keyboard!) */}
+        <div
+          className={`shrink-0 mx-auto w-full max-w-2xl rounded-xl border-2 px-3 py-1.5 bg-[#FFFDF8] dark:bg-[#241C14] shadow-inner flex items-center justify-between gap-2 transition-colors ${
+            wrongShake
+              ? 'border-[#DC2626] animate-battle-shake'
+              : matchedPrefixLen > 0
+                ? 'border-[#2F5D46]'
+                : 'border-[#9C6624]'
+          }`}
+        >
+          {/* Left: Match Dots */}
+          <div className="hidden sm:flex items-center gap-1 shrink-0">
+            {currentOrder &&
+              Array.from({ length: Math.min(7, targetCharsLen) }).map((_, i) => (
+                <span
+                  key={i}
+                  className={`w-2 h-2 rounded-full transition-all ${
+                    i < matchedPrefixLen ? 'bg-[#2F5D46] scale-125' : 'bg-[#D4CBB8]'
+                  }`}
+                />
+              ))}
           </div>
 
-          {/* === ON-SCREEN SITE KEYBOARD (Replaces iPadOS Default Keyboard) === */}
+          {/* Center: Extra Large Typed Characters */}
+          <div className="flex-1 min-h-[38px] sm:min-h-[44px] flex items-center justify-center text-center overflow-hidden">
+            {inputValue.length === 0 ? (
+              <span className="text-xs sm:text-sm text-[#8C8378] font-medium">
+                下のキーボードで古文単語を入力
+              </span>
+            ) : (
+              <div className="inline-flex items-baseline justify-center gap-0.5">
+                <span className="font-mincho text-2xl sm:text-4xl font-black tracking-[0.12em] text-[#1F1B18] leading-none">
+                  {liveConverted.kana}
+                </span>
+                {liveConverted.pendingRomaji && (
+                  <span className="font-mono text-xl sm:text-2xl font-bold text-[#B46914] opacity-85 leading-none">
+                    {liveConverted.pendingRomaji}
+                  </span>
+                )}
+                <span
+                  aria-hidden="true"
+                  className="inline-block w-0.5 h-6 sm:h-8 bg-[#B83B2A] ml-1 animate-pulse align-middle"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Right: Inline Hint Trigger / Badge */}
+          <div className="shrink-0">
+            {currentOrder &&
+              (showHintBox ? (
+                <span className="px-2 py-0.5 rounded-md bg-[#FEF8EC] border border-[#B46914]/45 text-[11px] font-bold text-[#92400E]">
+                  {hintText}
+                </span>
+              ) : (
+                hintPolicy !== 'none' && (
+                  <button
+                    type="button"
+                    onClick={() => setManualHintRevealed(true)}
+                    className="px-2 py-0.5 rounded-md bg-[#FAF2E1] border border-[#C6A463] text-[11px] font-bold text-[#92400E] hover:bg-[#FEF3C7] flex items-center gap-1 cursor-pointer"
+                  >
+                    <Lightbulb className="w-3 h-3" />
+                    <span>ヒント</span>
+                  </button>
+                )
+              ))}
+          </div>
+        </div>
+
+        {/* 4. Compact On-Screen Custom Keyboard */}
+        <div className="shrink-0">
           <SushidaKeyboard
             layout={kbLayout}
             onLayoutChange={handleLayoutChange}
@@ -1572,20 +1440,6 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
             onSubmit={handleSubmit}
             onSkip={() => currentOrder && handlePlateMissed(currentOrder, true)}
           />
-
-          <div className="flex items-center justify-between text-[11px] text-[#6B635B] px-1">
-            <span>正解した瞬間に自動で＋100円加算されます</span>
-            <button
-              type="button"
-              onClick={() => {
-                stopSushiBgm();
-                onExitToHome();
-              }}
-              className="text-[#8C2A1C] font-semibold hover:underline cursor-pointer"
-            >
-              中断してホームへ
-            </button>
-          </div>
         </div>
       </div>
     </div>

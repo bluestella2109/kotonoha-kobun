@@ -1310,7 +1310,13 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+      <main
+        className={`flex-1 min-h-0 flex justify-center overflow-y-auto ${
+          mode === 'sushida'
+            ? 'items-center p-1.5 sm:p-2.5'
+            : 'items-center p-3 sm:p-6'
+        }`}
+      >
         {mode === 'select' ? (
           /* ================= 0. GAME DOJO HUB (4 CORE + 3 SPECIALTY) ================= */
           <div className="w-full max-w-4xl space-y-5 sm:space-y-6 animate-wa-rise my-auto py-2">
