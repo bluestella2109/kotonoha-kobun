@@ -330,15 +330,17 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             <button
               type="button"
               onClick={() => setShowMobileFilter(s => !s)}
-              className={`md:hidden min-h-[40px] min-w-[40px] p-2 rounded-lg border transition-colors cursor-pointer flex items-center justify-center ${
+              className={`min-h-[40px] min-w-[40px] sm:min-w-0 p-2 sm:px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
                 showMobileFilter || searchQuery || selectedPart !== 'all'
                   ? 'bg-[#1E3F5A] border-[#1E3F5A] text-[#FCF9F2]'
-                  : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
+                  : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18]'
               }`}
               title="検索・章で絞り込む"
               aria-label="検索・章で絞り込む"
+              aria-expanded={showMobileFilter}
             >
-              <Filter className="w-4 h-4" />
+              <Filter className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">絞り込み</span>
             </button>
 
             {hasCustomSheetUrl && onSyncSheet && (
@@ -406,11 +408,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
         </div>
 
         {/* Search & 7 Chapters / Status Filter Tabs */}
-        <div
-          className={`max-w-6xl mx-auto mt-2.5 flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2 ${
-            showMobileFilter ? 'flex' : 'hidden md:flex'
-          }`}
-        >
+        {showMobileFilter && (
+          <div className="max-w-6xl mx-auto mt-2.5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2">
           <div className="relative w-full md:w-auto shrink-0">
             <Search className="w-4 h-4 text-[#6B635B] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -461,7 +460,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               </button>
             ))}
           </div>
-        </div>
+          </div>
+        )}
 
         {/* Collapsible Part-of-Speech Filter Strip */}
         {(showPosBar || selectedPos !== 'all') && (
@@ -669,12 +669,12 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         : 'hover:bg-[#F7F3EA]'
                     }`}
                   >
-                    <div className="px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 overflow-x-auto">
+                    <div className="px-3 sm:px-4 py-2.5 flex items-start justify-between gap-2.5">
+                      <div className="flex items-start gap-2 sm:gap-3 min-w-0 flex-1">
                         <button
                           type="button"
                           onClick={() => handleToggleSelect(item.id)}
-                          className={`p-1 rounded cursor-pointer shrink-0 ${
+                          className={`p-1 mt-0.5 rounded cursor-pointer shrink-0 ${
                             isSelected ? 'text-[#B83B2A]' : 'text-[#9E9382] hover:text-[#1F1B18]'
                           }`}
                           aria-label={`No.${item.id}を選択`}
@@ -686,33 +686,13 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           )}
                         </button>
 
-                        <span className="font-mono text-xs text-[#6B635B] w-9 shrink-0 tabular-nums">
+                        <span className="font-mono text-xs text-[#6B635B] w-9 pt-1 shrink-0 tabular-nums">
                           {item.id}
                         </span>
 
-                        <div
-                          className={`flex-1 min-w-0 ${
-                            item.relatedForms && item.relatedForms.length > 0
-                              ? 'grid divide-x divide-[#E5DEC9] items-center'
-                              : 'flex items-center gap-2 sm:gap-3'
-                          }`}
-                          style={
-                            item.relatedForms && item.relatedForms.length > 0
-                              ? {
-                                  gridTemplateColumns: `repeat(${
-                                    1 + item.relatedForms.length
-                                  }, minmax(155px, 1fr))`,
-                                }
-                              : undefined
-                          }
-                        >
-                          <div
-                            className={`flex items-center gap-2 min-w-0 ${
-                              item.relatedForms && item.relatedForms.length > 0
-                                ? 'pr-3'
-                                : 'flex-1'
-                            }`}
-                          >
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          {/* Primary Headword Row */}
+                          <div className="flex items-center gap-2 min-w-0">
                             <button
                               type="button"
                               onClick={() => setDetailWord(item)}
@@ -749,44 +729,48 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                             </div>
                           </div>
 
-                          {item.relatedForms &&
-                            item.relatedForms.map((rel, rIdx) => (
-                              <div key={rIdx} className="pl-3 pr-2 flex items-center gap-1.5 min-w-0">
-                                <span className="px-1.5 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold shrink-0 whitespace-nowrap">
-                                  {rel.relationType || '関連語'}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setDetailWord(item)}
-                                  className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18] hover:text-[#B83B2A] cursor-pointer text-left truncate"
-                                  title="詳細を見る"
-                                >
-                                  {rel.word}
-                                </button>
-                                {rel.partOfSpeech && (
-                                  <div className="hidden lg:block shrink-0">
-                                    <PartOfSpeechBadge partOfSpeech={rel.partOfSpeech} size="sm" showDetail={false} />
-                                  </div>
-                                )}
-                                <div
-                                  onClick={() => {
-                                    if (isRedSheetMode) handleToggleReveal(item.id);
-                                    else setDetailWord(item);
-                                  }}
-                                  className={`flex-1 min-w-0 text-xs sm:text-sm truncate cursor-pointer ${
-                                    isHidden
-                                      ? 'px-2 py-0.5 rounded bg-[#FDF2F0] text-[#B83B2A] font-medium'
-                                      : 'text-[#4A423A]'
-                                  }`}
-                                >
-                                  {isHidden ? (
-                                    'タップで意味表示'
-                                  ) : (
-                                    <MeaningDisplay meaning="" meanings={rel.meanings} inline compact />
+                          {/* Derived / Related Words Stacked Directly Below Headword */}
+                          {item.relatedForms && item.relatedForms.length > 0 && (
+                            <div className="pt-1.5 border-t border-dashed border-[#E5DEC9] space-y-1">
+                              {item.relatedForms.map((rel, rIdx) => (
+                                <div key={rIdx} className="flex items-center gap-2 min-w-0 pl-1">
+                                  <span className="px-1.5 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold shrink-0 whitespace-nowrap">
+                                    {rel.relationType || '関連語'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDetailWord(item)}
+                                    className="font-mincho text-sm font-bold text-[#1F1B18] hover:text-[#B83B2A] cursor-pointer text-left truncate shrink-0"
+                                    title="詳細を見る"
+                                  >
+                                    {rel.word}
+                                  </button>
+                                  {rel.partOfSpeech && (
+                                    <div className="hidden sm:block shrink-0">
+                                      <PartOfSpeechBadge partOfSpeech={rel.partOfSpeech} size="sm" showDetail={false} />
+                                    </div>
                                   )}
+                                  <div
+                                    onClick={() => {
+                                      if (isRedSheetMode) handleToggleReveal(item.id);
+                                      else setDetailWord(item);
+                                    }}
+                                    className={`flex-1 min-w-0 text-xs sm:text-sm truncate cursor-pointer ${
+                                      isHidden
+                                        ? 'px-2 py-0.5 rounded bg-[#FDF2F0] text-[#B83B2A] font-medium'
+                                        : 'text-[#4A423A]'
+                                    }`}
+                                  >
+                                    {isHidden ? (
+                                      'タップで意味表示'
+                                    ) : (
+                                      <MeaningDisplay meaning="" meanings={rel.meanings} inline compact />
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
-                            ))}
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -1057,7 +1041,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               return (
                 <div
                   key={item.id}
-                  className={`p-5 rounded-xl border transition-colors flex flex-col justify-between ${
+                  onClick={() => setDetailWord(item)}
+                  className={`p-5 rounded-xl border transition-colors flex flex-col justify-between cursor-pointer ${
                     hasRelated ? 'md:col-span-2' : ''
                   } ${
                     isSelected
@@ -1072,7 +1057,10 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       <div className="flex items-center gap-2 text-xs text-[#6B635B] font-mono tabular-nums">
                         <button
                           type="button"
-                          onClick={() => handleToggleSelect(item.id)}
+                          onClick={e => {
+                            e.stopPropagation();
+                            handleToggleSelect(item.id);
+                          }}
                           className={`p-0.5 rounded transition-colors cursor-pointer flex items-center justify-center ${
                             isSelected ? 'text-[#B83B2A]' : 'text-[#9E9382] hover:text-[#1F1B18]'
                           }`}
@@ -1096,7 +1084,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
                       <div className="flex items-center gap-1">
                         <button
-                          onClick={() => handleToggleBookmark(item.id)}
+                          type="button"
+                          onClick={e => {
+                            e.stopPropagation();
+                            handleToggleBookmark(item.id);
+                          }}
                           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                             isBookmarked
                               ? 'text-[#B46914]'
@@ -1108,7 +1100,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         </button>
 
                         <button
-                          onClick={() => handleToggleMastered(item.id)}
+                          type="button"
+                          onClick={e => {
+                            e.stopPropagation();
+                            handleToggleMastered(item.id);
+                          }}
                           className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
                             isMastered
                               ? 'text-[#2F5D46]'
@@ -1129,17 +1125,20 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         showNotes
                         centered={false}
                         size="md"
+                        onWordClick={() => setDetailWord(item)}
                         onRevealMeanings={
                           isRedSheetMode ? () => handleToggleReveal(item.id) : undefined
                         }
                         revealPromptText="タップして意味を表示"
                         mainExtraSlot={
-                          <WordKnowledgeCard
-                            word={item}
-                            allWords={words}
-                            compact
-                            onJumpToWord={target => setDetailWord(target)}
-                          />
+                          <div onClick={e => e.stopPropagation()}>
+                            <WordKnowledgeCard
+                              word={item}
+                              allWords={words}
+                              compact
+                              onJumpToWord={target => setDetailWord(target)}
+                            />
+                          </div>
                         }
                       />
                     </div>
@@ -1148,7 +1147,10 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   <div className="pt-3 mt-3 flex items-center justify-between border-t border-[#EFE8D8] text-xs text-[#6B635B]">
                     <button
                       type="button"
-                      onClick={() => handleToggleSelect(item.id)}
+                      onClick={e => {
+                        e.stopPropagation();
+                        handleToggleSelect(item.id);
+                      }}
                       className={`font-medium cursor-pointer transition-colors ${
                         isSelected ? 'text-[#B83B2A] font-semibold' : 'hover:text-[#1F1B18]'
                       }`}
@@ -1156,7 +1158,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       {isSelected ? '✓ 学習対象に選択中' : '選択して個別学習'}
                     </button>
                     <button
-                      onClick={() => onStartWithRange(item.id, Math.max(item.id, Math.min(maxWordId, item.id + 9)))}
+                      type="button"
+                      onClick={e => {
+                        e.stopPropagation();
+                        onStartWithRange(item.id, Math.max(item.id, Math.min(maxWordId, item.id + 9)));
+                      }}
                       className="text-[#1E3F5A] hover:text-[#B83B2A] transition-colors flex items-center gap-1 font-semibold cursor-pointer"
                     >
                       <span>ここから10語</span>

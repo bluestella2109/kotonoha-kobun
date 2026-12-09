@@ -93,7 +93,7 @@ export const VerticalConjugationCell: React.FC<{
   }
 
   return (
-    <div className="wa-jodoshi-split-grid w-full items-center gap-0.5 py-0.5">
+    <div className="wa-jodoshi-split-grid w-fit mx-auto items-center gap-0.5 py-0.5">
       {/* Visual LEFT track: right of '/' OR 〈...〉 */}
       <div className="text-center min-w-[0.9rem]">
         {leftText ? (

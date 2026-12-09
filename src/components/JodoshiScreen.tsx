@@ -27,6 +27,8 @@ import {
   Minimize2,
   Check,
   RotateCw,
+  FileCheck2,
+  Play,
 } from 'lucide-react';
 import {
   JODOSHI_ENTRIES,
@@ -67,11 +69,13 @@ interface JodoshiScreenProps {
   onBackToHome: () => void;
   onOpenWordbook: () => void;
   onStartJodoshiTimer?: (entries: JodoshiEntry[], label: string) => void;
+  onOpenSeriousTest?: () => void;
   isSyncingJodoshi?: boolean;
   onSyncJodoshi?: () => void;
 }
 
 type JodoshiViewTab = 'chart' | 'dojo';
+type JodoshiDojoStage = 'select' | 'setup' | 'play';
 type ChartFilterId = 'all' | '未然形' | '連用形' | '終止形' | '体言・その他';
 type JodoshiDojoMode =
   | 'sentence_written'
@@ -127,6 +131,8 @@ interface DojoQuizQuestion {
   entry: JodoshiEntry;
   promptBadge: string;
   promptTitle: string;
+  underlineText?: string;
+  underlineIndex?: number;
   promptSub?: string;
   visualConjugationPreview?: string;
   choices: Array<{
@@ -448,6 +454,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
   onBackToHome,
   onOpenWordbook,
   onStartJodoshiTimer,
+  onOpenSeriousTest,
   isSyncingJodoshi = false,
   onSyncJodoshi,
 }) => {
@@ -457,6 +464,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
   );
 
   const [activeTab, setActiveTab] = useState<JodoshiViewTab>('chart');
+  const [dojoStage, setDojoStage] = useState<JodoshiDojoStage>('select');
   const [connFilter, setConnFilter] = useState<ChartFilterId>('all');
   const [showChartExamplesPanel, setShowChartExamplesPanel] = useState(false);
   const [isChartFullscreen, setIsChartFullscreen] = useState(false);
@@ -499,7 +507,12 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
     setDojoRangeEnd(prev => (prev > maxEntryId ? maxEntryId : prev));
   }, [maxEntryId]);
 
-  const [quizSeed, setQuizSeed] = useState(1);
+  // Frozen session snapshot decks so background sheet polling or state changes NEVER alter or advance questions mid-session
+  const [sessionWrittenDeck, setSessionWrittenDeck] = useState<WrittenQuestionItem[]>([]);
+  const [sessionQuizDeck, setSessionQuizDeck] = useState<DojoQuizQuestion[]>([]);
+  const [sessionFlashDeck, setSessionFlashDeck] = useState<JodoshiEntry[]>([]);
+  const [sessionRangeLabel, setSessionRangeLabel] = useState<string>('');
+
   const [quizIndex, setQuizIndex] = useState(0);
   const [pickedChoice, setPickedChoice] = useState<number | null>(null);
 
@@ -645,175 +658,207 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
     reviewSet,
   ]);
 
-  const writtenDeck = useMemo<WrittenQuestionItem[]>(() => {
-    if (dojoMode !== 'sentence_written') return [];
-    const allExamples: WrittenQuestionItem[] = dojoPool.flatMap(entry =>
-      entry.examples.map(example => ({ entry, example }))
-    );
-    const shuffled = [...allExamples].sort(() => Math.random() - 0.5);
-    if (writtenLimit === 'all') return shuffled;
-    const cap = writtenLimit === '20' ? 20 : 10;
-    return shuffled.slice(0, Math.min(cap, shuffled.length));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dojoMode, dojoPool, writtenLimit, quizSeed]);
+  const buildWrittenDeck = useCallback(
+    (pool: JodoshiEntry[]): WrittenQuestionItem[] => {
+      const allExamples: WrittenQuestionItem[] = pool.flatMap(entry =>
+        entry.examples.map(example => ({ entry, example }))
+      );
+      const shuffled = [...allExamples].sort(() => Math.random() - 0.5);
+      if (writtenLimit === 'all') return shuffled;
+      const cap = writtenLimit === '20' ? 20 : 10;
+      return shuffled.slice(0, Math.min(cap, shuffled.length));
+    },
+    [writtenLimit]
+  );
 
-  const quizDeck = useMemo<DojoQuizQuestion[]>(() => {
-    if (dojoMode === 'flashcard' || dojoMode === 'sentence_written') return [];
+  const buildQuizDeck = useCallback(
+    (mode: JodoshiDojoMode, pool: JodoshiEntry[]): DojoQuizQuestion[] => {
+      if (mode === 'flashcard' || mode === 'sentence_written') return [];
 
-    if (dojoMode === 'identification') {
-      const rangeIds = new Set(dojoPool.map(e => e.id));
-      const matchedBank = IDENTIFICATION_BANK.filter(i => rangeIds.has(i.entryId));
-      const bankToUse = matchedBank.length >= 3 ? matchedBank : IDENTIFICATION_BANK;
-      const shuffled = [...bankToUse].sort(() => Math.random() - 0.5).slice(0, 10);
-      return shuffled.map(item => {
-        const entry = entries.find(e => e.id === item.entryId) || entries[0];
-        const choices = [
-          { label: item.correctLabel, isCorrect: true },
-          ...item.distractors.map(d => ({ label: d, isCorrect: false })),
-        ].sort(() => Math.random() - 0.5);
-        return {
-          entry,
-          promptBadge: '助動詞 総合識別',
-          promptTitle: item.sentence,
-          promptSub: `【${item.target}】 ${item.questionText}`,
-          choices,
-          explanation: item.tip,
-        };
-      });
-    }
+      if (mode === 'identification') {
+        const rangeIds = new Set(pool.map(e => e.id));
+        const matchedBank = IDENTIFICATION_BANK.filter(i => rangeIds.has(i.entryId));
+        const bankToUse = matchedBank.length >= 3 ? matchedBank : IDENTIFICATION_BANK;
+        const shuffled = [...bankToUse].sort(() => Math.random() - 0.5).slice(0, 10);
+        return shuffled.map(item => {
+          const entry = entries.find(e => e.id === item.entryId) || entries[0];
+          const choices = [
+            { label: item.correctLabel, isCorrect: true },
+            ...item.distractors.map(d => ({ label: d, isCorrect: false })),
+          ].sort(() => Math.random() - 0.5);
+          return {
+            entry,
+            promptBadge: '助動詞 総合識別',
+            promptTitle: item.sentence,
+            underlineText: item.target,
+            underlineIndex: item.underlineIndex,
+            promptSub: `傍線部「${item.target}」 — ${item.questionText}`,
+            choices,
+            explanation: item.tip,
+          };
+        });
+      }
 
-    const poolShuffled = [...dojoPool].sort(() => Math.random() - 0.5);
-    const selected = poolShuffled.slice(0, Math.min(12, poolShuffled.length));
+      const poolShuffled = [...pool].sort(() => Math.random() - 0.5);
+      const selected = poolShuffled.slice(0, Math.min(12, poolShuffled.length));
 
-    return selected.map(entry => {
-      if (dojoMode === 'meaning') {
-        const correctStr = entry.meanings
-          .map(m => `${m.number}${m.label}${m.gloss ? `（${m.gloss}）` : ''}`)
-          .join('\n');
-
-        const uniqueMeanings = new Map<string, string>();
-        for (const other of entries) {
-          if (other.id === entry.id) continue;
-          const str = other.meanings
+      return selected.map(entry => {
+        if (mode === 'meaning') {
+          const correctStr = entry.meanings
             .map(m => `${m.number}${m.label}${m.gloss ? `（${m.gloss}）` : ''}`)
             .join('\n');
-          if (str !== correctStr && !uniqueMeanings.has(str)) {
-            uniqueMeanings.set(str, other.word);
+
+          const uniqueMeanings = new Map<string, string>();
+          for (const other of entries) {
+            if (other.id === entry.id) continue;
+            const str = other.meanings
+              .map(m => `${m.number}${m.label}${m.gloss ? `（${m.gloss}）` : ''}`)
+              .join('\n');
+            if (str !== correctStr && !uniqueMeanings.has(str)) {
+              uniqueMeanings.set(str, other.word);
+            }
           }
+          const distractors = Array.from(uniqueMeanings.keys())
+            .sort(() => Math.random() - 0.5)
+            .slice(0, 3);
+
+          const choices = [
+            { label: correctStr, isCorrect: true },
+            ...distractors.map(d => ({ label: d, isCorrect: false })),
+          ].sort(() => Math.random() - 0.5);
+
+          return {
+            entry,
+            promptBadge: `No.${entry.id} ｜ ${entry.connectionGroup}接続`,
+            promptTitle: entry.word,
+            promptSub: 'この助動詞の意味の組み合わせとして正しいものはどれか？',
+            choices,
+            explanation: entry.mnemonic,
+          };
         }
-        const distractors = Array.from(uniqueMeanings.keys())
-          .sort(() => Math.random() - 0.5)
-          .slice(0, 3);
 
-        const choices = [
-          { label: correctStr, isCorrect: true },
-          ...distractors.map(d => ({ label: d, isCorrect: false })),
-        ].sort(() => Math.random() - 0.5);
+        if (mode === 'connection') {
+          const correctConn = entry.connectionDetail;
+          const distinctConns = Array.from(
+            new Set(entries.map(e => e.connectionDetail))
+          ).filter(c => c !== correctConn);
+          const distractors = distinctConns.sort(() => Math.random() - 0.5).slice(0, 3);
+          const choices = [
+            { label: correctConn, isCorrect: true },
+            ...distractors.map(d => ({ label: d, isCorrect: false })),
+          ].sort(() => Math.random() - 0.5);
 
-        return {
-          entry,
-          promptBadge: `No.${entry.id} ｜ ${entry.connectionGroup}接続`,
-          promptTitle: entry.word,
-          promptSub: 'この助動詞の意味の組み合わせとして正しいものはどれか？',
-          choices,
-          explanation: entry.mnemonic,
-        };
-      }
+          return {
+            entry,
+            promptBadge: `No.${entry.id} ｜ ${entry.meanings[0]?.label || ''}`,
+            promptTitle: entry.word,
+            promptSub: 'この助動詞の正確な「接続」はどれか？',
+            choices,
+            explanation: `${entry.mnemonic}（分類：${entry.connectionGroup}接続）`,
+          };
+        }
 
-      if (dojoMode === 'connection') {
-        const correctConn = entry.connectionDetail;
-        const distinctConns = Array.from(
-          new Set(entries.map(e => e.connectionDetail))
-        ).filter(c => c !== correctConn);
-        const distractors = distinctConns.sort(() => Math.random() - 0.5).slice(0, 3);
-        const choices = [
-          { label: correctConn, isCorrect: true },
-          ...distractors.map(d => ({ label: d, isCorrect: false })),
-        ].sort(() => Math.random() - 0.5);
+        const askType = Math.random() < 0.35;
+        if (askType) {
+          const correctType = entry.conjugationType;
+          const distinctTypes = Array.from(
+            new Set(entries.map(e => e.conjugationType))
+          ).filter(t => t !== correctType);
+          const distractors = distinctTypes.sort(() => Math.random() - 0.5).slice(0, 3);
+          const choices = [
+            { label: correctType, isCorrect: true },
+            ...distractors.map(d => ({ label: d, isCorrect: false })),
+          ].sort(() => Math.random() - 0.5);
 
-        return {
-          entry,
-          promptBadge: `No.${entry.id} ｜ ${entry.meanings[0]?.label || ''}`,
-          promptTitle: entry.word,
-          promptSub: 'この助動詞の正確な「接続」はどれか？',
-          choices,
-          explanation: `${entry.mnemonic}（分類：${entry.connectionGroup}接続）`,
-        };
-      }
+          return {
+            entry,
+            promptBadge: `No.${entry.id} ｜ ${entry.connectionGroup}接続`,
+            promptTitle: entry.word,
+            promptSub: 'この助動詞の「活用の型」はどれか？',
+            choices,
+            explanation: `${entry.word}は【${entry.conjugationType}】：${CONJUGATION_ROWS.map(
+              r => `${r.label}=${entry.conjugations[r.key]}`
+            ).join('・')}`,
+          };
+        }
 
-      const askType = Math.random() < 0.35;
-      if (askType) {
-        const correctType = entry.conjugationType;
-        const distinctTypes = Array.from(
-          new Set(entries.map(e => e.conjugationType))
-        ).filter(t => t !== correctType);
-        const distractors = distinctTypes.sort(() => Math.random() - 0.5).slice(0, 3);
-        const choices = [
-          { label: correctType, isCorrect: true },
-          ...distractors.map(d => ({ label: d, isCorrect: false })),
-        ].sort(() => Math.random() - 0.5);
+        const candidateRows = CONJUGATION_ROWS.filter(r => entry.conjugations[r.key] !== '◯');
+        const pickedRow =
+          candidateRows[Math.floor(Math.random() * candidateRows.length)] || CONJUGATION_ROWS[2];
+        const rawAns = entry.conjugations[pickedRow.key];
 
-        return {
-          entry,
-          promptBadge: `No.${entry.id} ｜ ${entry.connectionGroup}接続`,
-          promptTitle: entry.word,
-          promptSub: 'この助動詞の「活用の型」はどれか？',
-          choices,
-          explanation: `${entry.word}は【${entry.conjugationType}】：${CONJUGATION_ROWS.map(
-            r => `${r.label}=${entry.conjugations[r.key]}`
-          ).join('・')}`,
-        };
-      }
-
-      const candidateRows = CONJUGATION_ROWS.filter(r => entry.conjugations[r.key] !== '◯');
-      const pickedRow =
-        candidateRows[Math.floor(Math.random() * candidateRows.length)] || CONJUGATION_ROWS[2];
-      const rawAns = entry.conjugations[pickedRow.key];
-
-      const allFormValues = Array.from(
-        new Set(
-          entries.flatMap(e =>
-            CONJUGATION_ROWS.map(r => e.conjugations[r.key]).filter(v => v !== '◯')
+        const allFormValues = Array.from(
+          new Set(
+            entries.flatMap(e =>
+              CONJUGATION_ROWS.map(r => e.conjugations[r.key]).filter(v => v !== '◯')
+            )
           )
-        )
-      ).filter(v => v !== rawAns);
+        ).filter(v => v !== rawAns);
 
-      const distractors = allFormValues.sort(() => Math.random() - 0.5).slice(0, 3);
-      const choices = [
-        {
-          label: formatSplitForText(rawAns),
-          sub: rawAns.includes('/') ? '（※スラッシュ左＝右欄、右＝左欄）' : undefined,
-          isCorrect: true,
-        },
-        ...distractors.map(d => ({
-          label: formatSplitForText(d),
-          isCorrect: false,
-        })),
-      ].sort(() => Math.random() - 0.5);
+        const distractors = allFormValues.sort(() => Math.random() - 0.5).slice(0, 3);
+        const choices = [
+          {
+            label: formatSplitForText(rawAns),
+            sub: rawAns.includes('/') ? '（※スラッシュ左＝右欄、右＝左欄）' : undefined,
+            isCorrect: true,
+          },
+          ...distractors.map(d => ({
+            label: formatSplitForText(d),
+            isCorrect: false,
+          })),
+        ].sort(() => Math.random() - 0.5);
 
-      return {
-        entry,
-        promptBadge: `No.${entry.id} ｜ ${entry.conjugationType}`,
-        promptTitle: entry.word,
-        promptSub: `「${entry.word}」の【${pickedRow.label}】はどれか？`,
-        visualConjugationPreview: rawAns,
-        choices,
-        explanation: `${entry.word}（${entry.conjugationType}）の${pickedRow.label}は「${formatSplitForText(rawAns)}」。${entry.mnemonic}`,
-      };
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dojoMode, dojoPool, entries, quizSeed]);
+        return {
+          entry,
+          promptBadge: `No.${entry.id} ｜ ${entry.conjugationType}`,
+          promptTitle: entry.word,
+          promptSub: `「${entry.word}」の【${pickedRow.label}】はどれか？`,
+          visualConjugationPreview: rawAns,
+          choices,
+          explanation: `${entry.word}（${entry.conjugationType}）の${pickedRow.label}は「${formatSplitForText(rawAns)}」。${entry.mnemonic}`,
+        };
+      });
+    },
+    [entries]
+  );
 
+  const writtenDeck = sessionWrittenDeck;
+  const quizDeck = sessionQuizDeck;
+  const activeFlashPool = sessionFlashDeck.length > 0 ? sessionFlashDeck : dojoPool;
   const activeDeckLength =
     dojoMode === 'sentence_written' ? writtenDeck.length : quizDeck.length;
   const currentWrittenItem = writtenDeck[quizIndex] || null;
   const currentQuestion = quizDeck[quizIndex] || null;
-  const currentFlashEntry = dojoPool[flashIndex % Math.max(1, dojoPool.length)] || null;
+  const currentFlashEntry =
+    activeFlashPool[flashIndex % Math.max(1, activeFlashPool.length)] || null;
 
-  const resetDojoRun = (nextMode?: JodoshiDojoMode) => {
-    if (nextMode) setDojoMode(nextMode);
+  const startDojoSession = (targetMode: JodoshiDojoMode = dojoMode) => {
+    setDojoMode(targetMode);
     playCardFlipSound(0.35);
-    setQuizSeed(s => s + 1);
+
+    const snapshotPool = [...dojoPool];
+    const lbl =
+      dojoSelectMode === 'individual' && selectedVerbIds.length > 0
+        ? `個別選択（${snapshotPool.length}語）`
+        : dojoReviewOnly
+        ? `要復習（${snapshotPool.length}語）`
+        : `No.${dojoRangeStart}〜${dojoRangeEnd}`;
+    setSessionRangeLabel(lbl);
+
+    if (targetMode === 'sentence_written') {
+      setSessionWrittenDeck(buildWrittenDeck(snapshotPool));
+      setSessionQuizDeck([]);
+      setSessionFlashDeck([]);
+    } else if (targetMode === 'flashcard') {
+      setSessionWrittenDeck([]);
+      setSessionQuizDeck([]);
+      setSessionFlashDeck(snapshotPool);
+    } else {
+      setSessionWrittenDeck([]);
+      setSessionQuizDeck(buildQuizDeck(targetMode, snapshotPool));
+      setSessionFlashDeck([]);
+    }
+
     setQuizIndex(0);
     setPickedChoice(null);
     setMeaningInput('');
@@ -829,6 +874,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
     setFlashIndex(0);
     setIsFlashFlipped(false);
     sessionStartRef.current = Date.now();
+    setDojoStage('play');
   };
 
   const applyRangePreset = (start: number, end: number, reviewOnly = false) => {
@@ -836,7 +882,6 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
     setDojoRangeStart(start);
     setDojoRangeEnd(end);
     setDojoReviewOnly(reviewOnly);
-    setTimeout(() => resetDojoRun(), 0);
   };
 
   const handleSubmitWritten = (e: React.FormEvent) => {
@@ -947,13 +992,19 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
   };
 
   useEffect(() => {
-    if (activeTab === 'dojo' && dojoMode === 'sentence_written' && !writtenGrade && !quizFinished) {
+    if (
+      activeTab === 'dojo' &&
+      dojoStage === 'play' &&
+      dojoMode === 'sentence_written' &&
+      !writtenGrade &&
+      !quizFinished
+    ) {
       const id = requestAnimationFrame(() => {
         meaningInputRef.current?.focus();
       });
       return () => cancelAnimationFrame(id);
     }
-  }, [activeTab, dojoMode, quizIndex, writtenGrade, quizFinished]);
+  }, [activeTab, dojoStage, dojoMode, quizIndex, writtenGrade, quizFinished]);
 
   const countByGroup = useMemo(() => {
     return {
@@ -979,13 +1030,13 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
     >
       <table className="border-collapse text-[#1F1B18] dark:text-[#F2ECE1] min-w-full w-max" style={{ direction: 'ltr' }}>
         <thead>
-          {/* Row 1: 接続 (Merged Groups) */}
+          {/* Row 1: 接続 (Merged Groups — larger Gothic font for clear legibility) */}
           <tr>
             {connectionSpans.map((grp, idx) => (
               <th
                 key={`${grp.key}-${idx}`}
                 colSpan={grp.span}
-                className="border border-[#BFB5A2] dark:border-[#4A3F37] wa-jodoshi-head-bg px-1.5 py-1 text-center font-mincho font-bold text-[10px] sm:text-[11px] tracking-[0.2em] whitespace-nowrap"
+                className="border border-[#BFB5A2] dark:border-[#4A3F37] wa-jodoshi-head-bg px-2 py-1.5 text-center font-sans font-bold text-xs sm:text-sm tracking-[0.12em] whitespace-nowrap"
               >
                 {grp.label}
               </th>
@@ -1005,7 +1056,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
             </th>
           </tr>
 
-          {/* Row 2: 助動詞の種類 — Explicit right-to-left vertical strips so WebKit never overlaps */}
+          {/* Row 2: 助動詞の種類 — Native vertical-rl blocks flowing right-to-left (WebKit-safe, zero overlap) */}
           <tr>
             {kindSpans.map((grp, idx) => {
               const kindItems = grp.label
@@ -1016,13 +1067,13 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                 <th
                   key={`${grp.key}-${idx}`}
                   colSpan={grp.span}
-                  className="border border-[#BFB5A2] dark:border-[#4A3F37] wa-jodoshi-subhead-bg px-1 py-1 text-center align-middle"
+                  className="border border-[#BFB5A2] dark:border-[#4A3F37] wa-jodoshi-subhead-bg px-1 py-1.5 text-center align-middle"
                 >
-                  <div className="inline-flex flex-row-reverse items-start justify-center gap-0.5 font-mincho font-bold text-[10px] sm:text-[11px] leading-[1.15]">
+                  <div className="inline-flex flex-row-reverse items-start justify-center gap-[2px] mx-auto px-0.5 font-mincho font-bold text-[10px] sm:text-[11px] leading-[1.2]">
                     {kindItems.map((item, li) => (
-                      <span key={li} className="wa-vertical-nowrap block px-0.5">
-                        {toVertDisplay(item)}
-                      </span>
+                      <div key={li} className="w-[14px] sm:w-[15px] shrink-0 flex flex-col items-center">
+                        <span className="wa-vertical-nowrap inline-block">{toVertDisplay(item)}</span>
+                      </div>
                     ))}
                   </div>
                 </th>
@@ -1039,7 +1090,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
               return (
                 <th
                   key={entry.id}
-                  className={`border border-[#BFB5A2] dark:border-[#4A3F37] px-1 py-1.5 text-center align-top min-w-[54px] transition-colors ${
+                  className={`border border-[#BFB5A2] dark:border-[#4A3F37] px-1 py-1.5 text-center align-top min-w-[46px] transition-colors ${
                     isChecked
                       ? 'bg-[#FCE3DF] dark:bg-[#5E322E] ring-1 ring-inset ring-[#B83B2A]'
                       : 'wa-jodoshi-rose'
@@ -1100,12 +1151,12 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
             {displayChartEntries.map(entry => {
               const cellKey = `${entry.id}-meanings`;
               const hidden = isRedSheet && !revealedCells.has(cellKey);
-              const allStrips = entry.meanings.flatMap(m => splitMeaningToVerticalStrips(m, 13, 12));
+              const allStrips = entry.meanings.flatMap(m => splitMeaningToVerticalStrips(m, 11, 10));
               return (
                 <td
                   key={entry.id}
                   onClick={() => toggleRevealCell(cellKey)}
-                  className={`border border-[#BFB5A2] dark:border-[#4A3F37] px-1.5 py-1.5 text-center align-top min-w-[54px] transition-colors ${
+                  className={`border border-[#BFB5A2] dark:border-[#4A3F37] px-1.5 py-1.5 text-center align-top min-w-[46px] transition-colors ${
                     isRedSheet ? 'cursor-pointer' : ''
                   } ${hidden ? 'bg-[#FDF2F0] dark:bg-[#3A201E]' : 'wa-jodoshi-cell-bg'}`}
                 >
@@ -1123,40 +1174,42 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                           setSelectedVerb(entry);
                         }
                       }}
-                      className={`inline-flex flex-row-reverse items-start justify-center gap-[3px] text-left text-[#1F1B18] dark:text-[#F2ECE1] ${
+                      className={`inline-flex flex-row-reverse items-start justify-center gap-[3px] mx-auto px-0.5 text-[#1F1B18] dark:text-[#F2ECE1] ${
                         !isRedSheet ? 'cursor-pointer' : ''
                       }`}
                     >
                       {allStrips.map((strip, si) => (
                         <div
                           key={si}
-                          className={`wa-vertical-nowrap block leading-[1.12] ${
+                          className={`w-[15px] sm:w-[16px] shrink-0 flex flex-col items-center leading-[1.28] ${
                             strip.isHead ? '' : 'pt-[1.05em]'
                           }`}
                         >
-                          {strip.isHead && (
-                            <strong
-                              className={`text-[10px] sm:text-[11px] ${
-                                strip.isBold
-                                  ? 'font-extrabold text-[#B83B2A] dark:text-[#FF9E8E] underline decoration-[#B83B2A]/45'
-                                  : 'font-bold text-[#8C2A1C] dark:text-[#F09A8C]'
-                              }`}
-                            >
-                              {strip.headNumber}
-                              {strip.headLabel}
-                            </strong>
-                          )}
-                          {strip.glossText && (
-                            <span
-                              className={`text-[9px] sm:text-[10px] ${
-                                strip.isBold
-                                  ? 'font-semibold text-[#1F1B18] dark:text-[#F5EFE6]'
-                                  : 'text-[#4F473E] dark:text-[#C2B8AA]'
-                              }`}
-                            >
-                              {strip.glossText}
-                            </span>
-                          )}
+                          <span className="wa-vertical-nowrap inline-block text-left">
+                            {strip.isHead && (
+                              <strong
+                                className={`text-[10px] sm:text-[11px] ${
+                                  strip.isBold
+                                    ? 'font-extrabold text-[#B83B2A] dark:text-[#FF9E8E] underline decoration-[#B83B2A]/45'
+                                    : 'font-bold text-[#8C2A1C] dark:text-[#F09A8C]'
+                                }`}
+                              >
+                                {strip.headNumber}
+                                {strip.headLabel}
+                              </strong>
+                            )}
+                            {strip.glossText && (
+                              <span
+                                className={`text-[9.5px] sm:text-[10px] ${
+                                  strip.isBold
+                                    ? 'font-semibold text-[#1F1B18] dark:text-[#F5EFE6]'
+                                    : 'text-[#4F473E] dark:text-[#C2B8AA]'
+                                }`}
+                              >
+                                {strip.glossText}
+                              </span>
+                            )}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -1285,11 +1338,11 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                       タップ
                     </span>
                   ) : (
-                    <div className="inline-flex flex-row-reverse items-start justify-center gap-[2px] font-mincho text-[9px] sm:text-[9.5px] leading-[1.08] text-[#3F3831] dark:text-[#D5CCC0] text-left">
+                    <div className="inline-flex flex-row-reverse items-start justify-center gap-[2px] mx-auto px-0.5 font-mincho text-[9px] sm:text-[9.5px] leading-[1.24] text-[#3F3831] dark:text-[#D5CCC0]">
                       {connChunks.map((chunk, ci) => (
-                        <span key={ci} className="wa-vertical-nowrap block">
-                          {chunk}
-                        </span>
+                        <div key={ci} className="w-[13px] sm:w-[14px] shrink-0 flex flex-col items-center">
+                          <span className="wa-vertical-nowrap inline-block text-left">{chunk}</span>
+                        </div>
                       ))}
                     </div>
                   )}
@@ -1520,7 +1573,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
               type="button"
               onClick={() => {
                 setActiveTab('dojo');
-                resetDojoRun();
+                setDojoStage('select');
               }}
               className={`min-h-[34px] px-3.5 py-1 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
                 activeTab === 'dojo'
@@ -1645,7 +1698,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                     onClick={() => {
                       setDojoSelectMode('individual');
                       setActiveTab('dojo');
-                      setTimeout(() => resetDojoRun(), 0);
+                      setDojoStage('setup');
                     }}
                     className="px-3 py-1 rounded-lg bg-[#1E3F5A] text-[#FCF9F2] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                   >
@@ -1673,8 +1726,9 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      setDojoMode('sentence_written');
                       setActiveTab('dojo');
-                      resetDojoRun('sentence_written');
+                      setDojoStage('setup');
                     }}
                     className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                   >
@@ -1750,82 +1804,351 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
             )}
           </div>
         ) : (
-          /* ================= 2. DEDICATED AUXILIARY VERBS LEARNING MODE ================= */
-          <div className="space-y-4 animate-wa-rise max-w-3xl mx-auto w-full">
-            {/* Dojo Sub-Mode Switcher + Explicit Range Filter */}
-            <div className="wa-card rounded-2xl p-4 space-y-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: 'sentence_written', label: '例文・記述演習（メイン）', icon: PenLine },
-                    { id: 'meaning', label: '意味当て', icon: Sparkles },
-                    { id: 'connection', label: '接続当て', icon: Compass },
-                    { id: 'conjugation', label: '活用・型クイズ', icon: Grid2x2 },
-                    { id: 'identification', label: '総合識別テスト', icon: Target },
-                    { id: 'flashcard', label: '縦書きめくり札', icon: Layers },
-                  ] as Array<{
-                    id: JodoshiDojoMode;
-                    label: string;
-                    icon: React.ComponentType<{ className?: string }>;
-                  }>
-                ).map(item => {
-                  const Icon = item.icon;
-                  const active = dojoMode === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => resetDojoRun(item.id)}
-                      className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                        active
-                          ? item.id === 'sentence_written'
-                            ? 'bg-[#B83B2A] border-[#B83B2A] text-[#FCF9F2]'
-                            : 'bg-[#1E3F5A] border-[#1E3F5A] text-[#FCF9F2]'
-                          : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18]'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Explicit Range Picker + Individual Selection Mode (Req ⑥) */}
-              <div className="pt-2.5 border-t border-[#E5DEC9] space-y-2.5 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex p-0.5 rounded-lg bg-[#EFE8D8] border border-[#DDD4C0]">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDojoSelectMode('range');
-                        setTimeout(() => resetDojoRun(), 0);
-                      }}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
-                        dojoSelectMode === 'range'
-                          ? 'bg-[#FCF9F2] text-[#B83B2A] shadow-xs'
-                          : 'text-[#5C544B]'
-                      }`}
-                    >
-                      範囲・接続で選択
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDojoSelectMode('individual');
-                        setTimeout(() => resetDojoRun(), 0);
-                      }}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
-                        dojoSelectMode === 'individual'
-                          ? 'bg-[#FCF9F2] text-[#B83B2A] shadow-xs'
-                          : 'text-[#5C544B]'
-                      }`}
-                    >
-                      個別に選択 ({selectedVerbIds.length}語)
-                    </button>
+          /* ================= 2. 3-STEP DEDICATED AUXILIARY VERBS PRACTICE DOJO ================= */
+          <>
+            {dojoStage === 'select' && (
+              <div className="space-y-4 animate-wa-rise max-w-4xl mx-auto w-full">
+                <div className="wa-card rounded-2xl p-5 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5DEC9] pb-3">
+                    <div>
+                      <h2 className="font-mincho text-lg sm:text-xl font-bold text-[#1F1B18]">
+                        ① 助動詞 練習道場を選択
+                      </h2>
+                      <p className="text-xs text-[#5C544B] mt-0.5">
+                        道場を選ぶと「② 範囲・出題設定」画面へ進み、開始すると全画面で集中演習できます。
+                      </p>
+                    </div>
                   </div>
 
-                  {onStartJodoshiTimer && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {(
+                      [
+                        {
+                          id: 'sentence_written',
+                          label: '例文・記述演習（メイン）',
+                          desc: '下線部の「意味・基本形・活用形」を3項目記述',
+                          badge: '入試記述',
+                          accent: 'border-[#B83B2A]/45 bg-[#FDF2F0] hover:bg-[#FCE6E2]',
+                          iconBg: 'bg-[#B83B2A] text-[#FCF9F2]',
+                          icon: PenLine,
+                        },
+                        {
+                          id: 'identification',
+                          label: '総合識別テスト',
+                          desc: '傍線部「に・ぬ・る・れ・なり」等の識別を4択で解答',
+                          badge: '識別強化',
+                          accent: 'border-[#1E3F5A]/40 bg-[#F0F4F8] hover:bg-[#E2EAF2]',
+                          iconBg: 'bg-[#1E3F5A] text-[#FCF9F2]',
+                          icon: Target,
+                        },
+                        {
+                          id: 'meaning',
+                          label: '意味当て',
+                          desc: '助動詞の意味の組み合わせを4択で素早く判定',
+                          badge: '意味暗記',
+                          accent: 'border-[#D4CBB8] bg-[#FCF9F2] hover:border-[#B83B2A]',
+                          iconBg: 'bg-[#8C2A1C] text-[#FCF9F2]',
+                          icon: Sparkles,
+                        },
+                        {
+                          id: 'connection',
+                          label: '接続当て',
+                          desc: '直前の語の活用形・体言などの接続を正確に解答',
+                          badge: '接続確認',
+                          accent: 'border-[#D4CBB8] bg-[#FCF9F2] hover:border-[#1E3F5A]',
+                          iconBg: 'bg-[#2F5D46] text-[#FCF9F2]',
+                          icon: Compass,
+                        },
+                        {
+                          id: 'conjugation',
+                          label: '活用・型クイズ',
+                          desc: '活用の型や未然〜命令の各活用形を出題',
+                          badge: '活用表',
+                          accent: 'border-[#D4CBB8] bg-[#FCF9F2] hover:border-[#B46914]',
+                          iconBg: 'bg-[#B46914] text-[#FCF9F2]',
+                          icon: Grid2x2,
+                        },
+                        {
+                          id: 'flashcard',
+                          label: '縦書きめくり札',
+                          desc: '縦書きの札を裏返して意味・活用・覚え方を仕分け',
+                          badge: '暗記札',
+                          accent: 'border-[#D4CBB8] bg-[#FCF9F2] hover:border-[#2F5D46]',
+                          iconBg: 'bg-[#1F1B18] text-[#FCF9F2]',
+                          icon: Layers,
+                        },
+                      ] as Array<{
+                        id: JodoshiDojoMode;
+                        label: string;
+                        desc: string;
+                        badge: string;
+                        accent: string;
+                        iconBg: string;
+                        icon: React.ComponentType<{ className?: string }>;
+                      }>
+                    ).map(item => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setDojoMode(item.id);
+                            setDojoStage('setup');
+                          }}
+                          className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${item.accent}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${item.iconBg}`}>
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <span className="px-2 py-0.5 rounded bg-[#FCF9F2]/90 border border-[#D4CBB8] text-[10px] font-bold text-[#5C544B]">
+                              {item.badge}
+                            </span>
+                          </div>
+                          <div>
+                            <div className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18]">
+                              {item.label}
+                            </div>
+                            <p className="text-[11px] text-[#5C544B] mt-1 leading-relaxed">
+                              {item.desc}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {onOpenSeriousTest && (
+                    <div className="pt-2 border-t border-[#E5DEC9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="text-xs text-[#5C544B]">
+                        <strong className="text-[#1E3F5A]">本格確認テスト：</strong>
+                        時間制限・一括採点・成績評価付きの「助動詞 例文記述テスト」を受験できます。
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onOpenSeriousTest}
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#1E3F5A] hover:bg-[#163147] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                      >
+                        <FileCheck2 className="w-4 h-4" />
+                        <span>助動詞 本格確認テストへ</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {dojoStage === 'setup' && (
+              <div className="wa-card rounded-2xl p-5 sm:p-6 space-y-4 max-w-3xl mx-auto w-full animate-wa-rise">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5DEC9] pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setDojoStage('select')}
+                      className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>道場選択へ</span>
+                    </button>
+                    <div>
+                      <div className="text-[10px] font-bold text-[#8C2A1C]">② 出題範囲と設定</div>
+                      <h2 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
+                        {dojoMode === 'sentence_written'
+                          ? '例文・記述演習（メイン）'
+                          : dojoMode === 'identification'
+                          ? '総合識別テスト'
+                          : dojoMode === 'meaning'
+                          ? '意味当て'
+                          : dojoMode === 'connection'
+                          ? '接続当て'
+                          : dojoMode === 'conjugation'
+                          ? '活用・型クイズ'
+                          : '縦書きめくり札'}
+                      </h2>
+                    </div>
+                  </div>
+                  <div className="text-xs font-mono tabular-nums px-2.5 py-1 rounded-lg bg-[#F5F0E6] border border-[#DDD4C0] text-[#1F1B18] font-bold">
+                    対象：{dojoPool.length}語
+                    {dojoMode === 'sentence_written'
+                      ? `（例文 ${dojoPool.reduce((acc, e) => acc + e.examples.length, 0)}問）`
+                      : ''}
+                  </div>
+                </div>
+
+                {/* Range Picker + Individual Selection */}
+                <div className="space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex p-0.5 rounded-lg bg-[#EFE8D8] border border-[#DDD4C0]">
+                      <button
+                        type="button"
+                        onClick={() => setDojoSelectMode('range')}
+                        className={`px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer ${
+                          dojoSelectMode === 'range'
+                            ? 'bg-[#FCF9F2] text-[#B83B2A] shadow-xs'
+                            : 'text-[#5C544B]'
+                        }`}
+                      >
+                        範囲・接続で選択
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDojoSelectMode('individual')}
+                        className={`px-3 py-1.5 rounded-md text-xs font-bold cursor-pointer ${
+                          dojoSelectMode === 'individual'
+                            ? 'bg-[#FCF9F2] text-[#B83B2A] shadow-xs'
+                            : 'text-[#5C544B]'
+                        }`}
+                      >
+                        個別に選択 ({selectedVerbIds.length}語)
+                      </button>
+                    </div>
+                  </div>
+
+                  {dojoSelectMode === 'individual' ? (
+                    <div className="space-y-2 bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-[#5C544B]">
+                          演習する助動詞をタップで選択（未選択時は全{entries.length}語）
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedVerbIds(entries.map(e => e.id))}
+                            className="px-2 py-0.5 rounded border border-[#CFC5B0] bg-[#FCF9F2] text-[11px] font-semibold cursor-pointer"
+                          >
+                            全選択
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedVerbIds([])}
+                            className="px-2 py-0.5 rounded border border-[#CFC5B0] bg-[#FCF9F2] text-[11px] font-semibold cursor-pointer"
+                          >
+                            解除
+                          </button>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto">
+                        {entries.map(item => {
+                          const checked = selectedVerbIdSet.has(item.id);
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => toggleVerbSelection(item.id)}
+                              className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                                checked
+                                  ? 'bg-[#B83B2A] border-[#B83B2A] text-[#FCF9F2]'
+                                  : 'bg-[#FCF9F2] border-[#DDD4C0] text-[#1F1B18] hover:border-[#B83B2A]'
+                              }`}
+                            >
+                              <span className="font-mono text-[10px] opacity-75">{item.id}.</span>
+                              <span className="font-mincho">{item.word}</span>
+                              {checked && <Check className="w-3 h-3" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-[#5C544B]">接続プリセット：</span>
+                        {[
+                          { label: `全${entries.length}語 (1〜${maxEntryId})`, start: 1, end: maxEntryId, rev: false },
+                          { label: '未然形 (1〜11)', start: 1, end: 11, rev: false },
+                          { label: '連用形 (12〜18)', start: 12, end: 18, rev: false },
+                          { label: '終止形 (19〜24)', start: 19, end: 24, rev: false },
+                          { label: `体言・他 (25〜${maxEntryId})`, start: 25, end: maxEntryId, rev: false },
+                          { label: `要復習 (${reviewSet.size})`, start: 1, end: maxEntryId, rev: true },
+                        ].map(preset => {
+                          const isActive =
+                            dojoRangeStart === preset.start &&
+                            dojoRangeEnd === preset.end &&
+                            dojoReviewOnly === preset.rev;
+                          return (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() => applyRangePreset(preset.start, preset.end, preset.rev)}
+                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                                isActive
+                                  ? 'bg-[#B83B2A] border-[#B83B2A] text-[#FCF9F2]'
+                                  : 'bg-[#FCF9F2] border-[#DDD4C0] text-[#5C544B] hover:border-[#B83B2A]'
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl px-3 py-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[11px] font-bold text-[#1F1B18]">番号範囲指定：</span>
+                          <select
+                            aria-label="開始助動詞番号"
+                            value={dojoRangeStart}
+                            onChange={e => {
+                              const nextS = Number(e.target.value);
+                              setDojoRangeStart(nextS);
+                              if (nextS > dojoRangeEnd) setDojoRangeEnd(nextS);
+                              setDojoReviewOnly(false);
+                            }}
+                            className="px-2 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-xs font-medium text-[#1F1B18]"
+                          >
+                            {entries.map(v => (
+                              <option key={v.id} value={v.id}>
+                                No.{v.id} {v.word}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="text-[#6B635B] font-bold">〜</span>
+                          <select
+                            aria-label="終了助動詞番号"
+                            value={dojoRangeEnd}
+                            onChange={e => {
+                              const nextE = Number(e.target.value);
+                              setDojoRangeEnd(nextE);
+                              if (nextE < dojoRangeStart) setDojoRangeStart(nextE);
+                              setDojoReviewOnly(false);
+                            }}
+                            className="px-2 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-xs font-medium text-[#1F1B18]"
+                          >
+                            {entries.map(v => (
+                              <option key={v.id} value={v.id}>
+                                No.{v.id} {v.word}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {dojoMode === 'sentence_written' && (
+                          <div className="flex items-center gap-1">
+                            <span className="text-[11px] text-[#5C544B] mr-1">出題数：</span>
+                            {(['10', '20', 'all'] as const).map(cnt => (
+                              <button
+                                key={cnt}
+                                type="button"
+                                onClick={() => setWrittenLimit(cnt)}
+                                className={`px-2.5 py-1 rounded-md border text-[11px] font-bold cursor-pointer ${
+                                  writtenLimit === cnt
+                                    ? 'bg-[#1E3F5A] border-[#1E3F5A] text-[#FCF9F2]'
+                                    : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#5C544B]'
+                                }`}
+                              >
+                                {cnt === 'all' ? '全例文' : `${cnt}問`}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-[#E5DEC9] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                  {onStartJodoshiTimer ? (
                     <button
                       type="button"
                       onClick={() =>
@@ -1836,801 +2159,726 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                             : `No.${dojoRangeStart}〜${dojoRangeEnd}`
                         )
                       }
-                      className="min-h-[32px] px-3 py-1 rounded-lg bg-[#FDF2F0] hover:bg-[#FCE6E2] border border-[#B83B2A]/45 text-[#8C2A1C] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      className="min-h-[42px] px-4 py-2 rounded-xl border border-[#B83B2A]/45 bg-[#FDF2F0] hover:bg-[#FCE6E2] text-[#8C2A1C] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>この対象（{dojoPool.length}語）をタイマーで稽古</span>
+                      <Clock className="w-4 h-4" />
+                      <span>この対象をタイマーで稽古</span>
                     </button>
+                  ) : (
+                    <div />
                   )}
-                </div>
 
-                {dojoSelectMode === 'individual' ? (
-                  <div className="space-y-2 bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-[#5C544B]">
-                        演習する助動詞をタップで選択（未選択時は全{entries.length}語）
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedVerbIds(entries.map(e => e.id));
-                            setTimeout(() => resetDojoRun(), 0);
-                          }}
-                          className="px-2 py-0.5 rounded border border-[#CFC5B0] bg-[#FCF9F2] text-[11px] font-semibold cursor-pointer"
-                        >
-                          全選択
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedVerbIds([]);
-                            setTimeout(() => resetDojoRun(), 0);
-                          }}
-                          className="px-2 py-0.5 rounded border border-[#CFC5B0] bg-[#FCF9F2] text-[11px] font-semibold cursor-pointer"
-                        >
-                          解除
-                        </button>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
-                      {entries.map(item => {
-                        const checked = selectedVerbIdSet.has(item.id);
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => {
-                              toggleVerbSelection(item.id);
-                              setTimeout(() => resetDojoRun(), 0);
-                            }}
-                            className={`px-2 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors ${
-                              checked
-                                ? 'bg-[#B83B2A] border-[#B83B2A] text-[#FCF9F2]'
-                                : 'bg-[#FCF9F2] border-[#DDD4C0] text-[#1F1B18] hover:border-[#B83B2A]'
-                            }`}
-                          >
-                            <span className="font-mono text-[10px] opacity-75">{item.id}.</span>
-                            <span className="font-mincho">{item.word}</span>
-                            {checked && <Check className="w-3 h-3" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-[#5C544B]">接続プリセット：</span>
-                      {[
-                        { label: `全${entries.length}語 (1〜${maxEntryId})`, start: 1, end: maxEntryId, rev: false },
-                        { label: '未然形 (1〜11)', start: 1, end: 11, rev: false },
-                        { label: '連用形 (12〜18)', start: 12, end: 18, rev: false },
-                        { label: '終止形 (19〜24)', start: 19, end: 24, rev: false },
-                        { label: `体言・他 (25〜${maxEntryId})`, start: 25, end: maxEntryId, rev: false },
-                        { label: `要復習 (${reviewSet.size})`, start: 1, end: maxEntryId, rev: true },
-                      ].map(preset => {
-                        const isActive =
-                          dojoRangeStart === preset.start &&
-                          dojoRangeEnd === preset.end &&
-                          dojoReviewOnly === preset.rev;
-                        return (
-                          <button
-                            key={preset.label}
-                            type="button"
-                            onClick={() => applyRangePreset(preset.start, preset.end, preset.rev)}
-                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
-                              isActive
-                                ? 'bg-[#B83B2A] border-[#B83B2A] text-[#FCF9F2]'
-                                : 'bg-[#FCF9F2] border-[#DDD4C0] text-[#5C544B] hover:border-[#B83B2A]'
-                            }`}
-                          >
-                            {preset.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl px-3 py-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] font-bold text-[#1F1B18]">番号範囲指定：</span>
-                        <select
-                          aria-label="開始助動詞番号"
-                          value={dojoRangeStart}
-                          onChange={e => {
-                            const nextS = Number(e.target.value);
-                            setDojoRangeStart(nextS);
-                            if (nextS > dojoRangeEnd) setDojoRangeEnd(nextS);
-                            setDojoReviewOnly(false);
-                            setTimeout(() => resetDojoRun(), 0);
-                          }}
-                          className="px-2 py-1 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-xs font-medium text-[#1F1B18]"
-                        >
-                          {entries.map(v => (
-                            <option key={v.id} value={v.id}>
-                              No.{v.id} {v.word}
-                            </option>
-                          ))}
-                        </select>
-                        <span className="text-[#6B635B] font-bold">〜</span>
-                        <select
-                          aria-label="終了助動詞番号"
-                          value={dojoRangeEnd}
-                          onChange={e => {
-                            const nextE = Number(e.target.value);
-                            setDojoRangeEnd(nextE);
-                            if (nextE < dojoRangeStart) setDojoRangeStart(nextE);
-                            setDojoReviewOnly(false);
-                            setTimeout(() => resetDojoRun(), 0);
-                          }}
-                          className="px-2 py-1 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] text-xs font-medium text-[#1F1B18]"
-                        >
-                          {entries.map(v => (
-                            <option key={v.id} value={v.id}>
-                              No.{v.id} {v.word}
-                            </option>
-                          ))}
-                        </select>
-                        <span className="text-[11px] font-mono text-[#5C544B]">
-                          （対象 {dojoPool.length}語）
-                        </span>
-                      </div>
-
-                      {dojoMode === 'sentence_written' && (
-                        <div className="flex items-center gap-1">
-                          <span className="text-[11px] text-[#5C544B] mr-1">出題数：</span>
-                          {(['10', '20', 'all'] as const).map(cnt => (
-                            <button
-                              key={cnt}
-                              type="button"
-                              onClick={() => {
-                                setWrittenLimit(cnt);
-                                setTimeout(() => resetDojoRun(), 0);
-                              }}
-                              className={`px-2 py-0.5 rounded-md border text-[11px] font-bold cursor-pointer ${
-                                writtenLimit === cnt
-                                  ? 'bg-[#1E3F5A] border-[#1E3F5A] text-[#FCF9F2]'
-                                  : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#5C544B]'
-                              }`}
-                            >
-                              {cnt === 'all' ? '全例文' : `${cnt}問`}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {dojoMode === 'flashcard' ? (
-              /* Streamlined Vertical Flip Flashcard for Auxiliary Verbs (Req ③ & ④) */
-              currentFlashEntry && (
-                <div className="space-y-3.5 max-w-xl mx-auto w-full">
-                  <div className="flex items-center justify-between text-xs text-[#5C544B] px-1">
-                    <span className="font-mono font-semibold">
-                      札 {(flashIndex % dojoPool.length) + 1} / {dojoPool.length}
-                    </span>
-                    <span>タップして意味・縦書き活用表・覚え方を確認 ↻</span>
-                  </div>
-
-                  <div
-                    onClick={() => {
-                      if (settings.soundEnabled) playCardFlipSound(settings.soundVolume);
-                      setIsFlashFlipped(f => !f);
-                    }}
-                    className="perspective-1000 w-full cursor-pointer"
-                  >
-                    <div
-                      className={`grid grid-cols-1 transition-transform duration-500 transform-style-3d ${
-                        isFlashFlipped ? 'rotate-y-180' : ''
-                      }`}
-                    >
-                      {/* FRONT */}
-                      <div className="col-start-1 row-start-1 backface-hidden wa-card rounded-2xl p-6 min-h-[320px] flex flex-col items-center justify-between text-center">
-                        <div className="w-full flex items-center justify-between text-xs font-mono text-[#6B635B]">
-                          <span>No.{currentFlashEntry.id}</span>
-                          <span className="px-2 py-0.5 rounded bg-[#EAE2D0] text-[#1F1B18] font-bold">
-                            {currentFlashEntry.connectionGroup}接続
-                          </span>
-                        </div>
-
-                        <div className="py-4 text-center space-y-2.5">
-                          <span className="wa-vertical-nowrap inline-block font-mincho text-5xl font-bold text-[#1F1B18] tracking-widest">
-                            {currentFlashEntry.word}
-                          </span>
-                          <div className="text-xs text-[#5C544B]">
-                            活用の型：{currentFlashEntry.conjugationType}
-                          </div>
-                        </div>
-
-                        <div className="text-xs text-[#8C8378] font-mincho">
-                          タップして裏面を表示 ↻
-                        </div>
-                      </div>
-
-                      {/* BACK (Essential-only 2-column layout + VerticalConjugationTable) */}
-                      <div className="col-start-1 row-start-1 backface-hidden rotate-y-180 wa-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
-                        <div className="flex items-center justify-between gap-2 border-b border-[#E5DEC9] pb-2 text-xs flex-wrap">
-                          <span className="font-mincho font-bold text-base text-[#B83B2A]">
-                            {currentFlashEntry.word}（{currentFlashEntry.conjugationType}）
-                          </span>
-                          <span className="text-[11px] text-[#5C544B]">
-                            接続：{currentFlashEntry.connectionDetail}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-[1fr_185px] gap-3 items-start text-left">
-                          <div className="space-y-2.5 min-w-0">
-                            <div className="p-2.5 rounded-xl bg-[#F5F0E6] dark:bg-[#2A231E] border border-[#E5DEC9] dark:border-[#4A3F37]">
-                              <JodoshiMeaningLines
-                                meanings={currentFlashEntry.meanings}
-                                size="sm"
-                                showMnemonics
-                              />
-                            </div>
-                            <div className="p-2.5 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] dark:border-[#4A3F37] text-[11px] text-[#6B4A12] dark:text-[#EBB862] leading-snug">
-                              <strong>備考・覚え方：</strong>
-                              {currentFlashEntry.mnemonic}
-                            </div>
-                          </div>
-
-                          <div className="w-full max-w-[195px] mx-auto sm:mx-0">
-                            <VerticalConjugationTable entry={currentFlashEntry} compact />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!reviewSet.has(currentFlashEntry.id)) {
-                          handleToggleReviewVerb(currentFlashEntry.id);
-                        }
-                        setIsFlashFlipped(false);
-                        setFlashIndex(i => (i + 1) % dojoPool.length);
-                      }}
-                      className="min-h-[46px] rounded-xl border border-[#B46914] bg-[#FEF3C7] text-[#92400E] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Star className="w-4 h-4 fill-[#B46914]" />
-                      <span>要復習・次へ</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!masteredSet.has(currentFlashEntry.id)) {
-                          handleToggleMasteredVerb(currentFlashEntry.id);
-                        }
-                        setIsFlashFlipped(false);
-                        setFlashIndex(i => (i + 1) % dojoPool.length);
-                      }}
-                      className="min-h-[46px] rounded-xl bg-[#2F5D46] hover:bg-[#234735] text-[#FCF9F2] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <CheckCircle className="w-4 h-4" />
-                      <span>覚えた！次へ</span>
-                    </button>
-                  </div>
-
-                  <div className="text-center">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedVerb(currentFlashEntry)}
-                      className="text-xs font-semibold text-[#1E3F5A] hover:underline cursor-pointer"
-                    >
-                      「{currentFlashEntry.word}」の例文・意味ごとの見分け方を見る →
-                    </button>
-                  </div>
-                </div>
-              )
-            ) : quizFinished ? (
-              /* Quiz Finished Summary */
-              <div className="wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 max-w-md mx-auto">
-                <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#1E3F5A] text-[#FCF9F2] shadow-sm">
-                  <Trophy className="w-8 h-8" />
-                  <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
-                </div>
-
-                <div>
-                  <h2 className="font-mincho text-2xl font-bold text-[#1F1B18]">助動詞道場 完了</h2>
-                  <p className="text-xs text-[#5C544B] mt-1">
-                    正答率 {Math.round((correctCount / Math.max(1, activeDeckLength)) * 100)}% ・ 最高 {bestCombo} 連勝
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                    <div className="text-[11px] text-[#5C544B]">全項目正解数</div>
-                    <div className="font-mono text-2xl font-bold text-[#2F5D46] tabular-nums">
-                      {correctCount} / {activeDeckLength}
-                    </div>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                    <div className="text-[11px] text-[#5C544B]">最高連勝</div>
-                    <div className="font-mono text-2xl font-bold text-[#B83B2A] tabular-nums">
-                      {bestCombo} 連勝
-                    </div>
-                  </div>
-                </div>
-
-                {missedIds.length > 0 && (
-                  <div className="p-3 rounded-xl bg-[#FDF2F0] border border-[#B83B2A]/30 text-left space-y-2">
-                    <div className="text-xs font-bold text-[#8C2A1C]">
-                      要確認の助動詞（タップで詳細＆活用表）
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {missedIds.map(mid => {
-                        const item = entries.find(e => e.id === mid);
-                        if (!item) return null;
-                        return (
-                          <button
-                            key={mid}
-                            type="button"
-                            onClick={() => setSelectedVerb(item)}
-                            className="px-2.5 py-1 rounded-lg bg-[#FCF9F2] border border-[#CFC5B0] text-xs font-mincho font-bold hover:border-[#B83B2A] cursor-pointer"
-                          >
-                            {item.word}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex gap-2.5">
                   <button
                     type="button"
-                    onClick={() => resetDojoRun()}
-                    className="flex-1 min-h-[44px] rounded-xl bg-[#1E3F5A] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                    onClick={() => startDojoSession(dojoMode)}
+                    disabled={dojoPool.length === 0}
+                    className="min-h-[48px] px-6 py-2.5 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-45 text-[#FCF9F2] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer shadow-sm"
                   >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>もう一度挑戦</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('chart')}
-                    className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-bold text-[#1F1B18] cursor-pointer"
-                  >
-                    縦書き表に戻る
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>全画面で道場を開始 →</span>
                   </button>
                 </div>
               </div>
-            ) : dojoMode === 'sentence_written' && currentWrittenItem ? (
-              /* ================= MAIN MODE: UNDERLINED SENTENCE DESCRIPTIVE INPUT ================= */
-              <div className="space-y-4">
-                <div className="flex items-center justify-between text-xs px-1">
-                  <div className="flex items-center gap-2 font-mono">
-                    <span className="px-2.5 py-1 rounded-lg bg-[#FCF9F2] border border-[#DDD4C0]">
-                      {quizIndex + 1} / {writtenDeck.length} 問
-                    </span>
-                    <span className="font-semibold text-[#2F5D46]">全正解 {correctCount}</span>
-                    {combo >= 2 && (
-                      <span className="px-2 py-0.5 rounded-lg bg-[#B83B2A] text-[#FCF9F2] font-bold flex items-center gap-1">
-                        <Flame className="w-3.5 h-3.5" />
-                        <span>{combo}連勝</span>
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[11px] text-[#5C544B] font-mono">
-                    出題範囲 No.{dojoRangeStart}〜{dojoRangeEnd}
-                  </span>
-                </div>
+            )}
 
-                <div className="wa-card rounded-2xl p-5 sm:p-7 space-y-5">
-                  <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
-                    <span className="px-2.5 py-1 rounded-lg bg-[#FDF2F0] border border-[#B83B2A]/30 text-[#8C2A1C] font-bold">
-                      例文・記述問題（下線部の助動詞を分析）
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setShowWrittenHint(h => !h)}
-                      className="px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[11px] font-semibold text-[#5C544B] flex items-center gap-1 cursor-pointer"
-                    >
-                      <HelpCircle className="w-3.5 h-3.5" />
-                      <span>{showWrittenHint ? 'ヒントを隠す' : '現代語訳ヒント'}</span>
-                    </button>
-                  </div>
-
-                  {/* Classical Sentence with Underlined Auxiliary Verb */}
-                  <div className="p-4 sm:p-5 rounded-xl bg-[#F5F0E6] border-l-4 border-[#B83B2A] space-y-2">
-                    {currentWrittenItem.example.source && (
-                      <div className="text-[11px] text-[#6B635B] font-mincho">
-                        出典・種別：{currentWrittenItem.example.source}
-                      </div>
-                    )}
-                    <p className="font-mincho text-xl sm:text-2xl font-bold leading-relaxed text-[#1F1B18]">
-                      <UnderlinedSentence
-                        sentence={currentWrittenItem.example.sentence}
-                        underlineText={currentWrittenItem.example.underlineText}
-                        underlineIndex={currentWrittenItem.example.underlineIndex}
-                      />
-                    </p>
-                    <p className="text-xs text-[#5C544B]">
-                      下線部「<strong className="text-[#8C2A1C]">{currentWrittenItem.example.underlineText}</strong>」の
-                      <strong>意味</strong>・<strong>基本形</strong>・<strong>活用形</strong>をすべて記述してください。
-                    </p>
-                    {showWrittenHint && !writtenGrade && (
-                      <div className="pt-2 border-t border-[#DDD4C0] text-xs text-[#1E3F5A]">
-                        <strong>現代語訳ヒント：</strong>
-                        {currentWrittenItem.example.translation}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Three Descriptive Inputs */}
-                  <form onSubmit={handleSubmitWritten} className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      {/* 1. Meaning */}
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="jodoshi-meaning-input"
-                          className="text-xs font-bold text-[#1F1B18] flex items-center justify-between"
-                        >
-                          <span>① 文脈での意味</span>
-                          {writtenGrade && (
-                            <span
-                              className={`text-[11px] font-bold ${
-                                writtenGrade.meaningOk ? 'text-[#2F5D46]' : 'text-[#B83B2A]'
-                              }`}
-                            >
-                              {writtenGrade.meaningOk ? '○ 正解' : '✕ 不正解'}
-                            </span>
-                          )}
-                        </label>
-                        <input
-                          ref={meaningInputRef}
-                          id="jodoshi-meaning-input"
-                          type="text"
-                          disabled={Boolean(writtenGrade)}
-                          value={meaningInput}
-                          onChange={e => setMeaningInput(e.target.value)}
-                          onKeyDown={e => {
-                            if (e.key === 'Enter' && !writtenGrade) {
-                              e.preventDefault();
-                              baseFormInputRef.current?.focus();
-                            }
-                          }}
-                          placeholder="例：自発、受身、打消、推量"
-                          className={`w-full min-h-[44px] px-3 py-2 rounded-xl border text-sm font-medium outline-none transition-colors ${
-                            writtenGrade
-                              ? writtenGrade.meaningOk
-                                ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F]'
-                                : 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]'
-                              : 'bg-[#FCF9F2] border-[#CFC5B0] focus:border-[#1E3F5A]'
-                          }`}
-                        />
-                        {writtenGrade && !writtenGrade.meaningOk && (
-                          <div className="text-[11px] font-bold text-[#2F5D46]">
-                            正解：{currentWrittenItem.example.contextMeaning}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* 2. Base Form */}
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="jodoshi-base-input"
-                          className="text-xs font-bold text-[#1F1B18] flex items-center justify-between"
-                        >
-                          <span>② 基本形（終止形）</span>
-                          {writtenGrade && (
-                            <span
-                              className={`text-[11px] font-bold ${
-                                writtenGrade.baseFormOk ? 'text-[#2F5D46]' : 'text-[#B83B2A]'
-                              }`}
-                            >
-                              {writtenGrade.baseFormOk ? '○ 正解' : '✕ 不正解'}
-                            </span>
-                          )}
-                        </label>
-                        <input
-                          ref={baseFormInputRef}
-                          id="jodoshi-base-input"
-                          type="text"
-                          disabled={Boolean(writtenGrade)}
-                          value={baseFormInput}
-                          onChange={e => setBaseFormInput(e.target.value)}
-                          onKeyDown={e => {
-                            if (e.key === 'Enter' && !writtenGrade) {
-                              e.preventDefault();
-                              conjFormInputRef.current?.focus();
-                            }
-                          }}
-                          placeholder="例：る、ず、む、けり"
-                          className={`w-full min-h-[44px] px-3 py-2 rounded-xl border text-sm font-mincho font-bold outline-none transition-colors ${
-                            writtenGrade
-                              ? writtenGrade.baseFormOk
-                                ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F]'
-                                : 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]'
-                              : 'bg-[#FCF9F2] border-[#CFC5B0] focus:border-[#1E3F5A]'
-                          }`}
-                        />
-                        {writtenGrade && !writtenGrade.baseFormOk && (
-                          <div className="text-[11px] font-bold text-[#2F5D46]">
-                            正解：{currentWrittenItem.entry.word}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* 3. Conjugation Form */}
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="jodoshi-conj-input"
-                          className="text-xs font-bold text-[#1F1B18] flex items-center justify-between"
-                        >
-                          <span>③ 活用形</span>
-                          {writtenGrade && (
-                            <span
-                              className={`text-[11px] font-bold ${
-                                writtenGrade.conjugationFormOk
-                                  ? 'text-[#2F5D46]'
-                                  : 'text-[#B83B2A]'
-                              }`}
-                            >
-                              {writtenGrade.conjugationFormOk ? '○ 正解' : '✕ 不正解'}
-                            </span>
-                          )}
-                        </label>
-                        <input
-                          ref={conjFormInputRef}
-                          id="jodoshi-conj-input"
-                          type="text"
-                          disabled={Boolean(writtenGrade)}
-                          value={conjugationFormInput}
-                          onChange={e => setConjugationFormInput(e.target.value)}
-                          placeholder="例：未然形、連用形、連体形"
-                          className={`w-full min-h-[44px] px-3 py-2 rounded-xl border text-sm font-medium outline-none transition-colors ${
-                            writtenGrade
-                              ? writtenGrade.conjugationFormOk
-                                ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F]'
-                                : 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]'
-                              : 'bg-[#FCF9F2] border-[#CFC5B0] focus:border-[#1E3F5A]'
-                          }`}
-                        />
-                        {writtenGrade && !writtenGrade.conjugationFormOk && (
-                          <div className="text-[11px] font-bold text-[#2F5D46]">
-                            正解：{currentWrittenItem.example.conjugationForm}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {!writtenGrade && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <span className="text-[11px] text-[#6B635B]">
-                          ※ 活用形は「未然形」でも「未然」でも正解になります
-                        </span>
-                        <button
-                          type="submit"
-                          disabled={
-                            !meaningInput.trim() ||
-                            !baseFormInput.trim() ||
-                            !conjugationFormInput.trim()
-                          }
-                          className="min-h-[44px] px-6 py-2 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-45 text-[#FCF9F2] text-sm font-bold cursor-pointer shadow-xs"
-                        >
-                          解答・採点する
-                        </button>
-                      </div>
-                    )}
-                  </form>
-
-                  {/* Graded Result & Grammar Explanation */}
-                  {writtenGrade && (
-                    <div className="space-y-3 pt-2 border-t border-[#E5DEC9] animate-tanzaku-unfold">
-                      <div
-                        className={`p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${
-                          writtenGrade.allOk
-                            ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F]'
-                            : 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]'
-                        }`}
+            {/* ③ Fullscreen Active Dojo Stage */}
+            {dojoStage === 'play' && (
+              <div className="fixed inset-0 z-50 h-[100dvh] w-full washi-canvas overflow-y-auto flex flex-col">
+                <header className="sticky top-0 z-20 bg-[#FCF9F2]/95 dark:bg-[#1E1A17]/95 backdrop-blur-md border-b border-[#D4CBB8] px-3 sm:px-6 py-2.5">
+                  <div className="max-w-4xl mx-auto flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => setDojoStage('setup')}
+                        className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
                       >
-                        <div className="flex items-center gap-2 font-bold text-sm">
-                          {writtenGrade.allOk ? (
-                            <CheckCircle className="w-5 h-5 text-[#2F5D46]" />
-                          ) : (
-                            <XCircle className="w-5 h-5 text-[#B83B2A]" />
-                          )}
-                          <span>
-                            {writtenGrade.allOk
-                              ? '見事！3項目すべて正解です'
-                              : '模範解答を確認して定着させましょう'}
-                          </span>
-                        </div>
-                        <div className="text-xs font-mono font-bold">
-                          模範：{currentWrittenItem.example.contextMeaning} ／{' '}
-                          {currentWrittenItem.entry.word} ／{' '}
-                          {currentWrittenItem.example.conjugationForm}
-                        </div>
-                      </div>
-
-                      <div className="p-3.5 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] text-xs space-y-2">
-                        <div className="text-[#1F1B18] font-medium">
-                          <strong>現代語訳：</strong>
-                          {currentWrittenItem.example.translation}
-                        </div>
-                        <div className="flex items-start gap-2 text-[#5C4218] dark:text-[#F0CA7A]">
-                          <Lightbulb className="w-4 h-4 text-[#B46914] shrink-0 mt-0.5" />
-                          <div className="space-y-1">
-                            <p className="leading-relaxed">
-                              <strong>文法解説：</strong>
-                              {currentWrittenItem.example.grammarNote}
-                            </p>
-                            <p className="text-[11px] opacity-90">
-                              <strong>覚え方：</strong>
-                              {currentWrittenItem.entry.mnemonic}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedVerb(currentWrittenItem.entry)}
-                          className="min-h-[42px] px-3.5 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-semibold cursor-pointer"
-                        >
-                          「{currentWrittenItem.entry.word}」全活用（未然→命令）を見る
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleNextQuestion}
-                          className="min-h-[44px] px-6 rounded-xl bg-[#1F1B18] hover:bg-[#332C27] text-[#FCF9F2] text-xs sm:text-sm font-bold cursor-pointer"
-                        >
-                          {quizIndex + 1 >= writtenDeck.length ? '結果を見る →' : '次の問題へ →'}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              /* Active 4-Choice Quiz Question (Secondary modes) */
-              currentQuestion && (
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between text-xs px-1">
-                    <div className="flex items-center gap-2 font-mono">
-                      <span className="px-2.5 py-1 rounded-lg bg-[#FCF9F2] border border-[#DDD4C0]">
-                        {quizIndex + 1} / {quizDeck.length} 問
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>設定へ</span>
+                      </button>
+                      <span className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18] truncate">
+                        {dojoMode === 'sentence_written'
+                          ? '例文・記述演習'
+                          : dojoMode === 'identification'
+                          ? '総合識別テスト'
+                          : dojoMode === 'meaning'
+                          ? '意味当て'
+                          : dojoMode === 'connection'
+                          ? '接続当て'
+                          : dojoMode === 'conjugation'
+                          ? '活用・型クイズ'
+                          : '縦書きめくり札'}
                       </span>
-                      <span className="font-semibold text-[#2F5D46]">正解 {correctCount}</span>
-                      {combo >= 2 && (
-                        <span className="px-2 py-0.5 rounded-lg bg-[#B83B2A] text-[#FCF9F2] font-bold flex items-center gap-1">
-                          <Flame className="w-3.5 h-3.5" />
-                          <span>{combo}連勝</span>
-                        </span>
-                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="hidden sm:inline text-[11px] font-mono text-[#5C544B]">
+                        {sessionRangeLabel}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDojoStage('select');
+                          setActiveTab('chart');
+                        }}
+                        className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[11px] font-semibold text-[#5C544B] cursor-pointer"
+                      >
+                        活用表へ戻る
+                      </button>
                     </div>
                   </div>
+                </header>
 
-                  <div className="wa-card rounded-2xl p-5 sm:p-7 space-y-4">
-                    <div className="flex items-center justify-between text-xs text-[#6B635B]">
-                      <span className="px-2 py-0.5 rounded bg-[#EAE2D0] text-[#1F1B18] font-bold">
-                        {currentQuestion.promptBadge}
-                      </span>
-                    </div>
-
-                    <div className="text-center space-y-2 py-2">
-                      {dojoMode === 'identification' ? (
-                        <div className="p-4 rounded-xl bg-[#F5F0E6] border-l-4 border-[#B83B2A] font-mincho text-lg sm:text-2xl font-bold leading-relaxed text-[#1F1B18]">
-                          {currentQuestion.promptTitle}
-                        </div>
-                      ) : (
-                        <div className="flex justify-center">
-                          <span className="wa-vertical-rl font-mincho text-4xl sm:text-5xl font-bold text-[#1F1B18] tracking-widest py-1">
-                            {currentQuestion.promptTitle}
+                <div className="flex-1 w-full flex flex-col items-center px-3.5 sm:px-6 py-5 sm:py-8">
+                  <div className="w-full max-w-3xl mx-auto my-auto">
+                  {dojoMode === 'flashcard' ? (
+                    /* Streamlined Vertical Flip Flashcard for Auxiliary Verbs */
+                    currentFlashEntry && (
+                      <div className="space-y-4 max-w-xl mx-auto w-full">
+                        <div className="flex items-center justify-between text-xs text-[#5C544B] px-1">
+                          <span className="font-mono font-semibold tabular-nums">
+                            札 {(flashIndex % activeFlashPool.length) + 1} / {activeFlashPool.length}
                           </span>
+                          <span>タップして意味・縦書き活用表・覚え方を確認 ↻</span>
                         </div>
-                      )}
-                      {currentQuestion.promptSub && (
-                        <div className="text-xs sm:text-sm font-semibold text-[#5C544B]">
-                          {currentQuestion.promptSub}
-                        </div>
-                      )}
-                    </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {currentQuestion.choices.map((choice, cIdx) => {
-                        const revealed = pickedChoice !== null;
-                        const isPicked = pickedChoice === cIdx;
-                        let cls =
-                          'bg-[#FCF9F2] border-[#DDD4C0] hover:border-[#1E3F5A] text-[#1F1B18]';
-                        if (revealed) {
-                          if (choice.isCorrect) {
-                            cls = 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F] font-bold';
-                          } else if (isPicked) {
-                            cls = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
-                          } else {
-                            cls = 'bg-[#F5F0E6] border-[#E5DEC9] opacity-60';
-                          }
-                        }
-
-                        return (
-                          <button
-                            key={cIdx}
-                            type="button"
-                            disabled={revealed}
-                            onClick={() => handleSelectChoice(cIdx)}
-                            className={`min-h-[58px] p-3.5 rounded-xl border text-left text-xs sm:text-sm leading-relaxed transition-all cursor-pointer flex items-start justify-between gap-2 ${cls}`}
+                        <div
+                          onClick={() => {
+                            if (settings.soundEnabled) playCardFlipSound(settings.soundVolume);
+                            setIsFlashFlipped(f => !f);
+                          }}
+                          className="perspective-1000 w-full cursor-pointer"
+                        >
+                          <div
+                            className={`grid grid-cols-1 transition-transform duration-500 transform-style-3d ${
+                              isFlashFlipped ? 'rotate-y-180' : ''
+                            }`}
                           >
-                            <div className="space-y-0.5 whitespace-pre-line">
-                              <div>
-                                <span className="font-mono text-[10px] opacity-65 mr-1.5">
-                                  {cIdx + 1}.
+                            {/* FRONT */}
+                            <div className="col-start-1 row-start-1 backface-hidden wa-card rounded-2xl p-6 min-h-[320px] flex flex-col items-center justify-between text-center">
+                              <div className="w-full flex items-center justify-between text-xs font-mono text-[#6B635B]">
+                                <span>No.{currentFlashEntry.id}</span>
+                                <span className="px-2 py-0.5 rounded bg-[#EAE2D0] text-[#1F1B18] font-bold">
+                                  {currentFlashEntry.connectionGroup}接続
                                 </span>
-                                <span>{choice.label}</span>
                               </div>
-                              {choice.sub && (
-                                <div className="text-[10px] text-[#6B635B]">{choice.sub}</div>
-                              )}
-                            </div>
-                            {revealed && choice.isCorrect && (
-                              <CheckCircle className="w-4 h-4 text-[#2F5D46] shrink-0 mt-0.5" />
-                            )}
-                            {revealed && !choice.isCorrect && isPicked && (
-                              <XCircle className="w-4 h-4 text-[#B83B2A] shrink-0 mt-0.5" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
 
-                    {pickedChoice !== null && (
-                      <div className="space-y-3 pt-2 animate-tanzaku-unfold">
-                        <div className="p-3.5 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] text-xs space-y-2">
-                          <div className="flex items-start gap-2">
-                            <Lightbulb className="w-4 h-4 text-[#B46914] shrink-0 mt-0.5" />
-                            <div className="space-y-1 text-[#5C4218] dark:text-[#F0CA7A]">
-                              <p className="leading-relaxed">{currentQuestion.explanation}</p>
-                              <p className="text-[11px] opacity-90">
-                                <strong>識別：</strong>
-                                {currentQuestion.entry.identificationTip}
-                              </p>
-                            </div>
-                          </div>
-
-                          {currentQuestion.visualConjugationPreview &&
-                            currentQuestion.visualConjugationPreview.includes('/') && (
-                              <div className="flex items-center gap-3 pt-1">
-                                <span className="text-[11px] font-bold text-[#6B635B]">
-                                  縦書き表での配置：
+                              <div className="py-4 text-center space-y-2.5">
+                                <span className="wa-vertical-nowrap inline-block font-mincho text-5xl font-bold text-[#1F1B18] tracking-widest">
+                                  {currentFlashEntry.word}
                                 </span>
-                                <div className="w-16 h-14 border border-[#CFC5B0] rounded-lg bg-[#FCF9F2] p-1">
-                                  <VerticalConjugationCell
-                                    value={currentQuestion.visualConjugationPreview}
-                                    compact
-                                  />
+                                <div className="text-xs text-[#5C544B]">
+                                  活用の型：{currentFlashEntry.conjugationType}
                                 </div>
                               </div>
-                            )}
+
+                              <div className="text-xs text-[#8C8378] font-mincho">
+                                タップして裏面を表示 ↻
+                              </div>
+                            </div>
+
+                            {/* BACK */}
+                            <div className="col-start-1 row-start-1 backface-hidden rotate-y-180 wa-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
+                              <div className="flex items-center justify-between gap-2 border-b border-[#E5DEC9] pb-2 text-xs flex-wrap">
+                                <span className="font-mincho font-bold text-base text-[#B83B2A]">
+                                  {currentFlashEntry.word}（{currentFlashEntry.conjugationType}）
+                                </span>
+                                <span className="text-[11px] text-[#5C544B]">
+                                  接続：{currentFlashEntry.connectionDetail}
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-[1fr_185px] gap-3 items-start text-left">
+                                <div className="space-y-2.5 min-w-0">
+                                  <div className="p-2.5 rounded-xl bg-[#F5F0E6] dark:bg-[#2A231E] border border-[#E5DEC9] dark:border-[#4A3F37]">
+                                    <JodoshiMeaningLines
+                                      meanings={currentFlashEntry.meanings}
+                                      size="sm"
+                                      showMnemonics
+                                    />
+                                  </div>
+                                  <div className="p-2.5 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] dark:border-[#4A3F37] text-[11px] text-[#6B4A12] dark:text-[#EBB862] leading-snug">
+                                    <strong>備考・覚え方：</strong>
+                                    {currentFlashEntry.mnemonic}
+                                  </div>
+                                </div>
+
+                                <div className="w-full max-w-[195px] mx-auto sm:mx-0">
+                                  <VerticalConjugationTable entry={currentFlashEntry} compact />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="grid grid-cols-2 gap-3">
                           <button
                             type="button"
-                            onClick={() => setSelectedVerb(currentQuestion.entry)}
-                            className="min-h-[42px] px-3.5 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-semibold cursor-pointer"
+                            onClick={() => {
+                              if (!reviewSet.has(currentFlashEntry.id)) {
+                                handleToggleReviewVerb(currentFlashEntry.id);
+                              }
+                              setIsFlashFlipped(false);
+                              setFlashIndex(i => (i + 1) % activeFlashPool.length);
+                            }}
+                            className="min-h-[46px] rounded-xl border border-[#B46914] bg-[#FEF3C7] text-[#92400E] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                           >
-                            「{currentQuestion.entry.word}」全活用（未然→命令）を見る
+                            <Star className="w-4 h-4 fill-[#B46914]" />
+                            <span>要復習・次へ</span>
                           </button>
                           <button
                             type="button"
-                            onClick={handleNextQuestion}
-                            className="min-h-[44px] px-6 rounded-xl bg-[#1F1B18] hover:bg-[#332C27] text-[#FCF9F2] text-xs sm:text-sm font-bold cursor-pointer"
+                            onClick={() => {
+                              if (!masteredSet.has(currentFlashEntry.id)) {
+                                handleToggleMasteredVerb(currentFlashEntry.id);
+                              }
+                              setIsFlashFlipped(false);
+                              setFlashIndex(i => (i + 1) % activeFlashPool.length);
+                            }}
+                            className="min-h-[46px] rounded-xl bg-[#2F5D46] hover:bg-[#234735] text-[#FCF9F2] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                           >
-                            {quizIndex + 1 >= quizDeck.length ? '結果を見る →' : '次の問題へ →'}
+                            <CheckCircle className="w-4 h-4" />
+                            <span>覚えた！次へ</span>
+                          </button>
+                        </div>
+
+                        <div className="text-center">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedVerb(currentFlashEntry)}
+                            className="text-xs font-semibold text-[#1E3F5A] hover:underline cursor-pointer"
+                          >
+                            「{currentFlashEntry.word}」の例文・意味ごとの見分け方を見る →
                           </button>
                         </div>
                       </div>
-                    )}
+                    )
+                  ) : quizFinished ? (
+                    /* Quiz Finished Summary */
+                    <div className="wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 max-w-md mx-auto w-full">
+                      <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#1E3F5A] text-[#FCF9F2] shadow-sm">
+                        <Trophy className="w-8 h-8" />
+                        <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
+                      </div>
+
+                      <div>
+                        <h2 className="font-mincho text-2xl font-bold text-[#1F1B18]">助動詞道場 完了</h2>
+                        <p className="text-xs text-[#5C544B] mt-1">
+                          正答率 {Math.round((correctCount / Math.max(1, activeDeckLength)) * 100)}% ・ 最高 {bestCombo} 連勝
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
+                          <div className="text-[11px] text-[#5C544B]">全項目正解数</div>
+                          <div className="font-mono text-2xl font-bold text-[#2F5D46] tabular-nums">
+                            {correctCount} / {activeDeckLength}
+                          </div>
+                        </div>
+                        <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
+                          <div className="text-[11px] text-[#5C544B]">最高連勝</div>
+                          <div className="font-mono text-2xl font-bold text-[#B83B2A] tabular-nums">
+                            {bestCombo} 連勝
+                          </div>
+                        </div>
+                      </div>
+
+                      {missedIds.length > 0 && (
+                        <div className="p-3 rounded-xl bg-[#FDF2F0] border border-[#B83B2A]/30 text-left space-y-2">
+                          <div className="text-xs font-bold text-[#8C2A1C]">
+                            要確認の助動詞（タップで詳細＆活用表）
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {missedIds.map(mid => {
+                              const item = entries.find(e => e.id === mid);
+                              if (!item) return null;
+                              return (
+                                <button
+                                  key={mid}
+                                  type="button"
+                                  onClick={() => setSelectedVerb(item)}
+                                  className="px-2.5 py-1 rounded-lg bg-[#FCF9F2] border border-[#CFC5B0] text-xs font-mincho font-bold hover:border-[#B83B2A] cursor-pointer"
+                                >
+                                  {item.word}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <button
+                          type="button"
+                          onClick={() => startDojoSession(dojoMode)}
+                          className="flex-1 min-h-[44px] rounded-xl bg-[#B83B2A] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <RotateCcw className="w-4 h-4" />
+                          <span>もう一度挑戦</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDojoStage('setup')}
+                          className="flex-1 min-h-[44px] rounded-xl bg-[#1E3F5A] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                        >
+                          設定を変更
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDojoStage('select');
+                            setActiveTab('chart');
+                          }}
+                          className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-bold text-[#1F1B18] cursor-pointer"
+                        >
+                          活用表へ
+                        </button>
+                      </div>
+                    </div>
+                  ) : dojoMode === 'sentence_written' && currentWrittenItem ? (
+                    /* ================= MAIN MODE: UNDERLINED SENTENCE DESCRIPTIVE INPUT ================= */
+                    <div className="space-y-4 w-full">
+                      <div className="flex items-center justify-between text-xs px-1">
+                        <div className="flex items-center gap-2 font-mono tabular-nums">
+                          <span className="px-2.5 py-1 rounded-lg bg-[#FCF9F2] border border-[#DDD4C0]">
+                            {quizIndex + 1} / {writtenDeck.length} 問
+                          </span>
+                          <span className="font-semibold text-[#2F5D46]">全正解 {correctCount}</span>
+                          {combo >= 2 && (
+                            <span className="px-2 py-0.5 rounded-lg bg-[#B83B2A] text-[#FCF9F2] font-bold flex items-center gap-1">
+                              <Flame className="w-3.5 h-3.5" />
+                              <span>{combo}連勝</span>
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[11px] text-[#5C544B] font-mono">
+                          {sessionRangeLabel}
+                        </span>
+                      </div>
+
+                      <div className="wa-card rounded-2xl p-5 sm:p-7 space-y-5">
+                        <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                          <span className="px-2.5 py-1 rounded-lg bg-[#FDF2F0] border border-[#B83B2A]/30 text-[#8C2A1C] font-bold">
+                            例文・記述問題（下線部の助動詞を分析）
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowWrittenHint(h => !h)}
+                            className="px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[11px] font-semibold text-[#5C544B] flex items-center gap-1 cursor-pointer"
+                          >
+                            <HelpCircle className="w-3.5 h-3.5" />
+                            <span>{showWrittenHint ? 'ヒントを隠す' : '現代語訳ヒント'}</span>
+                          </button>
+                        </div>
+
+                        {/* Classical Sentence with Underlined Auxiliary Verb */}
+                        <div className="p-4 sm:p-5 rounded-xl bg-[#F5F0E6] border border-[#D4CBB8] space-y-2">
+                          {currentWrittenItem.example.source && (
+                            <div className="text-[11px] text-[#6B635B] font-mincho">
+                              出典・種別：{currentWrittenItem.example.source}
+                            </div>
+                          )}
+                          <p className="font-mincho text-xl sm:text-2xl font-bold leading-relaxed text-[#1F1B18]">
+                            <UnderlinedSentence
+                              sentence={currentWrittenItem.example.sentence}
+                              underlineText={currentWrittenItem.example.underlineText}
+                              underlineIndex={currentWrittenItem.example.underlineIndex}
+                            />
+                          </p>
+                          <p className="text-xs text-[#5C544B]">
+                            下線部「<strong className="text-[#8C2A1C]">{currentWrittenItem.example.underlineText}</strong>」の
+                            <strong>意味</strong>・<strong>基本形</strong>・<strong>活用形</strong>をすべて記述してください。
+                          </p>
+                          {showWrittenHint && !writtenGrade && (
+                            <div className="pt-2 border-t border-[#DDD4C0] text-xs text-[#1E3F5A]">
+                              <strong>現代語訳ヒント：</strong>
+                              {currentWrittenItem.example.translation}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Three Descriptive Inputs */}
+                        <form onSubmit={handleSubmitWritten} className="space-y-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            {/* 1. Meaning */}
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor="jodoshi-meaning-input"
+                                className="text-xs font-bold text-[#1F1B18] flex items-center justify-between"
+                              >
+                                <span>① 文脈での意味</span>
+                                {writtenGrade && (
+                                  <span
+                                    className={`text-[11px] font-bold ${
+                                      writtenGrade.meaningOk ? 'text-[#2F5D46]' : 'text-[#B83B2A]'
+                                    }`}
+                                  >
+                                    {writtenGrade.meaningOk ? '○ 正解' : '✕ 不正解'}
+                                  </span>
+                                )}
+                              </label>
+                              <input
+                                ref={meaningInputRef}
+                                id="jodoshi-meaning-input"
+                                type="text"
+                                disabled={Boolean(writtenGrade)}
+                                value={meaningInput}
+                                onChange={e => setMeaningInput(e.target.value)}
+                                onKeyDown={e => {
+                                  if (e.key === 'Enter' && !writtenGrade) {
+                                    e.preventDefault();
+                                    baseFormInputRef.current?.focus();
+                                  }
+                                }}
+                                placeholder="例：自発、受身、打消、推量"
+                                className={`w-full min-h-[44px] px-3 py-2 rounded-xl border text-sm font-medium outline-none transition-colors ${
+                                  writtenGrade
+                                    ? writtenGrade.meaningOk
+                                      ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F]'
+                                      : 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]'
+                                    : 'bg-[#FCF9F2] border-[#CFC5B0] focus:border-[#1E3F5A]'
+                                }`}
+                              />
+                              {writtenGrade && !writtenGrade.meaningOk && (
+                                <div className="text-[11px] font-bold text-[#2F5D46]">
+                                  正解：{currentWrittenItem.example.contextMeaning}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* 2. Base Form */}
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor="jodoshi-base-input"
+                                className="text-xs font-bold text-[#1F1B18] flex items-center justify-between"
+                              >
+                                <span>② 基本形（終止形）</span>
+                                {writtenGrade && (
+                                  <span
+                                    className={`text-[11px] font-bold ${
+                                      writtenGrade.baseFormOk ? 'text-[#2F5D46]' : 'text-[#B83B2A]'
+                                    }`}
+                                  >
+                                    {writtenGrade.baseFormOk ? '○ 正解' : '✕ 不正解'}
+                                  </span>
+                                )}
+                              </label>
+                              <input
+                                ref={baseFormInputRef}
+                                id="jodoshi-base-input"
+                                type="text"
+                                disabled={Boolean(writtenGrade)}
+                                value={baseFormInput}
+                                onChange={e => setBaseFormInput(e.target.value)}
+                                onKeyDown={e => {
+                                  if (e.key === 'Enter' && !writtenGrade) {
+                                    e.preventDefault();
+                                    conjFormInputRef.current?.focus();
+                                  }
+                                }}
+                                placeholder="例：る、ず、む、けり"
+                                className={`w-full min-h-[44px] px-3 py-2 rounded-xl border text-sm font-mincho font-bold outline-none transition-colors ${
+                                  writtenGrade
+                                    ? writtenGrade.baseFormOk
+                                      ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F]'
+                                      : 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]'
+                                    : 'bg-[#FCF9F2] border-[#CFC5B0] focus:border-[#1E3F5A]'
+                                }`}
+                              />
+                              {writtenGrade && !writtenGrade.baseFormOk && (
+                                <div className="text-[11px] font-bold text-[#2F5D46]">
+                                  正解：{currentWrittenItem.entry.word}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* 3. Conjugation Form */}
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor="jodoshi-conj-input"
+                                className="text-xs font-bold text-[#1F1B18] flex items-center justify-between"
+                              >
+                                <span>③ 活用形</span>
+                                {writtenGrade && (
+                                  <span
+                                    className={`text-[11px] font-bold ${
+                                      writtenGrade.conjugationFormOk
+                                        ? 'text-[#2F5D46]'
+                                        : 'text-[#B83B2A]'
+                                    }`}
+                                  >
+                                    {writtenGrade.conjugationFormOk ? '○ 正解' : '✕ 不正解'}
+                                  </span>
+                                )}
+                              </label>
+                              <input
+                                ref={conjFormInputRef}
+                                id="jodoshi-conj-input"
+                                type="text"
+                                disabled={Boolean(writtenGrade)}
+                                value={conjugationFormInput}
+                                onChange={e => setConjugationFormInput(e.target.value)}
+                                placeholder="例：未然形、連用形、連体形"
+                                className={`w-full min-h-[44px] px-3 py-2 rounded-xl border text-sm font-medium outline-none transition-colors ${
+                                  writtenGrade
+                                    ? writtenGrade.conjugationFormOk
+                                      ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F]'
+                                      : 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]'
+                                    : 'bg-[#FCF9F2] border-[#CFC5B0] focus:border-[#1E3F5A]'
+                                }`}
+                              />
+                              {writtenGrade && !writtenGrade.conjugationFormOk && (
+                                <div className="text-[11px] font-bold text-[#2F5D46]">
+                                  正解：{currentWrittenItem.example.conjugationForm}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {!writtenGrade && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                              <span className="text-[11px] text-[#6B635B]">
+                                ※ 活用形は「未然形」でも「未然」でも正解になります
+                              </span>
+                              <button
+                                type="submit"
+                                disabled={
+                                  !meaningInput.trim() ||
+                                  !baseFormInput.trim() ||
+                                  !conjugationFormInput.trim()
+                                }
+                                className="min-h-[44px] px-6 py-2 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-45 text-[#FCF9F2] text-sm font-bold cursor-pointer shadow-xs"
+                              >
+                                解答・採点する
+                              </button>
+                            </div>
+                          )}
+                        </form>
+
+                        {/* Graded Result & Grammar Explanation */}
+                        {writtenGrade && (
+                          <div className="space-y-3 pt-2 border-t border-[#E5DEC9] animate-tanzaku-unfold">
+                            <div
+                              className={`p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${
+                                writtenGrade.allOk
+                                  ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F]'
+                                  : 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 font-bold text-sm">
+                                {writtenGrade.allOk ? (
+                                  <CheckCircle className="w-5 h-5 text-[#2F5D46]" />
+                                ) : (
+                                  <XCircle className="w-5 h-5 text-[#B83B2A]" />
+                                )}
+                                <span>
+                                  {writtenGrade.allOk
+                                    ? '見事！3項目すべて正解です'
+                                    : '模範解答を確認して定着させましょう'}
+                                </span>
+                              </div>
+                              <div className="text-xs font-mono font-bold">
+                                模範：{currentWrittenItem.example.contextMeaning} ／{' '}
+                                {currentWrittenItem.entry.word} ／{' '}
+                                {currentWrittenItem.example.conjugationForm}
+                              </div>
+                            </div>
+
+                            <div className="p-3.5 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] text-xs space-y-2">
+                              <div className="text-[#1F1B18] font-medium">
+                                <strong>現代語訳：</strong>
+                                {currentWrittenItem.example.translation}
+                              </div>
+                              <div className="flex items-start gap-2 text-[#5C4218] dark:text-[#F0CA7A]">
+                                <Lightbulb className="w-4 h-4 text-[#B46914] shrink-0 mt-0.5" />
+                                <div className="space-y-1">
+                                  <p className="leading-relaxed">
+                                    <strong>文法解説：</strong>
+                                    {currentWrittenItem.example.grammarNote}
+                                  </p>
+                                  <p className="text-[11px] opacity-90">
+                                    <strong>覚え方：</strong>
+                                    {currentWrittenItem.entry.mnemonic}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedVerb(currentWrittenItem.entry)}
+                                className="min-h-[42px] px-3.5 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-semibold cursor-pointer"
+                              >
+                                「{currentWrittenItem.entry.word}」全活用（未然→命令）を見る
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleNextQuestion}
+                                className="min-h-[44px] px-6 rounded-xl bg-[#1F1B18] hover:bg-[#332C27] text-[#FCF9F2] text-xs sm:text-sm font-bold cursor-pointer"
+                              >
+                                {quizIndex + 1 >= writtenDeck.length ? '結果を見る →' : '次の問題へ →'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    /* Active 4-Choice Quiz Question */
+                    currentQuestion && (
+                      <div className="space-y-4 w-full">
+                        <div className="flex items-center justify-between text-xs px-1">
+                          <div className="flex items-center gap-2 font-mono tabular-nums">
+                            <span className="px-2.5 py-1 rounded-lg bg-[#FCF9F2] border border-[#DDD4C0]">
+                              {quizIndex + 1} / {quizDeck.length} 問
+                            </span>
+                            <span className="font-semibold text-[#2F5D46]">正解 {correctCount}</span>
+                            {combo >= 2 && (
+                              <span className="px-2 py-0.5 rounded-lg bg-[#B83B2A] text-[#FCF9F2] font-bold flex items-center gap-1">
+                                <Flame className="w-3.5 h-3.5" />
+                                <span>{combo}連勝</span>
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="wa-card rounded-2xl p-5 sm:p-7 space-y-4">
+                          <div className="flex items-center justify-between text-xs text-[#6B635B]">
+                            <span className="px-2 py-0.5 rounded bg-[#EAE2D0] text-[#1F1B18] font-bold">
+                              {currentQuestion.promptBadge}
+                            </span>
+                          </div>
+
+                          <div className="text-center space-y-2 py-2">
+                            {dojoMode === 'identification' ? (
+                              <div className="p-4 sm:p-5 rounded-xl bg-[#F5F0E6] border border-[#D4CBB8] font-mincho text-lg sm:text-2xl font-bold leading-relaxed text-[#1F1B18]">
+                                {currentQuestion.underlineText ? (
+                                  <UnderlinedSentence
+                                    sentence={currentQuestion.promptTitle}
+                                    underlineText={currentQuestion.underlineText}
+                                    underlineIndex={currentQuestion.underlineIndex}
+                                  />
+                                ) : (
+                                  currentQuestion.promptTitle
+                                )}
+                              </div>
+                            ) : (
+                              <div className="flex justify-center">
+                                <span className="wa-vertical-rl font-mincho text-4xl sm:text-5xl font-bold text-[#1F1B18] tracking-widest py-1">
+                                  {currentQuestion.promptTitle}
+                                </span>
+                              </div>
+                            )}
+                            {currentQuestion.promptSub && (
+                              <div className="text-xs sm:text-sm font-semibold text-[#5C544B]">
+                                {currentQuestion.promptSub}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {currentQuestion.choices.map((choice, cIdx) => {
+                              const revealed = pickedChoice !== null;
+                              const isPicked = pickedChoice === cIdx;
+                              let cls =
+                                'bg-[#FCF9F2] border-[#DDD4C0] hover:border-[#1E3F5A] text-[#1F1B18]';
+                              if (revealed) {
+                                if (choice.isCorrect) {
+                                  cls = 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F] font-bold';
+                                } else if (isPicked) {
+                                  cls = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
+                                } else {
+                                  cls = 'bg-[#F5F0E6] border-[#E5DEC9] opacity-60';
+                                }
+                              }
+
+                              return (
+                                <button
+                                  key={cIdx}
+                                  type="button"
+                                  disabled={revealed}
+                                  onClick={() => handleSelectChoice(cIdx)}
+                                  className={`min-h-[58px] p-3.5 rounded-xl border text-left text-xs sm:text-sm leading-relaxed transition-all cursor-pointer flex items-start justify-between gap-2 ${cls}`}
+                                >
+                                  <div className="space-y-0.5 whitespace-pre-line">
+                                    <div>
+                                      <span className="font-mono text-[10px] opacity-65 mr-1.5">
+                                        {cIdx + 1}.
+                                      </span>
+                                      <span>{choice.label}</span>
+                                    </div>
+                                    {choice.sub && (
+                                      <div className="text-[10px] text-[#6B635B]">{choice.sub}</div>
+                                    )}
+                                  </div>
+                                  {revealed && choice.isCorrect && (
+                                    <CheckCircle className="w-4 h-4 text-[#2F5D46] shrink-0 mt-0.5" />
+                                  )}
+                                  {revealed && !choice.isCorrect && isPicked && (
+                                    <XCircle className="w-4 h-4 text-[#B83B2A] shrink-0 mt-0.5" />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {pickedChoice !== null && (
+                            <div className="space-y-3 pt-2 animate-tanzaku-unfold">
+                              <div className="p-3.5 rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#E5DEC9] text-xs space-y-2">
+                                <div className="flex items-start gap-2">
+                                  <Lightbulb className="w-4 h-4 text-[#B46914] shrink-0 mt-0.5" />
+                                  <div className="space-y-1 text-[#5C4218] dark:text-[#F0CA7A]">
+                                    <p className="leading-relaxed">{currentQuestion.explanation}</p>
+                                    <p className="text-[11px] opacity-90">
+                                      <strong>識別：</strong>
+                                      {currentQuestion.entry.identificationTip}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                {currentQuestion.visualConjugationPreview &&
+                                  currentQuestion.visualConjugationPreview.includes('/') && (
+                                    <div className="flex items-center gap-3 pt-1">
+                                      <span className="text-[11px] font-bold text-[#6B635B]">
+                                        縦書き表での配置：
+                                      </span>
+                                      <div className="w-16 h-14 border border-[#CFC5B0] rounded-lg bg-[#FCF9F2] p-1">
+                                        <VerticalConjugationCell
+                                          value={currentQuestion.visualConjugationPreview}
+                                          compact
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedVerb(currentQuestion.entry)}
+                                  className="min-h-[42px] px-3.5 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-semibold cursor-pointer"
+                                >
+                                  「{currentQuestion.entry.word}」全活用（未然→命令）を見る
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={handleNextQuestion}
+                                  className="min-h-[44px] px-6 rounded-xl bg-[#1F1B18] hover:bg-[#332C27] text-[#FCF9F2] text-xs sm:text-sm font-bold cursor-pointer"
+                                >
+                                  {quizIndex + 1 >= quizDeck.length ? '結果を見る →' : '次の問題へ →'}
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  )}
                   </div>
                 </div>
-              )
+              </div>
             )}
-          </div>
+          </>
         )}
       </main>
 

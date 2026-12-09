@@ -611,10 +611,18 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
       </header>
 
       {/* Main Single-Viewport Stage (Zero Outer Scrolling) */}
-      <main className="flex-1 min-h-0 flex items-center justify-center px-3 py-2 sm:px-6 sm:py-3 max-w-5xl mx-auto w-full relative z-10 overflow-hidden">
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-5 md:gap-7 w-full max-w-4xl max-h-full">
+      <main className="flex-1 min-h-0 flex items-center justify-center px-3 py-2 sm:px-6 sm:py-3 max-w-6xl mx-auto w-full relative z-10 overflow-hidden">
+        <div
+          className={`flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-5 md:gap-7 w-full ${
+            hasRelated ? 'max-w-5xl' : 'max-w-4xl'
+          } max-h-full`}
+        >
           {/* Central Area */}
-          <div className={`flex-1 flex flex-col items-center justify-center min-w-0 w-full ${hasRelated ? 'max-w-3xl' : 'max-w-2xl'}`}>
+          <div
+            className={`flex-1 flex flex-col items-center justify-center min-w-0 w-full ${
+              hasRelated ? 'max-w-4xl' : 'max-w-2xl'
+            }`}
+          >
             {/* Compact 1/100s Digital Urushi Timepiece + Real-time Countdown Bar */}
             <div className="flex flex-col items-center mb-2 sm:mb-2.5 shrink-0">
               <div className="relative inline-flex items-center justify-center font-7seg select-none px-5 py-1.5 sm:px-7 sm:py-2 rounded-xl urushi-surface border border-[#2F2824] shadow-md">

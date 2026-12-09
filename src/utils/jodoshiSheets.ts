@@ -486,8 +486,18 @@ export function saveConfiguredJodoshiSheetUrl(url: string): void {
 export function getJodoshiGasUrl(): string {
   try {
     const saved = localStorage.getItem(JODOSHI_GAS_URL_KEY);
-    if (saved && isValidGasWebAppUrl(saved)) {
-      return saved.trim();
+    if (saved) {
+      const trimmed = saved.trim();
+      if (
+        trimmed ===
+        'https://script.google.com/macros/s/AKfycbyp5wIpqC5YEfiXlfVGI4jECYfAGf1HtLa5cA-ExXu4jYs_l2bQvkeucOwFyGfqJj1A/exec'
+      ) {
+        localStorage.removeItem(JODOSHI_GAS_URL_KEY);
+        return '';
+      }
+      if (isValidGasWebAppUrl(trimmed)) {
+        return trimmed;
+      }
     }
   } catch {
     // ignore

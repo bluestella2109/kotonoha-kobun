@@ -33,17 +33,20 @@ import { UmeBlossomSvg } from './JapaneseDecorations';
 import { DojoMode } from './PracticeDojoScreen';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { WordSetQuickBar } from './WordSetQuickBar';
-import { SavedWordSet } from '../utils/wordSets';
+import { SavedWordSet, formatCompactWordIds } from '../utils/wordSets';
 import { JODOSHI_ENTRIES, JodoshiEntry } from '../data/jodoshiData';
 
 interface StudyConsolePageProps {
   settings: TimerSettings;
   words: WordItem[];
   activeWordSetId?: string | null;
+  customSessionWordIds?: number[] | null;
+  onClearCustomSelection?: () => void;
   onApplyWordSet?: (set: SavedWordSet, target?: 'apply_only' | 'timer' | 'test' | 'dojo') => void;
   onBackToHome: () => void;
   onStart: () => void;
   onOpenTest: () => void;
+  onOpenJodoshiTest?: () => void;
   onStartExamTimer: () => void;
   onStartTodayReview10: (target?: 'timer' | DojoMode) => void;
   onStartDojo: (mode: DojoMode) => void;
@@ -64,10 +67,13 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   settings,
   words,
   activeWordSetId = null,
+  customSessionWordIds = null,
+  onClearCustomSelection,
   onApplyWordSet,
   onBackToHome,
   onStart,
   onOpenTest,
+  onOpenJodoshiTest,
   onStartExamTimer,
   onStartTodayReview10,
   onStartDojo,
@@ -177,7 +183,16 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
     };
   }, [rangeStartInput, rangeEndInput, maxAllowedId]);
 
+  const isCustomSparseSelection = Boolean(customSessionWordIds && customSessionWordIds.length > 0);
+  const customIdSet = useMemo(
+    () => (customSessionWordIds && customSessionWordIds.length > 0 ? new Set(customSessionWordIds) : null),
+    [customSessionWordIds]
+  );
+
   const matchedWordsInRange = useMemo(() => {
+    if (customIdSet) {
+      return words.filter(w => customIdSet.has(w.id)).length;
+    }
     if (
       !rangeValidation.isValid ||
       rangeValidation.startNum === undefined ||
@@ -188,7 +203,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
     return words.filter(
       w => w.id >= rangeValidation.startNum! && w.id <= rangeValidation.endNum!
     ).length;
-  }, [words, rangeValidation]);
+  }, [words, rangeValidation, customIdSet]);
 
   const totalSec = matchedWordsInRange * (settings.intervalSeconds + settings.cooldownSeconds);
   const estMin = Math.floor(totalSec / 60);
@@ -198,6 +213,9 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
 
   const totalBoldWords = useMemo(() => words.filter(hasBoldMeaning).length, [words]);
   const rangedBoldWords = useMemo(() => {
+    if (customIdSet) {
+      return words.filter(w => customIdSet.has(w.id) && hasBoldMeaning(w)).length;
+    }
     if (
       !rangeValidation.isValid ||
       rangeValidation.startNum === undefined ||
@@ -211,7 +229,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
         w.id <= rangeValidation.endNum! &&
         hasBoldMeaning(w)
     ).length;
-  }, [words, rangeValidation]);
+  }, [words, rangeValidation, customIdSet]);
 
   const dueCount = useMemo(() => {
     const summary = getForgettingCurveSummary({
@@ -322,7 +340,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   const canStartStudy =
     studySubject === 'jodoshi'
       ? filteredJodoshi.length > 0 && Boolean(onStartJodoshiTimer)
-      : rangeValidation.isValid && matchedWordsInRange > 0;
+      : (isCustomSparseSelection || rangeValidation.isValid) && matchedWordsInRange > 0;
 
   return (
     <div className="min-h-screen washi-canvas text-[#1F1B18] flex flex-col select-none relative z-10">
@@ -861,6 +879,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                       allWords={words}
                       currentRangeStart={settings.rangeStart}
                       currentRangeEnd={settings.rangeEnd}
+                      customSessionWordIds={customSessionWordIds}
                       activeWordSetId={activeWordSetId}
                       onApplyWordSet={onApplyWordSet}
                       allowCreate
@@ -869,14 +888,36 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     />
                   )}
 
+                  {isCustomSparseSelection && customSessionWordIds && (
+                    <div className="p-3 rounded-xl bg-[#F0F4F8] border border-[#1E3F5A]/45 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold text-[#1E3F5A]">
+                          飛び番・指定単語セットを適用中（{matchedWordsInRange}語）
+                        </div>
+                        <div className="text-[11px] font-mono tabular-nums text-[#1F1B18] mt-0.5 break-words">
+                          {formatCompactWordIds(customSessionWordIds)} · 約{estMin}分{estSec}秒
+                        </div>
+                      </div>
+                      {onClearCustomSelection && (
+                        <button
+                          type="button"
+                          onClick={onClearCustomSelection}
+                          className="min-h-[30px] px-2.5 py-1 rounded-lg border border-[#1E3F5A]/40 bg-[#FCF9F2] hover:bg-[#E2EAF2] text-[11px] font-semibold text-[#1E3F5A] shrink-0 cursor-pointer"
+                        >
+                          通常範囲へ
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {/* Direct Number Input Bar */}
                   <div className="pb-4 border-b border-[#E5DEC9] space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="text-xs font-mincho font-semibold text-[#5C544B]">
-                        出題範囲（番号直接入力）
+                        {isCustomSparseSelection ? '連続範囲の指定（上書き用）' : '出題範囲（番号直接入力）'}
                       </div>
                       <div className="text-xs font-mono tabular-nums text-[#5C544B]">
-                        {rangeValidation.isValid
+                        {isCustomSparseSelection || rangeValidation.isValid
                           ? `${matchedWordsInRange}語 · 約${estMin}分${estSec}秒`
                           : '入力要確認'}
                       </div>
@@ -1115,15 +1156,29 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                 </button>
               )}
 
-              {studySubject === 'jodoshi' && onOpenJodoshi && (
-                <button
-                  type="button"
-                  onClick={onOpenJodoshi}
-                  className="w-full min-h-[44px] py-2 px-3 rounded-xl border border-[#9E5B63]/45 bg-[#FDF2F0] hover:bg-[#FCE6E2] text-[#7A3540] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <ScrollText className="w-4 h-4 shrink-0" />
-                  <span>助動詞 縦書き活用表・例文記述道場へ</span>
-                </button>
+              {studySubject === 'jodoshi' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {onOpenJodoshi && (
+                    <button
+                      type="button"
+                      onClick={onOpenJodoshi}
+                      className="min-h-[44px] py-2 px-3 rounded-xl border border-[#9E5B63]/45 bg-[#FDF2F0] hover:bg-[#FCE6E2] text-[#7A3540] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <ScrollText className="w-4 h-4 shrink-0" />
+                      <span>助動詞 活用表・道場へ</span>
+                    </button>
+                  )}
+                  {onOpenJodoshiTest && (
+                    <button
+                      type="button"
+                      onClick={onOpenJodoshiTest}
+                      className="min-h-[44px] py-2 px-3 rounded-xl border border-[#1E3F5A]/45 bg-[#F0F4F8] hover:bg-[#E2EAF2] text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <FileCheck2 className="w-4 h-4 shrink-0" />
+                      <span>助動詞 本格確認テスト</span>
+                    </button>
+                  )}
+                </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

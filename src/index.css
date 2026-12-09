@@ -811,7 +811,7 @@ html.dark select {
 .wa-jodoshi-split-grid {
   direction: ltr;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0.95rem, auto) minmax(0.95rem, auto);
 }
 
 .wa-jodoshi-sticky-col {

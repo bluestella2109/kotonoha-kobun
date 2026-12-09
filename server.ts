@@ -78,8 +78,10 @@ app.get('/api/sheet', async (req, res) => {
 });
 
 const GAS_CONFIG_PATH = path.join(DATA_DIR, 'gas_config.json');
-const DEFAULT_GAS_WEBAPP_URL =
+const LEGACY_DEFAULT_GAS_WEBAPP_URL =
   'https://script.google.com/macros/s/AKfycbyp5wIpqC5YEfiXlfVGI4jECYfAGf1HtLa5cA-ExXu4jYs_l2bQvkeucOwFyGfqJj1A/exec';
+const DEFAULT_GAS_WEBAPP_URL =
+  'https://script.google.com/macros/s/AKfycby-J9R3252Ia2G8LkiXhIy20gmQqsSWt2RVazNRM8eHUSrlrPaEjBsLqYDQLJmVj6ZkIw/exec';
 
 function isValidGasUrl(url: string): boolean {
   const t = (url || '').trim();
@@ -90,17 +92,20 @@ function isValidGasUrl(url: string): boolean {
 }
 
 function readStoredGasUrl(): string {
-  const envUrl = (process.env.GAS_WEBAPP_URL || '').trim();
-  if (envUrl && isValidGasUrl(envUrl)) return envUrl;
   try {
     if (fs.existsSync(GAS_CONFIG_PATH)) {
       const parsed = JSON.parse(fs.readFileSync(GAS_CONFIG_PATH, 'utf-8')) as { gasUrl?: string };
-      if (parsed.gasUrl && isValidGasUrl(parsed.gasUrl)) {
-        return parsed.gasUrl.trim();
+      const stored = (parsed.gasUrl || '').trim();
+      if (stored && stored !== LEGACY_DEFAULT_GAS_WEBAPP_URL && isValidGasUrl(stored)) {
+        return stored;
       }
     }
   } catch {
     // ignore
+  }
+  const envUrl = (process.env.GAS_WEBAPP_URL || '').trim();
+  if (envUrl && envUrl !== LEGACY_DEFAULT_GAS_WEBAPP_URL && isValidGasUrl(envUrl)) {
+    return envUrl;
   }
   return DEFAULT_GAS_WEBAPP_URL;
 }

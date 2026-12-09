@@ -169,6 +169,7 @@ export default function App() {
   });
 
   const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'test' | 'analytics' | 'jodoshi' | 'editor'>('home');
+  const [seriousTestInitialSubject, setSeriousTestInitialSubject] = useState<'words' | 'jodoshi'>('words');
   const [dojoMode, setDojoMode] = useState<DojoMode>('select');
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
   const [activeWordSetId, setActiveWordSetId] = useState<string | null>(null);
@@ -1244,6 +1245,7 @@ export default function App() {
         setTimerJodoshiLabel('');
         setView('timer');
       } else if (target === 'test') {
+        setSeriousTestInitialSubject('words');
         setView('test');
       } else if (target === 'dojo') {
         setDojoMode('select');
@@ -1259,7 +1261,7 @@ export default function App() {
   const handleStart = useCallback(() => {
     setTimerJodoshiEntries(null);
     setTimerJodoshiLabel('');
-    if (activeWordSetId && customSessionWordIds && customSessionWordIds.length > 0) {
+    if (customSessionWordIds && customSessionWordIds.length > 0) {
       setTimerBoldOnly(false);
       setView('timer');
       return;
@@ -1271,7 +1273,7 @@ export default function App() {
     setCustomSessionWordIds(null);
     setTimerBoldOnly(false);
     setView('timer');
-  }, [activeWordSetId, customSessionWordIds, masterWords, settings.rangeStart, settings.rangeEnd]);
+  }, [customSessionWordIds, masterWords, settings.rangeStart, settings.rangeEnd]);
 
   const handleStartJodoshiTimer = useCallback(
     (entries: JodoshiEntry[], label: string) => {
@@ -1294,8 +1296,14 @@ export default function App() {
     setActiveWordSetId(null);
     setTimerJodoshiEntries(null);
     setTimerJodoshiLabel('');
+    const customSet =
+      customSessionWordIds && customSessionWordIds.length > 0
+        ? new Set(customSessionWordIds)
+        : null;
     const rangedBold = masterWords.filter(
-      w => w.id >= settings.rangeStart && w.id <= settings.rangeEnd && hasBoldMeaning(w)
+      w =>
+        (customSet ? customSet.has(w.id) : w.id >= settings.rangeStart && w.id <= settings.rangeEnd) &&
+        hasBoldMeaning(w)
     );
     const boldPool =
       rangedBold.length > 0 ? rangedBold : masterWords.filter(w => hasBoldMeaning(w));
@@ -1307,7 +1315,7 @@ export default function App() {
     setCustomSessionWordIds(boldPool.map(w => w.id));
     setTimerBoldOnly(true);
     setView('timer');
-  }, [masterWords, settings.rangeStart, settings.rangeEnd]);
+  }, [customSessionWordIds, masterWords, settings.rangeStart, settings.rangeEnd]);
 
   const handleStartTodayReview10 = useCallback(
     (target: 'timer' | DojoMode = 'timer') => {
@@ -1445,7 +1453,10 @@ export default function App() {
           activeWordSetId={activeWordSetId}
           onApplyWordSet={handleApplyWordSet}
           onOpenConsole={() => setView('console')}
-          onOpenTest={() => setView('test')}
+          onOpenTest={() => {
+            setSeriousTestInitialSubject('words');
+            setView('test');
+          }}
           onOpenAnalytics={() => setView('analytics')}
           onStartDojo={handleStartDojo}
           onStartExamTimer={handleStartExamTimer}
@@ -1469,10 +1480,22 @@ export default function App() {
           words={masterWords}
           jodoshiEntries={masterJodoshi}
           activeWordSetId={activeWordSetId}
+          customSessionWordIds={customSessionWordIds}
+          onClearCustomSelection={() => {
+            setActiveWordSetId(null);
+            setCustomSessionWordIds(null);
+          }}
           onApplyWordSet={handleApplyWordSet}
           onBackToHome={() => setView('home')}
           onStart={handleStart}
-          onOpenTest={() => setView('test')}
+          onOpenTest={() => {
+            setSeriousTestInitialSubject('words');
+            setView('test');
+          }}
+          onOpenJodoshiTest={() => {
+            setSeriousTestInitialSubject('jodoshi');
+            setView('test');
+          }}
           onStartExamTimer={handleStartExamTimer}
           onStartTodayReview10={handleStartTodayReview10}
           onStartDojo={handleStartDojo}
@@ -1493,6 +1516,9 @@ export default function App() {
         <SeriousTestScreen
           words={masterWords}
           settings={settings}
+          jodoshiEntries={masterJodoshi}
+          initialSubject={seriousTestInitialSubject}
+          customSessionWordIds={customSessionWordIds}
           activeWordSetId={activeWordSetId}
           onApplyWordSet={handleApplyWordSet}
           onExit={handleExit}
@@ -1550,6 +1576,10 @@ export default function App() {
           onBackToHome={() => setView('home')}
           onOpenWordbook={handleOpenWordbook}
           onStartJodoshiTimer={handleStartJodoshiTimer}
+          onOpenSeriousTest={() => {
+            setSeriousTestInitialSubject('jodoshi');
+            setView('test');
+          }}
           isSyncingJodoshi={isSyncingJodoshi}
           onSyncJodoshi={() => handleSyncJodoshi(true)}
         />

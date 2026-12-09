@@ -12,8 +12,10 @@ import {
 import { setCachedKobunWords, generateCsvString, setLatestRawCsvText } from './csv';
 
 const GAS_URL_STORAGE_KEY = 'kobuntimer_gas_webapp_url_v1';
-export const DEFAULT_GAS_WEBAPP_URL =
+const LEGACY_DEFAULT_GAS_WEBAPP_URL =
   'https://script.google.com/macros/s/AKfycbyp5wIpqC5YEfiXlfVGI4jECYfAGf1HtLa5cA-ExXu4jYs_l2bQvkeucOwFyGfqJj1A/exec';
+export const DEFAULT_GAS_WEBAPP_URL =
+  'https://script.google.com/macros/s/AKfycby-J9R3252Ia2G8LkiXhIy20gmQqsSWt2RVazNRM8eHUSrlrPaEjBsLqYDQLJmVj6ZkIw/exec';
 
 export function isValidGasWebAppUrl(url: string): boolean {
   const trimmed = (url || '').trim();
@@ -27,9 +29,15 @@ export function getGasWebAppUrl(): string {
   try {
     const saved = localStorage.getItem(GAS_URL_STORAGE_KEY);
     if (saved !== null) {
-      if (saved === '') return DEFAULT_GAS_WEBAPP_URL;
-      if (isValidGasWebAppUrl(saved)) {
-        return saved.trim();
+      const trimmed = saved.trim();
+      if (trimmed === '' || trimmed === LEGACY_DEFAULT_GAS_WEBAPP_URL) {
+        if (trimmed === LEGACY_DEFAULT_GAS_WEBAPP_URL) {
+          localStorage.setItem(GAS_URL_STORAGE_KEY, DEFAULT_GAS_WEBAPP_URL);
+        }
+        return DEFAULT_GAS_WEBAPP_URL;
+      }
+      if (isValidGasWebAppUrl(trimmed)) {
+        return trimmed;
       }
     }
   } catch {
@@ -57,7 +65,7 @@ export async function fetchServerGasUrl(): Promise<string> {
     if (!res.ok) return DEFAULT_GAS_WEBAPP_URL;
     const data = (await res.json()) as { gasUrl?: string };
     const url = (data.gasUrl || '').trim();
-    if (url && isValidGasWebAppUrl(url)) {
+    if (url && url !== LEGACY_DEFAULT_GAS_WEBAPP_URL && isValidGasWebAppUrl(url)) {
       saveGasWebAppUrl(url);
       return url;
     }
