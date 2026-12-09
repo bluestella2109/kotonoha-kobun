@@ -53,6 +53,7 @@ import {
   SoySauceDishSvg,
   YunomiTeaCupSvg,
   SushiChefIllustration,
+  SushidaFeverBackdrop,
 } from './SushidaArtwork';
 import {
   SushidaKeyboard,
@@ -260,6 +261,12 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
   const [manualHintRevealed, setManualHintRevealed] = useState(false);
   const [showMissedModal, setShowMissedModal] = useState(false);
   const [stamp, setStamp] = useState<StampCelebrationData | null>(null);
+  const [feverCutin, setFeverCutin] = useState<{
+    id: number;
+    title: string;
+    subtitle: string;
+    tier: 'fever' | 'super';
+  } | null>(null);
   const [bestRecord, setBestRecord] = useState(() => {
     const s = getGamificationStats();
     return { plates: s.bestSushidaPlates, profit: s.bestSushidaProfit };
@@ -367,10 +374,33 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
   const triggerSmallConfetti = useCallback((big = false) => {
     try {
       confetti({
-        particleCount: big ? 95 : 32,
-        spread: big ? 84 : 55,
+        particleCount: big ? 95 : 34,
+        spread: big ? 84 : 58,
         origin: { y: 0.55 },
-        colors: ['#B83B2A', '#EAB308', '#2F5D46', '#1E3F5A', '#FB923C'],
+        colors: ['#FDE047', '#F59E0B', '#F472B6', '#FDA4AF', '#B83B2A'],
+      });
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const triggerFeverSideShower = useCallback((isSuper = false) => {
+    try {
+      const colors = ['#FDE047', '#F59E0B', '#FEF08A', '#F9A8D4', '#FB7185'];
+      const count = isSuper ? 44 : 28;
+      confetti({
+        particleCount: count,
+        angle: 58,
+        spread: 62,
+        origin: { x: 0.08, y: 0.65 },
+        colors,
+      });
+      confetti({
+        particleCount: count,
+        angle: 122,
+        spread: 62,
+        origin: { x: 0.92, y: 0.65 },
+        colors,
       });
     } catch {
       // ignore
@@ -381,6 +411,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     (finalEaten: PlateOrder[], finalBestCombo: number) => {
       stopSushiBgm();
       setShowMissedModal(false);
+      setFeverCutin(null);
       setPhase('ROUND_SUMMARY');
       const finalEarned = finalEaten.length * YEN_PER_PLATE;
       const finalNet = finalEarned - ENTRY_FEE_YEN;
@@ -460,6 +491,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     setPlateResolution(null);
     setManualHintRevealed(false);
     setShowMissedModal(false);
+    setFeverCutin(null);
     setPlateElapsedMs(0);
     lastUrgentTickSecRef.current = -1;
     resolvingRef.current = false;
@@ -534,14 +566,27 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
       );
 
       if (nextEaten.length === 31) {
-        triggerSmallConfetti(true);
+        triggerFeverSideShower(true);
         setStamp({
           id: Date.now(),
           sealText: '黒字',
           label: '31皿達成！ここからお得！',
           tone: 'gold',
         });
-      } else if (isGoldPlate || (nextCombo > 0 && nextCombo % 5 === 0)) {
+      } else if (nextCombo > 0 && nextCombo % 5 === 0) {
+        const isSuper = nextCombo >= 10;
+        triggerFeverSideShower(isSuper);
+        const cutinId = Date.now();
+        setFeverCutin({
+          id: cutinId,
+          title: isSuper ? `神業 ${nextCombo}連続コンボ！` : `${nextCombo}連続フィーバー突入！`,
+          subtitle: isSuper ? '金箔・花吹雪 乱舞中！' : '桜と金箔が舞い踊る！',
+          tier: isSuper ? 'super' : 'fever',
+        });
+        window.setTimeout(() => {
+          setFeverCutin(prev => (prev?.id === cutinId ? null : prev));
+        }, 1900);
+      } else if (isGoldPlate) {
         triggerSmallConfetti(false);
       }
 
@@ -555,7 +600,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
         advanceToPlate(plateIndex + 1, orders, nextEaten, nextBestCombo);
       }, 340);
     },
-    [combo, muted, settings.soundVolume, spawnCoin, triggerSmallConfetti, advanceToPlate, plateIndex, orders]
+    [combo, muted, settings.soundVolume, spawnCoin, triggerSmallConfetti, triggerFeverSideShower, advanceToPlate, plateIndex, orders]
   );
 
   const handlePlateMissed = useCallback(
@@ -1119,6 +1164,34 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
   return (
     <div className="w-full max-w-4xl h-full max-h-full flex flex-col justify-center animate-wa-rise">
+      {/* 全画面フィーバー演出（5コンボ以上で桜の花びら＆金箔が画面全体に舞う） */}
+      <SushidaFeverBackdrop active={phase === 'PLAYING'} combo={combo} />
+
+      {/* コンボ節目フィーバー・カットインバナー */}
+      {feverCutin && phase === 'PLAYING' && (
+        <div
+          key={feverCutin.id}
+          aria-hidden="true"
+          className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none animate-sushi-fever-cutin"
+        >
+          <div
+            className={`px-5 py-1.5 rounded-full border-2 shadow-2xl flex items-center gap-2.5 whitespace-nowrap ${
+              feverCutin.tier === 'super'
+                ? 'bg-gradient-to-r from-[#7C1D24] via-[#B45309] to-[#7C1D24] border-[#FEF08A] text-[#FEF9C3]'
+                : 'bg-gradient-to-r from-[#9D174D] via-[#B83B2A] to-[#B45309] border-[#FDE68A] text-[#FFFDF5]'
+            }`}
+          >
+            <Flame className="w-4 h-4 text-[#FDE047] fill-current shrink-0" />
+            <span className="font-mincho text-sm sm:text-base font-black tracking-wide">
+              {feverCutin.title}
+            </span>
+            <span className="hidden sm:inline text-xs font-bold text-[#FEF08A]">
+              {feverCutin.subtitle}
+            </span>
+          </div>
+        </div>
+      )}
+
       <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
 
       {/* Outer Authentic Wooden Sushida Cabinet */}

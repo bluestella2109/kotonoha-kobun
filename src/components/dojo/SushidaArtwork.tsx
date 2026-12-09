@@ -519,3 +519,143 @@ export const SushiChefIllustration: React.FC<SushiChefIllustrationProps> = ({
     </svg>
   );
 };
+
+interface FeverParticle {
+  id: number;
+  kind: 'petal' | 'gold';
+  leftPct: number;
+  sizePx: number;
+  durationSec: number;
+  delaySec: number;
+  color: string;
+  altAnim: boolean;
+  superOnly?: boolean;
+}
+
+const FEVER_PARTICLES: FeverParticle[] = [
+  { id: 1, kind: 'petal', leftPct: 4, sizePx: 18, durationSec: 6.2, delaySec: -1.1, color: '#F9A8D4', altAnim: false },
+  { id: 2, kind: 'gold', leftPct: 9, sizePx: 14, durationSec: 5.4, delaySec: -3.2, color: '#FDE047', altAnim: true },
+  { id: 3, kind: 'petal', leftPct: 14, sizePx: 15, durationSec: 7.1, delaySec: -0.5, color: '#FB7185', altAnim: true },
+  { id: 4, kind: 'gold', leftPct: 19, sizePx: 12, durationSec: 4.9, delaySec: -2.4, color: '#F59E0B', altAnim: false },
+  { id: 5, kind: 'petal', leftPct: 24, sizePx: 20, durationSec: 6.6, delaySec: -4.1, color: '#FDA4AF', altAnim: false },
+  { id: 6, kind: 'gold', leftPct: 29, sizePx: 15, durationSec: 5.8, delaySec: -1.6, color: '#FEF08A', altAnim: true },
+  { id: 7, kind: 'petal', leftPct: 35, sizePx: 16, durationSec: 6.9, delaySec: -2.9, color: '#F472B6', altAnim: true },
+  { id: 8, kind: 'gold', leftPct: 41, sizePx: 11, durationSec: 5.1, delaySec: -0.8, color: '#FDE047', altAnim: false },
+  { id: 9, kind: 'petal', leftPct: 47, sizePx: 19, durationSec: 7.4, delaySec: -3.8, color: '#FECDD3', altAnim: false },
+  { id: 10, kind: 'gold', leftPct: 53, sizePx: 14, durationSec: 5.3, delaySec: -2.1, color: '#FBBF24', altAnim: true },
+  { id: 11, kind: 'petal', leftPct: 59, sizePx: 17, durationSec: 6.4, delaySec: -1.3, color: '#F9A8D4', altAnim: true },
+  { id: 12, kind: 'gold', leftPct: 65, sizePx: 13, durationSec: 4.8, delaySec: -3.5, color: '#FEF08A', altAnim: false },
+  { id: 13, kind: 'petal', leftPct: 71, sizePx: 18, durationSec: 6.8, delaySec: -0.3, color: '#FDA4AF', altAnim: false },
+  { id: 14, kind: 'gold', leftPct: 76, sizePx: 16, durationSec: 5.6, delaySec: -2.7, color: '#F59E0B', altAnim: true },
+  { id: 15, kind: 'petal', leftPct: 82, sizePx: 15, durationSec: 7.0, delaySec: -4.4, color: '#FB7185', altAnim: true },
+  { id: 16, kind: 'gold', leftPct: 87, sizePx: 12, durationSec: 5.2, delaySec: -1.9, color: '#FDE047', altAnim: false },
+  { id: 17, kind: 'petal', leftPct: 92, sizePx: 19, durationSec: 6.5, delaySec: -3.1, color: '#F472B6', altAnim: false },
+  { id: 18, kind: 'gold', leftPct: 96, sizePx: 15, durationSec: 5.0, delaySec: -0.9, color: '#FBBF24', altAnim: true },
+  { id: 19, kind: 'petal', leftPct: 7, sizePx: 16, durationSec: 5.9, delaySec: -5.2, color: '#FECDD3', altAnim: true },
+  { id: 20, kind: 'gold', leftPct: 44, sizePx: 15, durationSec: 4.7, delaySec: -4.6, color: '#FEF08A', altAnim: false },
+  { id: 21, kind: 'petal', leftPct: 68, sizePx: 17, durationSec: 6.1, delaySec: -5.0, color: '#F9A8D4', altAnim: false },
+  { id: 22, kind: 'gold', leftPct: 90, sizePx: 14, durationSec: 4.9, delaySec: -4.2, color: '#F59E0B', altAnim: true },
+  // 10+コンボ 神業フィーバー用追加パーティクル
+  { id: 23, kind: 'gold', leftPct: 11, sizePx: 17, durationSec: 4.4, delaySec: -1.5, color: '#FDE047', altAnim: false, superOnly: true },
+  { id: 24, kind: 'petal', leftPct: 22, sizePx: 21, durationSec: 5.5, delaySec: -2.2, color: '#FB7185', altAnim: true, superOnly: true },
+  { id: 25, kind: 'gold', leftPct: 33, sizePx: 16, durationSec: 4.6, delaySec: -3.4, color: '#FEF08A', altAnim: true, superOnly: true },
+  { id: 26, kind: 'petal', leftPct: 49, sizePx: 19, durationSec: 5.3, delaySec: -0.7, color: '#F472B6', altAnim: false, superOnly: true },
+  { id: 27, kind: 'gold', leftPct: 61, sizePx: 18, durationSec: 4.5, delaySec: -2.8, color: '#FBBF24', altAnim: false, superOnly: true },
+  { id: 28, kind: 'petal', leftPct: 74, sizePx: 20, durationSec: 5.7, delaySec: -1.2, color: '#FDA4AF', altAnim: true, superOnly: true },
+  { id: 29, kind: 'gold', leftPct: 84, sizePx: 16, durationSec: 4.3, delaySec: -3.9, color: '#FDE047', altAnim: true, superOnly: true },
+  { id: 30, kind: 'petal', leftPct: 94, sizePx: 18, durationSec: 5.6, delaySec: -2.5, color: '#FECDD3', altAnim: false, superOnly: true },
+];
+
+/**
+ * 連続正解コンボ（5連以上）で画面全体に花びらと金箔が舞う豪華フィーバーオーバーレイ
+ */
+export const SushidaFeverBackdrop: React.FC<{ active: boolean; combo: number }> = ({
+  active,
+  combo,
+}) => {
+  if (!active || combo < 5) return null;
+
+  const isSuperFever = combo >= 10;
+  const visibleParticles = isSuperFever
+    ? FEVER_PARTICLES
+    : FEVER_PARTICLES.filter(p => !p.superOnly);
+
+  return (
+    <div
+      aria-hidden="true"
+      className="fixed inset-0 z-40 pointer-events-none overflow-hidden select-none"
+    >
+      {/* Warm Golden-Sakura Edge Vignette Glow (never dulls central gameplay) */}
+      <div
+        className="absolute inset-0 animate-sushi-fever-vignette"
+        style={{
+          background: isSuperFever
+            ? 'radial-gradient(ellipse at center, transparent 54%, rgba(250, 204, 21, 0.24) 84%, rgba(225, 29, 72, 0.28) 100%)'
+            : 'radial-gradient(ellipse at center, transparent 60%, rgba(245, 158, 11, 0.16) 86%, rgba(244, 114, 182, 0.22) 100%)',
+        }}
+      />
+
+      {/* Top/Bottom Soft Corner Gold Wash */}
+      <div
+        className="absolute inset-x-0 top-0 h-24 opacity-60"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(253, 224, 71, 0.22) 0%, rgba(249, 168, 212, 0.1) 45%, transparent 100%)',
+        }}
+      />
+
+      {/* Falling Sakura Petals & Glittering Gold Leaf Flakes */}
+      {visibleParticles.map(p => {
+        const animClass =
+          p.kind === 'gold'
+            ? 'animate-sushi-fever-gold'
+            : p.altAnim
+              ? 'animate-sushi-fever-petal-b'
+              : 'animate-sushi-fever-petal-a';
+
+        return (
+          <div
+            key={p.id}
+            className={`absolute top-0 ${animClass}`}
+            style={{
+              left: `${p.leftPct}%`,
+              width: `${p.sizePx}px`,
+              height: `${p.sizePx}px`,
+              animationDuration: `${isSuperFever ? (p.durationSec * 0.85).toFixed(2) : p.durationSec}s`,
+              animationDelay: `${p.delaySec}s`,
+            }}
+          >
+            {p.kind === 'petal' ? (
+              <svg viewBox="0 0 24 24" className="w-full h-full drop-shadow-xs" fill="none">
+                <path
+                  d="M12 2 C17 5, 21 11, 18 18 C16 21, 13.5 22, 12 19 C10.5 22, 8 21, 6 18 C3 11, 7 5, 12 2 Z"
+                  fill={p.color}
+                  opacity="0.92"
+                />
+                <path
+                  d="M12 5 C14.5 8, 15.5 12, 14 16"
+                  stroke="#FFF1F2"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  opacity="0.65"
+                />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 20 20" className="w-full h-full" fill="none">
+                <path
+                  d="M3 4 L15 2 L18 14 L5 17 Z"
+                  fill={p.color}
+                  stroke="#FFFBEB"
+                  strokeWidth="0.9"
+                  opacity="0.95"
+                />
+                <path d="M5 7 L13 5" stroke="#FFFFFF" strokeWidth="1.3" opacity="0.7" />
+              </svg>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
