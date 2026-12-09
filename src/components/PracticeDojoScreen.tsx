@@ -20,6 +20,7 @@ import {
   Keyboard,
   Swords,
   ScrollText,
+  Utensils,
 } from 'lucide-react';
 import { WordItem, TimerSettings, getKobunPart } from '../types';
 import {
@@ -64,9 +65,11 @@ import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { TypingDojoMode } from './dojo/TypingDojoMode';
 import { BossBattleMode } from './dojo/BossBattleMode';
 import { ContextQuizMode } from './dojo/ContextQuizMode';
+import { SushidaDojoMode } from './dojo/SushidaDojoMode';
 
 export type DojoMode =
   | 'select'
+  | 'sushida'
   | 'quiz'
   | 'bold_quiz'
   | 'reverse_quiz'
@@ -375,6 +378,9 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
   const [bestKarutaComboRecord, setBestKarutaComboRecord] = useState<number>(
     () => getGamificationStats().bestKarutaCombo
   );
+  const [bestSushidaPlatesRecord, setBestSushidaPlatesRecord] = useState<number>(
+    () => getGamificationStats().bestSushidaPlates
+  );
 
   useEffect(() => {
     setMode(initialMode);
@@ -565,6 +571,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     if (nextMode === mode) return;
     sessionStartRef.current = Date.now();
     savedRef.current = false;
+    setBestSushidaPlatesRecord(getGamificationStats().bestSushidaPlates);
     setMode(nextMode);
     if (nextMode === 'quiz') {
       setQuizDeck(buildQuizDeck(words, allWords, 10));
@@ -1180,6 +1187,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     icon: React.ComponentType<{ className?: string }>;
     activeBg: string;
   }> = [
+    { id: 'sushida', label: '古文寿司打', shortLabel: '寿司打', icon: Utensils, activeBg: 'bg-[#B83B2A]' },
     { id: 'quiz', label: 'かるた四択', shortLabel: 'かるた', icon: Sparkles, activeBg: 'bg-[#B83B2A]' },
     { id: 'typing', label: '記述道場', shortLabel: '記述', icon: Keyboard, activeBg: 'bg-[#1E3F5A]' },
     { id: 'boss_battle', label: '道場バトル', shortLabel: '決戦', icon: Swords, activeBg: 'bg-[#B83B2A]' },
@@ -1321,6 +1329,47 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   : `現在の選択範囲（No.${settings.rangeStart}〜${settings.rangeEnd}・${words.length}語）をもとに道場を選べます。`}
               </p>
             </div>
+
+            {/* Featured Arcade Game: 古文寿司打 */}
+            <button
+              type="button"
+              disabled={allWords.length === 0}
+              onClick={() => switchMode('sushida')}
+              className="w-full rounded-2xl p-4 sm:p-5 text-left border-2 border-[#C68B2C] bg-gradient-to-r from-[#FDF2F0] via-[#FEF8EC] to-[#FCF9F2] dark:from-[#2C1A19] dark:via-[#261E16] dark:to-[#1E1A17] hover:border-[#B83B2A] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer hover:-translate-y-0.5 active:scale-[0.99] shadow-sm disabled:opacity-45"
+            >
+              <div className="flex items-start sm:items-center gap-3.5">
+                <div className="w-13 h-13 rounded-2xl bg-[#B83B2A] text-[#FCF9F2] flex items-center justify-center shadow-sm shrink-0">
+                  <Utensils className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] font-bold">
+                      回転寿司タイピング
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-[#FEF3C7] dark:bg-[#3A2D16] border border-[#B46914]/40 text-[10px] font-mono font-bold text-[#92400E] dark:text-[#EBB862]">
+                      先払3,000円・1皿+100円
+                    </span>
+                  </div>
+                  <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">
+                    古文寿司打（すしだ）
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#5C544B] leading-relaxed">
+                    レーンを流れるお寿司の意味から古文単語を素早く入力！31皿以上食べれば黒字でお得！
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-[#E5DEC9]">
+                <span className="px-2.5 py-1 rounded-md bg-[#FCF9F2] border border-[#D4CBB8] text-[11px] font-mono tabular-nums text-[#5C544B]">
+                  {bestSushidaPlatesRecord > 0
+                    ? `自己最高：${bestSushidaPlatesRecord}皿`
+                    : '自己最高：未挑戦'}
+                </span>
+                <span className="text-xs sm:text-sm font-bold text-[#B83B2A] whitespace-nowrap">
+                  お店に入る →
+                </span>
+              </div>
+            </button>
 
             {/* 4 Core Games */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-5">
@@ -1599,6 +1648,14 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               ホームへ戻る
             </button>
           </div>
+        ) : mode === 'sushida' ? (
+          <SushidaDojoMode
+            words={words}
+            allWords={allWords}
+            settings={settings}
+            onBackToDojo={() => switchMode('select')}
+            onExitToHome={handleExit}
+          />
         ) : mode === 'typing' ? (
           <TypingDojoMode
             words={words}

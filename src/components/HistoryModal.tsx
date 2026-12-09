@@ -90,6 +90,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
         totalFlashcardsReviewed: gameStats.totalFlashcardsReviewed,
         bestTimeAttackScore: gameStats.bestTimeAttackScore,
         memoryClears: gameStats.memoryClears,
+        bestSushidaPlates: gameStats.bestSushidaPlates,
       }),
     [masteredCount, profile.totalStudySeconds, profile.streakDays, sessions.length, gameStats]
   );

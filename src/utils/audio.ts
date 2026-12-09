@@ -436,3 +436,365 @@ export function playDojoFanfareSound(volume: number = 0.85) {
   }
 }
 
+/**
+ * 寿司打：小気味よいタイプ音（「カッ」という軽い木製打鍵音・入力文字数で音程が少し上がる）
+ */
+export function playSushiKeyClickSound(volume: number = 0.55, stepIndex: number = 0) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const pitchFactor = Math.min(1.45, 1 + (stepIndex % 8) * 0.045);
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1080 * pitchFactor, now);
+    osc.frequency.exponentialRampToValueAtTime(520 * pitchFactor, now + 0.032);
+
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(1620 * pitchFactor, now);
+
+    const amp = Math.max(0.01, Math.min(0.32, volume * 0.24));
+    gain.gain.setValueAtTime(amp, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+
+    osc.connect(gain);
+    osc2.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + 0.045);
+    osc2.stop(now + 0.045);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 寿司打：バックスペース／訂正時の軽い低め木音
+ */
+export function playSushiBackspaceSound(volume: number = 0.5) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(480, now);
+    osc.frequency.exponentialRampToValueAtTime(240, now + 0.045);
+
+    const amp = Math.max(0.01, Math.min(0.24, volume * 0.18));
+    gain.gain.setValueAtTime(amp, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.055);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 寿司打：残り時間わずかのカウントダウン拍子木チック音
+ */
+export function playSushiUrgentTickSound(volume: number = 0.55) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(1560, now);
+    osc.frequency.exponentialRampToValueAtTime(920, now + 0.025);
+
+    const amp = Math.max(0.01, Math.min(0.18, volume * 0.14));
+    gain.gain.setValueAtTime(amp, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.035);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 寿司打：不正解決定時の鈍いエラー音
+ */
+export function playSushiErrorTapSound(volume: number = 0.65) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(195, now);
+    osc.frequency.linearRampToValueAtTime(140, now + 0.14);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(520, now);
+
+    const amp = Math.max(0.01, Math.min(0.28, volume * 0.22));
+    gain.gain.setValueAtTime(amp, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.18);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 寿司打：お皿がレーンに登場する音（「へいお待ち！」の軽い鈴音）
+ */
+export function playSushiServeSound(volume: number = 0.6) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, now);
+    osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.085);
+
+    const amp = Math.max(0.01, Math.min(0.32, volume * 0.22));
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(amp, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 寿司打：一皿完食！+100円チャリン＆レジスター音（コンボで豪華に！）
+ */
+export function playSushiCashSound(volume: number = 0.85, combo: number = 1) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(Math.max(0.01, Math.min(1.0, volume)), now);
+    masterGain.connect(ctx.destination);
+
+    const pitchBoost = Math.min(1.32, 1 + Math.max(0, combo - 1) * 0.025);
+    const notes = [
+      { freq: 1174.66 * pitchBoost, delay: 0, dur: 0.08, peak: 0.25 },
+      { freq: 1567.98 * pitchBoost, delay: 0.045, dur: 0.12, peak: 0.28 },
+      { freq: 2093.0 * pitchBoost, delay: 0.09, dur: 0.36, peak: 0.34 },
+      { freq: 3135.96 * pitchBoost, delay: 0.1, dur: 0.24, peak: 0.15 },
+    ];
+
+    notes.forEach(({ freq, delay, dur, peak }) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + delay);
+
+      g.gain.setValueAtTime(0.001, now + delay);
+      g.gain.linearRampToValueAtTime(peak, now + delay + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(now + delay);
+      osc.stop(now + delay + dur + 0.02);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 寿司打：連続コンボ達成（5の倍数など）の和風フィーバー音
+ */
+export function playSushiComboFeverSound(volume: number = 0.85) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(Math.max(0.01, Math.min(1.0, volume)), now);
+    masterGain.connect(ctx.destination);
+
+    // Joyful Yo-scale upward arpeggio
+    const notes = [587.33, 783.99, 880, 1174.66, 1567.98];
+    notes.forEach((freq, i) => {
+      const t = now + i * 0.05;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.24, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(t);
+      osc.stop(t + 0.3);
+    });
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 寿司打：お皿が流れてしまった音（シュル〜ッ＆ドン）
+ */
+export function playSushiMissSound(volume: number = 0.75) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(440, now);
+    osc.frequency.exponentialRampToValueAtTime(125, now + 0.3);
+
+    const amp = Math.max(0.01, Math.min(0.42, volume * 0.32));
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(amp, now + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.34);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 寿司打：江戸前お祭り和風BGMループ制御（軽量Web Audioシンセサイザー）
+ */
+let sushiBgmTimerId: number | null = null;
+let sushiBgmStep = 0;
+let sushiBgmVolume = 0.5;
+let sushiBgmFever = false;
+
+export function setSushiBgmOptions(volume: number, isFever: boolean) {
+  sushiBgmVolume = Math.max(0, Math.min(1, volume));
+  sushiBgmFever = isFever;
+}
+
+export function stopSushiBgm() {
+  if (sushiBgmTimerId !== null) {
+    window.clearInterval(sushiBgmTimerId);
+    sushiBgmTimerId = null;
+  }
+}
+
+export function startSushiBgm(volume: number = 0.5, isFever: boolean = false) {
+  stopSushiBgm();
+  sushiBgmVolume = Math.max(0, Math.min(1, volume));
+  sushiBgmFever = isFever;
+  sushiBgmStep = 0;
+
+  // Cheerful Japanese Yo pentatonic melody (D, E, G, A, B, D5, E5)
+  const melody = [
+    587.33, 0, 783.99, 880.0,
+    987.77, 880.0, 783.99, 659.25,
+    587.33, 659.25, 783.99, 0,
+    880.0, 1174.66, 987.77, 880.0,
+  ];
+  const bass = [
+    146.83, 0, 220.0, 0,
+    196.0, 0, 220.0, 0,
+    146.83, 0, 196.0, 0,
+    220.0, 0, 146.83, 0,
+  ];
+
+  const playStep = () => {
+    const ctx = getAudioContext();
+    if (!ctx || sushiBgmVolume <= 0.01) return;
+
+    const now = ctx.currentTime;
+    const idx = sushiBgmStep % melody.length;
+    sushiBgmStep += 1;
+
+    const mFreq = melody[idx] * (sushiBgmFever ? 1.05946 : 1); // +1 semitone in Fever!
+    const bFreq = bass[idx] * (sushiBgmFever ? 1.05946 : 1);
+
+    if (mFreq > 0) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(mFreq, now);
+      const peak = 0.055 * sushiBgmVolume;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    }
+
+    if (bFreq > 0) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(bFreq, now);
+      const peak = 0.075 * sushiBgmVolume;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.19);
+    }
+
+    // Subtle wooden taiko rim pulse on every 2nd step
+    if (idx % 2 === 1) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(sushiBgmFever ? 190 : 150, now);
+      osc.frequency.exponentialRampToValueAtTime(70, now + 0.055);
+      g.gain.setValueAtTime(0.05 * sushiBgmVolume, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+    }
+  };
+
+  playStep();
+  sushiBgmTimerId = window.setInterval(playStep, 200);
+}
+
+
+

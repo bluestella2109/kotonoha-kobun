@@ -12,6 +12,8 @@ export interface GamificationStats {
   bestTimeAttackScore: number;
   bestMemorySeconds: number | null;
   memoryClears: number;
+  bestSushidaPlates: number;
+  bestSushidaProfit: number | null;
   wordMissCounts: Record<number, number>;
 }
 
@@ -42,6 +44,13 @@ export function getGamificationStats(): GamificationStats {
             ? Number(parsed.bestMemorySeconds)
             : null,
         memoryClears: Number(parsed.memoryClears) || 0,
+        bestSushidaPlates: Number(parsed.bestSushidaPlates) || 0,
+        bestSushidaProfit:
+          parsed.bestSushidaProfit !== null &&
+          parsed.bestSushidaProfit !== undefined &&
+          Number.isFinite(Number(parsed.bestSushidaProfit))
+            ? Number(parsed.bestSushidaProfit)
+            : null,
         wordMissCounts: cleanMiss,
       };
     }
@@ -56,6 +65,8 @@ export function getGamificationStats(): GamificationStats {
     bestTimeAttackScore: 0,
     bestMemorySeconds: null,
     memoryClears: 0,
+    bestSushidaPlates: 0,
+    bestSushidaProfit: null,
     wordMissCounts: {},
   };
 }
@@ -146,6 +157,27 @@ export function recordFlashcardReviewed(count: number): GamificationStats {
   const next: GamificationStats = {
     ...prev,
     totalFlashcardsReviewed: prev.totalFlashcardsReviewed + Math.max(0, count),
+  };
+  saveGamificationStats(next);
+  return next;
+}
+
+export function recordSushidaResult(
+  platesEaten: number,
+  netProfitYen: number,
+  bestCombo: number
+): GamificationStats {
+  const prev = getGamificationStats();
+  const next: GamificationStats = {
+    ...prev,
+    bestSushidaPlates: Math.max(prev.bestSushidaPlates, Math.max(0, platesEaten)),
+    bestSushidaProfit:
+      prev.bestSushidaProfit === null
+        ? netProfitYen
+        : Math.max(prev.bestSushidaProfit, netProfitYen),
+    bestKarutaCombo: Math.max(prev.bestKarutaCombo, bestCombo),
+    totalKarutaCorrect: prev.totalKarutaCorrect + Math.max(0, platesEaten),
+    karutaSessionsPlayed: prev.karutaSessionsPlayed + 1,
   };
   saveGamificationStats(next);
   return next;
@@ -266,6 +298,7 @@ export function getStampCollection(params: {
   totalFlashcardsReviewed: number;
   bestTimeAttackScore?: number;
   memoryClears?: number;
+  bestSushidaPlates?: number;
 }): StampBadge[] {
   const {
     masteredCount,
@@ -276,6 +309,7 @@ export function getStampCollection(params: {
     totalFlashcardsReviewed,
     bestTimeAttackScore = 0,
     memoryClears = 0,
+    bestSushidaPlates = 0,
   } = params;
 
   return [
@@ -348,6 +382,13 @@ export function getStampCollection(params: {
       title: '札合達人',
       condition: '古文神経衰弱を3回制覇する',
       unlocked: memoryClears >= 3,
+    },
+    {
+      id: 'sushida_profit',
+      seal: '寿',
+      title: '古文寿司打・黒字御礼',
+      condition: '古文寿司打で31皿以上（お得！）を達成する',
+      unlocked: bestSushidaPlates >= 31,
     },
   ];
 }

@@ -21,6 +21,7 @@ import {
   FileCheck2,
   ScrollText,
   Check,
+  Utensils,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, KOBUN_CHAPTERS } from '../types';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
@@ -527,8 +528,30 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
               </div>
             </div>
 
-            {/* 4 Interactive Game Launchers + Daily Omikuji */}
+            {/* Featured Arcade Game + 4 Interactive Game Launchers */}
             <div className="pt-3 border-t border-[#E5DEC9] space-y-2.5">
+              <button
+                type="button"
+                onClick={() => onStartDojo('sushida')}
+                disabled={words.length === 0}
+                className="w-full min-h-[50px] px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-[#FDF2F0] via-[#FEF8EC] to-[#FCF9F2] hover:border-[#B83B2A] disabled:opacity-45 border border-[#C68B2C]/70 text-left flex items-center justify-between gap-2.5 cursor-pointer transition-all"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-[#B83B2A] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                    <Utensils className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#1F1B18] truncate">
+                      古文寿司打（回転寿司タイピング）
+                    </div>
+                    <div className="text-[10px] text-[#8C2A1C] truncate">
+                      1皿+100円！3,000円の元を取ってお得を目指そう
+                    </div>
+                  </div>
+                </div>
+                <span className="text-[11px] font-bold text-[#B83B2A] shrink-0">遊ぶ →</span>
+              </button>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"

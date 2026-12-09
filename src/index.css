@@ -854,4 +854,211 @@ html.dark select {
   background-color: #412826;
 }
 
+/* 古文寿司打 (Sushida) GPU-composited Animations */
+@keyframes sushiBeltSlide {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-64px, 0, 0);
+  }
+}
+
+@keyframes sushiBeltSlatFast {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-64px, 0, 0);
+  }
+}
+
+@keyframes sushiPlateWobble {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(-2px, -1px, 0) rotate(-1.5deg);
+  }
+  75% {
+    transform: translate3d(2px, 1px, 0) rotate(1.5deg);
+  }
+}
+
+@keyframes sushiPlateFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+@keyframes sushiCoinFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.75);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(0, -8px, 0) scale(1.12);
+  }
+  75% {
+    opacity: 1;
+    transform: translate3d(0, -42px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -64px, 0) scale(0.92);
+  }
+}
+
+@keyframes sushiEatFly {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+  40% {
+    opacity: 1;
+    transform: translate3d(-28px, -46px, 0) scale(1.12) rotate(-8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-72px, -96px, 0) scale(0.45) rotate(-18deg);
+  }
+}
+
+@keyframes sushiPlateDrop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -22px, 0) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, 2px, 0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes sushiNorenSway {
+  0%, 100% {
+    transform: rotate(-1.2deg);
+  }
+  50% {
+    transform: rotate(1.2deg);
+  }
+}
+
+@keyframes sushiChefBounce {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0) scale(1.03);
+  }
+}
+
+@keyframes sushiLanternGlow {
+  0%, 100% {
+    filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.35));
+  }
+  50% {
+    filter: drop-shadow(0 0 13px rgba(245, 158, 11, 0.65));
+  }
+}
+
+.animate-sushi-belt {
+  animation: sushiBeltSlide 0.85s linear infinite;
+  will-change: transform;
+}
+
+.animate-sushi-belt-fast {
+  animation: sushiBeltSlatFast 0.55s linear infinite;
+  will-change: transform;
+}
+
+.animate-sushi-wobble {
+  animation: sushiPlateWobble 0.32s ease-in-out infinite;
+}
+
+.animate-sushi-float {
+  animation: sushiPlateFloat 2.2s ease-in-out infinite;
+}
+
+.animate-sushi-coin {
+  animation: sushiCoinFloat 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-sushi-eat-fly {
+  animation: sushiEatFly 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-sushi-plate-drop {
+  animation: sushiPlateDrop 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-sushi-noren {
+  transform-origin: top center;
+  animation: sushiNorenSway 4.2s ease-in-out infinite;
+}
+
+.animate-sushi-chef {
+  animation: sushiChefBounce 1.8s ease-in-out infinite;
+}
+
+.animate-sushi-lantern {
+  animation: sushiLanternGlow 3s ease-in-out infinite;
+}
+
+@keyframes sushiSparkBurst {
+  0% {
+    opacity: 1;
+    transform: scale(0.35);
+  }
+  70% {
+    opacity: 0.85;
+    transform: scale(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+@keyframes sushiBgPlateGlide {
+  0% {
+    transform: translate3d(105%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-120%, 0, 0);
+  }
+}
+
+@keyframes sushiFeverGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.55), 0 10px 28px -6px rgba(184, 59, 42, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(234, 179, 8, 0.9), 0 12px 34px -4px rgba(234, 179, 8, 0.45);
+  }
+}
+
+.animate-sushi-spark-burst {
+  animation: sushiSparkBurst 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-sushi-bg-glide {
+  animation: sushiBgPlateGlide 11s linear infinite;
+  will-change: transform;
+}
+
+.animate-sushi-fever-border {
+  animation: sushiFeverGlow 1.1s ease-in-out infinite;
+}
+
+
+
 

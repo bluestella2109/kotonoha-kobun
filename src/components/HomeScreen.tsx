@@ -28,6 +28,7 @@ import {
   Swords,
   ScrollText,
   FileCheck2,
+  Utensils,
 } from 'lucide-react';
 import { TimerSettings, WordItem } from '../types';
 import { getUserProfile } from '../utils/history';
@@ -392,6 +393,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           <div className="ml-2.5 pl-2.5 border-l-2 border-[#B46914]/45 space-y-1.5 animate-wa-rise">
                             {[
                               { label: '道場トップ（種目選択）', icon: Trophy, mode: 'select' as DojoMode },
+                              { label: '古文寿司打（回転寿司タイピング）', icon: Utensils, mode: 'sushida' as DojoMode },
                               { label: '道場バトル（ボス戦）', icon: Swords, mode: 'boss_battle' as DojoMode },
                               { label: '記述・タイピング道場', icon: Keyboard, mode: 'typing' as DojoMode },
                               { label: '古文一節・文脈クイズ', icon: ScrollText, mode: 'context_quiz' as DojoMode },
