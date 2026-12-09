@@ -1103,6 +1103,56 @@ html.dark select {
   );
 }
 
+@keyframes sushiGoldTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.75) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22) rotate(18deg);
+  }
+}
+
+@keyframes sushiGoldAuraPulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 7px rgba(245, 158, 11, 0.55));
+  }
+  50% {
+    filter: drop-shadow(0 0 15px rgba(250, 204, 21, 0.92));
+  }
+}
+
+@keyframes sushiGoldSweep {
+  0% {
+    transform: translate3d(-130%, 0, 0) skewX(-20deg);
+  }
+  100% {
+    transform: translate3d(230%, 0, 0) skewX(-20deg);
+  }
+}
+
+.animate-sushi-gold-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sushiGoldTwinkle 1.35s ease-in-out infinite;
+}
+
+.animate-sushi-gold-twinkle-delay {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sushiGoldTwinkle 1.55s ease-in-out 0.55s infinite;
+}
+
+.animate-sushi-gold-aura {
+  animation: sushiGoldAuraPulse 1.6s ease-in-out infinite;
+}
+
+.animate-sushi-gold-sweep {
+  animation: sushiGoldSweep 1.9s ease-in-out infinite;
+}
+
+
 
 
 

@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useId } from 'react';
+
+export type SushiPlateTier = 'regular' | 'premium' | 'gold';
 
 export interface SushiVariety {
   id: string;
@@ -8,6 +10,8 @@ export interface SushiVariety {
   plateInnerColor: string;
   plateTextColor: string;
   isPremium?: boolean;
+  tier?: SushiPlateTier;
+  badgeLabel?: string;
 }
 
 export const SUSHI_VARIETIES: SushiVariety[] = [
@@ -18,6 +22,7 @@ export const SUSHI_VARIETIES: SushiVariety[] = [
     plateRimColor: '#FEF9C3',
     plateInnerColor: '#FFFDF8',
     plateTextColor: '#FFFFFF',
+    tier: 'regular',
   },
   {
     id: 'maguro',
@@ -26,6 +31,7 @@ export const SUSHI_VARIETIES: SushiVariety[] = [
     plateRimColor: '#FDE8E6',
     plateInnerColor: '#FFFDF8',
     plateTextColor: '#FFFFFF',
+    tier: 'regular',
   },
   {
     id: 'salmon',
@@ -34,6 +40,7 @@ export const SUSHI_VARIETIES: SushiVariety[] = [
     plateRimColor: '#FFF0E8',
     plateInnerColor: '#FFFDF8',
     plateTextColor: '#FFFFFF',
+    tier: 'regular',
   },
   {
     id: 'ebi',
@@ -42,6 +49,7 @@ export const SUSHI_VARIETIES: SushiVariety[] = [
     plateRimColor: '#FCE7F3',
     plateInnerColor: '#FFFDF8',
     plateTextColor: '#FFFFFF',
+    tier: 'regular',
   },
   {
     id: 'hamachi',
@@ -50,6 +58,7 @@ export const SUSHI_VARIETIES: SushiVariety[] = [
     plateRimColor: '#ECFCCB',
     plateInnerColor: '#FFFDF8',
     plateTextColor: '#FFFFFF',
+    tier: 'regular',
   },
   {
     id: 'ikura',
@@ -58,6 +67,9 @@ export const SUSHI_VARIETIES: SushiVariety[] = [
     plateRimColor: '#E0EEF8',
     plateInnerColor: '#FFFDF8',
     plateTextColor: '#FFFFFF',
+    isPremium: true,
+    tier: 'premium',
+    badgeLabel: '特選',
   },
   {
     id: 'uni',
@@ -67,6 +79,8 @@ export const SUSHI_VARIETIES: SushiVariety[] = [
     plateInnerColor: '#FFFDF8',
     plateTextColor: '#FFFFFF',
     isPremium: true,
+    tier: 'premium',
+    badgeLabel: '特選',
   },
   {
     id: 'ootoro',
@@ -76,8 +90,70 @@ export const SUSHI_VARIETIES: SushiVariety[] = [
     plateInnerColor: '#FFF9EE',
     plateTextColor: '#F6DCA2',
     isPremium: true,
+    tier: 'premium',
+    badgeLabel: '特選',
   },
 ];
+
+export const LUXURY_GOLD_VARIETIES: SushiVariety[] = [
+  {
+    id: 'gold_ootoro',
+    netaName: '金箔大トロ',
+    plateColor: '#D97706',
+    plateRimColor: '#FEF08A',
+    plateInnerColor: '#FFFBEB',
+    plateTextColor: '#78350F',
+    isPremium: true,
+    tier: 'gold',
+    badgeLabel: '極上金皿',
+  },
+  {
+    id: 'gold_uni',
+    netaName: '特上生うに',
+    plateColor: '#CA8A04',
+    plateRimColor: '#FEF08A',
+    plateInnerColor: '#FFFBEB',
+    plateTextColor: '#78350F',
+    isPremium: true,
+    tier: 'gold',
+    badgeLabel: '極上金皿',
+  },
+  {
+    id: 'gold_ikura',
+    netaName: 'こぼれイクラ',
+    plateColor: '#B45309',
+    plateRimColor: '#FEF08A',
+    plateInnerColor: '#FFFBEB',
+    plateTextColor: '#78350F',
+    isPremium: true,
+    tier: 'gold',
+    badgeLabel: '極上金皿',
+  },
+];
+
+/**
+ * コンボ数・獲得スコアに応じてお皿ランク（並→特選→金皿）を動的に演出昇格
+ */
+export function selectDynamicSushiVariety(
+  baseVariety: SushiVariety,
+  combo: number,
+  earnedYen: number,
+  plateIndex: number
+): SushiVariety {
+  if (combo >= 8 || earnedYen >= 3500) {
+    return LUXURY_GOLD_VARIETIES[plateIndex % LUXURY_GOLD_VARIETIES.length];
+  }
+  if (combo >= 5 || earnedYen >= 3000) {
+    if (plateIndex % 4 !== 3) {
+      return LUXURY_GOLD_VARIETIES[plateIndex % LUXURY_GOLD_VARIETIES.length];
+    }
+    return SUSHI_VARIETIES[5 + (plateIndex % 3)];
+  }
+  if (combo >= 3 || earnedYen >= 1500) {
+    return SUSHI_VARIETIES[5 + (plateIndex % 3)];
+  }
+  return baseVariety;
+}
 
 function renderSingleSushiPiece(id: string) {
   switch (id) {
@@ -132,6 +208,7 @@ function renderSingleSushiPiece(id: string) {
         </g>
       );
     case 'ikura':
+    case 'gold_ikura':
       return (
         <g>
           <path d="M-20 -7 C-20 -11, 20 -11, 20 -7 L19 14 C19 17, -19 17, -19 14 Z" fill="#1B241E" stroke="#0F1410" strokeWidth="1" />
@@ -147,25 +224,42 @@ function renderSingleSushiPiece(id: string) {
               <circle cx={cx - 1.2} cy={cy - 1.2} r="1.2" fill="#FFF7ED" opacity="0.9" />
             </g>
           ))}
+          {id === 'gold_ikura' && (
+            <>
+              <circle cx="-11" cy="-12" r="2.6" fill="#FACC15" />
+              <circle cx="9" cy="-11" r="2.2" fill="#FDE047" />
+            </>
+          )}
         </g>
       );
     case 'uni':
+    case 'gold_uni':
       return (
         <g>
           <path d="M-20 -7 C-20 -11, 20 -11, 20 -7 L19 14 C19 17, -19 17, -19 14 Z" fill="#1B241E" stroke="#0F1410" strokeWidth="1" />
-          <path d="M-18 -7 C-17 -15, -6 -18, 0 -16 C6 -18, 17 -15, 18 -7 C15 -3, -15 -3, -18 -7 Z" fill="#F59E0B" />
-          <path d="M-14 -10 C-9 -14, -3 -15, 0 -12 C4 -15, 11 -14, 14 -10" fill="#FBBF24" />
-          <ellipse cx="-4" cy="-11" rx="6" ry="2.4" fill="#FDE68A" opacity="0.72" />
+          <path d="M-19 -7 C-18 -17, -6 -20, 0 -17 C6 -20, 18 -17, 19 -7 C15 -2, -15 -2, -19 -7 Z" fill="#F59E0B" />
+          <path d="M-15 -10 C-10 -15, -3 -16, 0 -13 C4 -16, 11 -15, 15 -10" fill="#FBBF24" />
+          <ellipse cx="-4" cy="-12" rx="6.5" ry="2.6" fill="#FEF08A" opacity="0.78" />
+          {id === 'gold_uni' && (
+            <path d="M-1 -17 L4 -15 L1 -12 L-3 -14 Z" fill="#FEF9C3" stroke="#CA8A04" strokeWidth="0.6" />
+          )}
         </g>
       );
     case 'ootoro':
+    case 'gold_ootoro':
     default:
       return (
         <g>
           <rect x="-19" y="1" width="38" height="14" rx="7" fill="#FAF7EE" stroke="#DDD6C3" strokeWidth="1" />
-          <path d="M-24 4 C-23 -9, -5 -14, 14 -11 C24 -9, 28 -1, 24 5 C19 9, 3 9, -11 9 C-20 9, -24 8, -24 4 Z" fill="#F48FB1" />
-          <path d="M-19 0 C-9 -6, 7 -7, 21 -3 M-14 4 C-4 -1, 10 -2, 19 1" stroke="#FCE4EC" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M0 -8 L4 -6 L2 -4 L-2 -6 Z" fill="#FACC15" />
+          <path d="M-24 4 C-23 -9, -5 -14, 14 -11 C24 -9, 28 -1, 24 5 C19 9, 3 9, -11 9 C-20 9, -24 8, -24 4 Z" fill="#F47296" />
+          <path d="M-19 0 C-9 -6, 7 -7, 21 -3 M-14 4 C-4 -1, 10 -2, 19 1" stroke="#FCE7F3" strokeWidth="2.5" strokeLinecap="round" />
+          <path d="M0 -9 L5 -6 L2 -3 L-3 -6 Z" fill="#FACC15" />
+          {id === 'gold_ootoro' && (
+            <>
+              <path d="M-10 -6 L-6 -8 L-5 -4 Z" fill="#FEF08A" />
+              <path d="M11 -5 L15 -6 L13 -2 Z" fill="#FDE047" />
+            </>
+          )}
         </g>
       );
   }
@@ -177,26 +271,65 @@ interface SushiPlateIllustrationProps {
 }
 
 /**
- * 本家寿司打風の「2貫盛り＋色縁皿」イラストSVG
+ * 本家寿司打風の「2貫盛り＋色縁皿（金皿・特選皿対応）」イラストSVG
  */
 export const SushiPlateIllustration: React.FC<SushiPlateIllustrationProps> = ({
   variety,
   className = 'w-40 h-28',
 }) => {
+  const uid = useId().replace(/:/g, '');
+  const isGold = variety.tier === 'gold';
+  const isPremium = variety.tier === 'premium' || variety.isPremium;
+
   return (
     <svg
       viewBox="0 0 180 120"
-      className={className}
+      className={`${className} ${isGold ? 'animate-sushi-gold-aura' : ''}`}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      {/* Plate Drop Shadow */}
-      <ellipse cx="90" cy="96" rx="76" ry="19" fill="rgba(22, 14, 8, 0.24)" />
+      <defs>
+        <linearGradient id={`gold-rim-${uid}`} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFF7B2" />
+          <stop offset="28%" stopColor="#F59E0B" />
+          <stop offset="52%" stopColor="#FEF08A" />
+          <stop offset="78%" stopColor="#B45309" />
+          <stop offset="100%" stopColor="#FDE047" />
+        </linearGradient>
+        <radialGradient id={`gold-well-${uid}`} cx="50%" cy="45%" r="55%">
+          <stop offset="0%" stopColor="#FFFDF2" />
+          <stop offset="68%" stopColor="#FEF3C7" />
+          <stop offset="100%" stopColor="#FDE68A" />
+        </radialGradient>
+      </defs>
 
-      {/* Outer White Ceramic Rim + Colored Sushida Ring */}
-      <ellipse cx="90" cy="84" rx="76" ry="25" fill="#E6DFD1" />
-      <ellipse cx="90" cy="80" rx="76" ry="24" fill="#FFFFFF" stroke="#D5CCB8" strokeWidth="1.5" />
+      {/* Plate Drop Shadow */}
+      <ellipse
+        cx="90"
+        cy="96"
+        rx="76"
+        ry="19"
+        fill={isGold ? 'rgba(180, 83, 9, 0.34)' : 'rgba(22, 14, 8, 0.24)'}
+      />
+
+      {/* Outer Ceramic Rim + Gold / Colored Ring */}
+      <ellipse
+        cx="90"
+        cy="84"
+        rx="76"
+        ry="25"
+        fill={isGold ? '#B45309' : '#E6DFD1'}
+      />
+      <ellipse
+        cx="90"
+        cy="80"
+        rx="76"
+        ry="24"
+        fill={isGold ? `url(#gold-rim-${uid})` : '#FFFFFF'}
+        stroke={isGold ? '#FEF08A' : '#D5CCB8'}
+        strokeWidth={isGold ? '1.8' : '1.5'}
+      />
 
       {/* Colored Plate Ring */}
       <ellipse
@@ -204,8 +337,8 @@ export const SushiPlateIllustration: React.FC<SushiPlateIllustrationProps> = ({
         cy="79"
         rx="66"
         ry="19.5"
-        stroke={variety.plateColor}
-        strokeWidth="5"
+        stroke={isGold ? '#92400E' : variety.plateColor}
+        strokeWidth={isGold ? '3.5' : '5'}
         opacity="0.92"
       />
       <ellipse
@@ -213,8 +346,8 @@ export const SushiPlateIllustration: React.FC<SushiPlateIllustrationProps> = ({
         cy="79"
         rx="58"
         ry="16.5"
-        fill="#FFFDF8"
-        stroke="rgba(180,165,140,0.32)"
+        fill={isGold ? `url(#gold-well-${uid})` : '#FFFDF8'}
+        stroke={isGold ? 'rgba(217,119,6,0.55)' : 'rgba(180,165,140,0.32)'}
         strokeWidth="1"
       />
 
@@ -223,13 +356,47 @@ export const SushiPlateIllustration: React.FC<SushiPlateIllustrationProps> = ({
       <path d="M132 76 C136 70, 145 71, 147 77 C144 81, 136 81, 132 76 Z" fill="#FDA4AF" opacity="0.88" />
       <circle cx="40" cy="79" r="3.6" fill="#84CC16" />
 
-      {/* 2 Side-by-side Angled Sushi Pieces (Authentic Sushida Look!) */}
+      {/* 2 Side-by-side Angled Sushi Pieces */}
       <g transform="translate(106, 54) rotate(-6) scale(1.05)">
         {renderSingleSushiPiece(variety.id)}
       </g>
       <g transform="translate(74, 65) rotate(-6) scale(1.1)">
         {renderSingleSushiPiece(variety.id)}
       </g>
+
+      {/* Gold & Premium Twinkling Star Sparkles */}
+      {isGold && (
+        <>
+          <path
+            d="M32 34 L34.5 41.5 L42 44 L34.5 46.5 L32 54 L29.5 46.5 L22 44 L29.5 41.5 Z"
+            fill="#FEF08A"
+            stroke="#D97706"
+            strokeWidth="0.9"
+            className="animate-sushi-gold-twinkle"
+          />
+          <path
+            d="M148 30 L150 36 L156 38 L150 40 L148 46 L146 40 L140 38 L146 36 Z"
+            fill="#FFFFFF"
+            stroke="#F59E0B"
+            strokeWidth="0.9"
+            className="animate-sushi-gold-twinkle-delay"
+          />
+          <path
+            d="M90 14 L92 19 L97 21 L92 23 L90 28 L88 23 L83 21 L88 19 Z"
+            fill="#FDE047"
+            className="animate-sushi-gold-twinkle"
+          />
+        </>
+      )}
+      {!isGold && isPremium && (
+        <path
+          d="M146 34 L147.8 39 L153 40.8 L147.8 42.5 L146 47.5 L144.2 42.5 L139 40.8 L144.2 39 Z"
+          fill="#FEF08A"
+          stroke="#D97706"
+          strokeWidth="0.7"
+          className="animate-sushi-gold-twinkle"
+        />
+      )}
     </svg>
   );
 };

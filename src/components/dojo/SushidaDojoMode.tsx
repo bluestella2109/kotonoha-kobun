@@ -46,7 +46,9 @@ import {
 import { StampCelebrationOverlay, StampCelebrationData } from '../StampCelebrationOverlay';
 import {
   SUSHI_VARIETIES,
+  LUXURY_GOLD_VARIETIES,
   SushiVariety,
+  selectDynamicSushiVariety,
   SushiPlateIllustration,
   SoySauceDishSvg,
   YunomiTeaCupSvg,
@@ -207,7 +209,9 @@ function buildSushidaOrders(
   }
 
   return chosenWords.map((word, idx) => {
-    const sushi = SUSHI_VARIETIES[(idx + Math.floor(Math.random() * 2)) % SUSHI_VARIETIES.length];
+    // 初期皿は並皿（玉子・まぐろ・サーモン・えび・はまち）をベースとし、コンボ・スコアに応じて動的に特選・金皿へ昇格させる
+    const regularPool = SUSHI_VARIETIES.slice(0, 5);
+    const sushi = regularPool[(idx + Math.floor(Math.random() * 2)) % regularPool.length];
     const { primaryDisplay } = getSushidaTargetCandidates(word);
     return {
       uid: `plate-${idx}-${word.id}-${Math.random().toString(36).slice(2, 6)}`,
@@ -275,8 +279,35 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
   const course = COURSES[courseId];
   const limitMs = course.secondsPerPlate * 1000;
-  const currentOrder = orders[plateIndex] || null;
+  const earnedYen = eatenPlates.length * YEN_PER_PLATE;
+  const netProfitYen = earnedYen - ENTRY_FEE_YEN;
+  const remainingPlatesCount = Math.max(0, orders.length - plateIndex);
   const isFever = combo >= 5;
+
+  const rawOrder = orders[plateIndex] || null;
+  const currentOrder = useMemo<PlateOrder | null>(() => {
+    if (!rawOrder) return null;
+    const dynamicSushi = selectDynamicSushiVariety(
+      rawOrder.sushi,
+      combo,
+      earnedYen,
+      plateIndex
+    );
+    if (dynamicSushi.id === rawOrder.sushi.id) return rawOrder;
+    return { ...rawOrder, sushi: dynamicSushi };
+  }, [rawOrder, combo, earnedYen, plateIndex]);
+
+  const plateTierCounts = useMemo(() => {
+    let regular = 0;
+    let premium = 0;
+    let gold = 0;
+    for (const p of eatenPlates) {
+      if (p.sushi.tier === 'gold') gold += 1;
+      else if (p.sushi.tier === 'premium' || p.sushi.isPremium) premium += 1;
+      else regular += 1;
+    }
+    return { regular, premium, gold };
+  }, [eatenPlates]);
 
   const handleLayoutChange = (next: SushidaKeyboardLayout) => {
     setKbLayout(next);
@@ -314,10 +345,6 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
       isFever
     );
   }, [isFever, muted, bgmEnabled, settings.soundVolume]);
-
-  const earnedYen = eatenPlates.length * YEN_PER_PLATE;
-  const netProfitYen = earnedYen - ENTRY_FEE_YEN;
-  const remainingPlatesCount = Math.max(0, orders.length - plateIndex);
 
   const spawnCoin = useCallback((text: string, isBonus = false) => {
     const id = Date.now() + Math.floor(Math.random() * 1000);
@@ -472,26 +499,38 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
       setCombo(nextCombo);
       setBestCombo(nextBestCombo);
       setEatenPlates(nextEaten);
-      setChefMood(nextCombo >= 5 ? 'celebrate' : 'happy');
+      const isGoldPlate = solvedOrder.sushi.tier === 'gold';
+      const isPremiumPlate = solvedOrder.sushi.tier === 'premium' || solvedOrder.sushi.isPremium;
+      setChefMood(isGoldPlate || nextCombo >= 5 ? 'celebrate' : 'happy');
       setChefSpeech(
-        nextCombo >= 10
-          ? `神業 ${nextCombo}連続！`
-          : nextCombo >= 5
-            ? `${nextCombo}連食フィーバー！`
-            : nextEaten.length === 30
-              ? '30皿で元取り！'
-              : 'あいよ＋100円！'
+        nextEaten.length === 30
+          ? '30皿達成！次から黒字＆金皿！'
+          : isGoldPlate
+            ? `極上金皿！${solvedOrder.sushi.netaName}一丁！`
+            : nextCombo >= 10
+              ? `神業 ${nextCombo}連続！`
+              : nextCombo >= 5
+                ? `${nextCombo}連食フィーバー！`
+                : isPremiumPlate
+                  ? `特選${solvedOrder.sushi.netaName}！見事！`
+                  : nextCombo === 3
+                    ? '3連続！特選ネタ解禁！'
+                    : 'あいよ＋100円！'
       );
 
       if (!muted) {
         playSushiCashSound(settings.soundVolume, nextCombo);
-        if (nextCombo > 0 && nextCombo % 5 === 0) {
+        if ((nextCombo > 0 && nextCombo % 5 === 0) || (isGoldPlate && nextCombo >= 5)) {
           playSushiComboFeverSound(settings.soundVolume);
         }
       }
       spawnCoin(
-        nextCombo >= 5 ? `+100円 (${nextCombo}連!)` : '+100円',
-        nextEaten.length >= 31 || nextCombo >= 5
+        isGoldPlate
+          ? `+100円 ✨金皿(${nextCombo}連)`
+          : nextCombo >= 5
+            ? `+100円 (${nextCombo}連!)`
+            : '+100円',
+        isGoldPlate || nextEaten.length >= 31 || nextCombo >= 5
       );
 
       if (nextEaten.length === 31) {
@@ -502,7 +541,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
           label: '31皿達成！ここからお得！',
           tone: 'gold',
         });
-      } else if (nextCombo > 0 && nextCombo % 5 === 0) {
+      } else if (isGoldPlate || (nextCombo > 0 && nextCombo % 5 === 0)) {
         triggerSmallConfetti(false);
       }
 
@@ -1012,6 +1051,22 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* 皿ランク内訳バー（並皿・特選皿・極上金皿） */}
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1 border-t border-dashed border-[#D4CBB8] text-[11px] font-bold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF2E1] border border-[#D4CBB8] text-[#5C544B]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#D6382E]" />
+                  並皿 ×{plateTierCounts.regular}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FDF8EC] border border-[#D97706]/50 text-[#92400E]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#2A221F] ring-1 ring-[#E5B85C]" />
+                  特選（大トロ・ウニ等） ×{plateTierCounts.premium}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gradient-to-r from-[#FEF3C7] via-[#FDE68A] to-[#FEF3C7] border border-[#D97706] text-[#78350F] shadow-2xs">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] ring-1 ring-[#FEF08A]" />
+                  極上金皿 ×{plateTierCounts.gold}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -1161,13 +1216,13 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
           </div>
         </div>
 
-        {/* 2. Authentic Matcha Wall + Oak Wooden Belt + Counter Stage (Fluid height, zero overflow!) */}
+        {/* 2. Authentic Matcha Wall + Oak Wooden Belt + Counter Stage (Sushi always frontmost, zero clipping) */}
         <div
           ref={beltRef}
-          className="relative flex-1 min-h-[178px] max-h-[252px] w-full rounded-xl border-2 border-[#8D5A20] overflow-hidden select-none bg-[#AAB96B] dark:bg-[#232A18]"
+          className="relative h-[214px] sm:h-[246px] shrink-0 w-full rounded-xl border-2 border-[#8D5A20] overflow-hidden select-none bg-[#AAB96B] dark:bg-[#232A18]"
         >
           {/* Floating +100 yen Coins Popups */}
-          <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center z-30">
+          <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center z-40">
             {floatingCoins.map(fc => (
               <div
                 key={fc.id}
@@ -1190,20 +1245,33 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
             </div>
           </div>
 
-          {/* Subtle Rear Sushi Plates Gliding Along Matcha Wall */}
+          {/* Subtle Rear Sushi Plates Gliding Along Matcha Wall (upgrades to Gold / Luxury on combo/high score) */}
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 top-1 h-10 pointer-events-none overflow-hidden opacity-25"
+            className={`absolute inset-x-0 top-1.5 h-11 pointer-events-none overflow-hidden z-0 transition-opacity ${
+              currentOrder?.sushi.tier === 'gold' || isFever ? 'opacity-40' : 'opacity-25'
+            }`}
           >
             <div className="flex items-center gap-28 animate-sushi-bg-glide whitespace-nowrap">
-              {[SUSHI_VARIETIES[2], SUSHI_VARIETIES[4], SUSHI_VARIETIES[6]].map((v, i) => (
+              {(currentOrder?.sushi.tier === 'gold' || earnedYen >= 3000
+                ? LUXURY_GOLD_VARIETIES
+                : combo >= 3 || earnedYen >= 1500
+                  ? [SUSHI_VARIETIES[5], SUSHI_VARIETIES[6], SUSHI_VARIETIES[7]]
+                  : [SUSHI_VARIETIES[2], SUSHI_VARIETIES[4], SUSHI_VARIETIES[6]]
+              ).map((v, i) => (
                 <SushiPlateIllustration key={i} variety={v} className="w-16 h-11 shrink-0" />
               ))}
             </div>
           </div>
 
-          {/* Warm Light-Oak Curved Wooden Conveyor Lane (IMG_0081 Iconic Lane!) */}
-          <div className="absolute inset-x-0 bottom-[52px] sm:bottom-[58px] h-[56px] sm:h-[64px] bg-[#DFB26D] dark:bg-[#7A5324] border-t-2 border-b-2 border-[#B37C3A] shadow-inner overflow-hidden">
+          {/* Warm Light-Oak Curved Wooden Conveyor Lane (with Gold Shimmer on Gold/Fever plates) */}
+          <div className="absolute inset-x-0 bottom-[48px] sm:bottom-[54px] h-[54px] sm:h-[62px] bg-[#DFB26D] dark:bg-[#7A5324] border-t-2 border-b-2 border-[#B37C3A] shadow-inner overflow-hidden z-0">
+            {(currentOrder?.sushi.tier === 'gold' || isFever) && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 w-36 bg-gradient-to-r from-transparent via-[#FEF08A]/45 to-transparent animate-sushi-gold-sweep z-10"
+              />
+            )}
             <div
               className={`flex h-full ${
                 phase === 'PLAYING'
@@ -1225,12 +1293,17 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
           </div>
 
           {/* Foreground Customer Table Counter (Sign + Soy Sauce | Stacked Plates | Steaming Tea) */}
-          <div className="absolute inset-x-0 bottom-0 h-[52px] sm:h-[58px] bg-gradient-to-b from-[#E5B873] to-[#CFA056] dark:from-[#5D3F1E] dark:to-[#482F15] px-2.5 sm:px-5 flex items-end justify-between pb-1">
-            {/* Left: Table Plate Counter Sign + Soy Sauce */}
+          <div className="absolute inset-x-0 bottom-0 h-[48px] sm:h-[54px] z-10 bg-gradient-to-b from-[#E5B873] to-[#CFA056] dark:from-[#5D3F1E] dark:to-[#482F15] px-2.5 sm:px-5 flex items-end justify-between pb-1">
+            {/* Left: Table Plate Counter Sign + Gold Count + Soy Sauce */}
             <div className="flex items-end gap-2">
               <div className="flex flex-col items-center">
-                <div className="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#9CA3AF] shadow-xs font-mincho text-xs sm:text-sm font-black text-[#1F1B18] tabular-nums leading-tight">
-                  {eatenPlates.length}皿
+                <div className="px-2.5 py-0.5 rounded-md bg-white border-2 border-[#9CA3AF] shadow-xs font-mincho text-xs sm:text-sm font-black text-[#1F1B18] tabular-nums leading-tight flex items-center gap-1">
+                  <span>{eatenPlates.length}皿</span>
+                  {plateTierCounts.gold > 0 && (
+                    <span className="px-1 rounded bg-[#FEF08A] border border-[#D97706] text-[10px] font-sans font-black text-[#92400E]">
+                      金{plateTierCounts.gold}
+                    </span>
+                  )}
                 </div>
                 <div className="w-1 h-2 bg-[#9CA3AF]" />
                 <div className="w-5 h-1 rounded-full bg-[#9CA3AF]" />
@@ -1238,20 +1311,27 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
               <SoySauceDishSvg className="w-12 h-7 sm:w-14 sm:h-8 hidden sm:block" />
             </div>
 
-            {/* Center: Stacked Ceramic Eaten Plates */}
-            <div className="flex flex-col-reverse items-center justify-start max-h-[44px] overflow-hidden pb-0.5">
+            {/* Center: Stacked Ceramic Eaten Plates (Gold plates shine metallic gold!) */}
+            <div className="flex flex-col-reverse items-center justify-start max-h-[42px] overflow-hidden pb-0.5">
               {eatenPlates.length === 0 ? (
                 <div className="w-20 h-2.5 rounded-full bg-white/45 border border-black/10" />
               ) : (
-                eatenPlates.slice(-8).map((p, idx) => (
-                  <div
-                    key={p.uid + idx}
-                    className="w-20 sm:w-24 h-1.5 rounded-full bg-white border-x-4 shadow-2xs animate-sushi-plate-drop -mt-0.5"
-                    style={{
-                      borderColor: p.sushi.plateColor,
-                    }}
-                  />
-                ))
+                eatenPlates.slice(-8).map((p, idx) => {
+                  const isGoldStack = p.sushi.tier === 'gold';
+                  return (
+                    <div
+                      key={p.uid + idx}
+                      className={`w-20 sm:w-24 h-1.5 rounded-full border-x-4 shadow-2xs animate-sushi-plate-drop -mt-0.5 ${
+                        isGoldStack
+                          ? 'bg-gradient-to-r from-[#B45309] via-[#FEF08A] to-[#B45309]'
+                          : 'bg-white'
+                      }`}
+                      style={{
+                        borderColor: isGoldStack ? '#92400E' : p.sushi.plateColor,
+                      }}
+                    />
+                  );
+                })
               )}
             </div>
 
@@ -1261,33 +1341,53 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
             </div>
           </div>
 
-          {/* Active Moving 2-Piece Sushi Plate + Dark Plaque Overlay (IMG_0081 Style!) */}
+          {/* Active Moving 2-Piece Sushi Plate (FRONTMOST z-30) + Dark Plaque Below (z-20) */}
           {currentOrder && phase !== 'PAUSED' && !plateResolution && (
             <div
-              className="absolute bottom-[56px] sm:bottom-[64px] z-20 will-change-transform flex flex-col items-center"
+              className="absolute bottom-[8px] sm:bottom-[12px] z-30 will-change-transform flex flex-col items-center pointer-events-none"
               style={{
                 width: `${carrierWidth}px`,
                 transform: `translate3d(${carrierX}px, 0, 0)`,
               }}
             >
-              {/* Large 2-Piece Sushi Plate */}
-              <div className={isTimeUrgent ? 'animate-sushi-wobble' : 'animate-sushi-float'}>
+              {/* Frontmost Unobstructed 2-Piece Sushi Plate */}
+              <div
+                className={`relative z-30 ${
+                  isTimeUrgent ? 'animate-sushi-wobble' : 'animate-sushi-float'
+                }`}
+              >
                 <SushiPlateIllustration
                   variety={currentOrder.sushi}
-                  className="w-40 h-26 sm:w-48 sm:h-30"
+                  className="w-36 h-24 sm:w-44 sm:h-28 drop-shadow-md"
                 />
               </div>
 
-              {/* Iconic Dark-Espresso White-Bordered Meaning Plaque overlapping lower plate */}
+              {/* Dark-Espresso Meaning Plaque cleanly tucked below plate shadow (z-20, never covers sushi!) */}
               <div
-                className={`-mt-6 w-full rounded-xl border-2 px-3 py-1.5 shadow-xl transition-colors ${
+                className={`relative z-20 -mt-3 sm:-mt-3.5 w-full rounded-xl border-2 px-2.5 py-1 shadow-xl transition-colors ${
                   isTimeUrgent
                     ? 'bg-[#5A1814]/95 border-[#FCA5A5]'
-                    : 'bg-[#2E241C]/95 border-white'
+                    : currentOrder.sushi.tier === 'gold'
+                      ? 'bg-[#2C1B0B]/95 border-[#FACC15] ring-2 ring-[#FEF08A]/45'
+                      : currentOrder.sushi.tier === 'premium'
+                        ? 'bg-[#261D17]/95 border-[#F59E0B]'
+                        : 'bg-[#2E241C]/95 border-white'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-[#FDE68A]">
-                  <span>{currentOrder.sushi.netaName}皿（＋100円）</span>
+                  <span className="flex items-center gap-1">
+                    {currentOrder.sushi.tier === 'gold' && (
+                      <span className="px-1 py-px rounded bg-gradient-to-r from-[#F59E0B] to-[#FDE047] text-[#451A03] text-[9px] font-black">
+                        金皿
+                      </span>
+                    )}
+                    {currentOrder.sushi.tier === 'premium' && (
+                      <span className="px-1 py-px rounded bg-[#78350F] border border-[#F59E0B]/60 text-[#FDE68A] text-[9px] font-black">
+                        特選
+                      </span>
+                    )}
+                    <span>{currentOrder.sushi.netaName}（＋100円）</span>
+                  </span>
                   <span
                     className={`font-mono font-black tabular-nums ${
                       isTimeUrgent ? 'text-[#FCA5A5] animate-pulse' : 'text-white'
@@ -1296,13 +1396,17 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                     残 {remainingSec.toFixed(1)}s
                   </span>
                 </div>
-                <div className="font-mincho text-sm sm:text-base font-bold text-white leading-snug text-center line-clamp-2">
+                <div className="font-mincho text-xs sm:text-sm font-bold text-white leading-snug text-center line-clamp-2">
                   {currentOrder.meaningSummary}
                 </div>
-                <div className="mt-1 h-1 w-full rounded-full bg-white/20 overflow-hidden">
+                <div className="mt-0.5 h-1 w-full rounded-full bg-white/20 overflow-hidden">
                   <div
                     className={`h-full rounded-full ${
-                      isTimeUrgent ? 'bg-[#F87171]' : 'bg-[#86EFAC]'
+                      isTimeUrgent
+                        ? 'bg-[#F87171]'
+                        : currentOrder.sushi.tier === 'gold'
+                          ? 'bg-[#FACC15]'
+                          : 'bg-[#86EFAC]'
                     }`}
                     style={{ width: `${Math.max(0, (1 - progress) * 100)}%` }}
                   />
@@ -1313,17 +1417,35 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
           {/* Resolution Celebration / Miss Overlay */}
           {plateResolution && (
-            <div className="absolute inset-0 z-30 flex flex-col items-center justify-center pointer-events-none">
+            <div className="absolute inset-0 z-40 flex flex-col items-center justify-center pointer-events-none">
               {plateResolution.type === 'eaten' ? (
                 <div className="relative flex flex-col items-center">
-                  <div className="absolute w-28 h-28 rounded-full bg-[#FACC15]/50 animate-sushi-spark-burst" />
+                  <div
+                    className={`absolute rounded-full animate-sushi-spark-burst ${
+                      plateResolution.sushi.tier === 'gold'
+                        ? 'w-36 h-36 bg-[#FDE047]/70'
+                        : 'w-28 h-28 bg-[#FACC15]/50'
+                    }`}
+                  />
                   <div className="animate-sushi-eat-fly flex flex-col items-center">
                     <SushiPlateIllustration
                       variety={plateResolution.sushi}
                       className="w-36 h-24 sm:w-44 sm:h-28"
                     />
-                    <span className="px-3.5 py-0.5 rounded-full bg-[#2F5D46] text-white font-mincho font-bold text-sm shadow-lg">
-                      完食！ {plateResolution.answerText}
+                    <span
+                      className={`px-3.5 py-0.5 rounded-full font-mincho font-bold text-sm shadow-lg ${
+                        plateResolution.sushi.tier === 'gold'
+                          ? 'bg-gradient-to-r from-[#B45309] via-[#D97706] to-[#B45309] text-[#FEF08A] border border-[#FEF08A]'
+                          : plateResolution.sushi.tier === 'premium'
+                            ? 'bg-[#78350F] text-[#FEF3C7] border border-[#F59E0B]'
+                            : 'bg-[#2F5D46] text-white'
+                      }`}
+                    >
+                      {plateResolution.sushi.tier === 'gold'
+                        ? `極上金皿完食！ ${plateResolution.answerText}`
+                        : plateResolution.sushi.tier === 'premium'
+                          ? `特選完食！ ${plateResolution.answerText}`
+                          : `完食！ ${plateResolution.answerText}`}
                     </span>
                   </div>
                 </div>
@@ -1340,7 +1462,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
           {/* Paused Overlay */}
           {phase === 'PAUSED' && (
-            <div className="absolute inset-0 z-30 bg-[#1F1B18]/80 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-[#FCF9F2]">
+            <div className="absolute inset-0 z-40 bg-[#1F1B18]/80 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-[#FCF9F2]">
               <div className="font-mincho text-xl font-bold">ひと休み中</div>
               <button
                 type="button"
