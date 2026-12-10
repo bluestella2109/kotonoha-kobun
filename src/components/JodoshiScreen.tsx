@@ -53,6 +53,7 @@ import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { SiteLogo } from './SiteLogo';
 import { StampCelebrationOverlay, StampCelebrationData } from './StampCelebrationOverlay';
 import { UmeBlossomSvg } from './JapaneseDecorations';
+import { RpgCornerOrnaments, RpgCrestDivider } from './RpgDecorations';
 import {
   playQuizPinponSound,
   playQuizBubuuSound,
@@ -969,6 +970,8 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
         rangeEnd: dojoRangeEnd,
         displayMode: settings.displayMode,
         completed: true,
+        correctCount,
+        totalQuestions: activeDeckLength,
       });
       if (correctCount >= Math.ceil(activeDeckLength * 0.75)) {
         playDojoFanfareSound(settings.soundVolume);
@@ -1445,13 +1448,13 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
       )}
 
       {/* Top Sticky Header */}
-      <header className="sticky top-0 z-30 bg-[#FCF9F2]/95 backdrop-blur-md border-b border-[#D4CBB8] px-3 sm:px-6 py-2">
+      <header className="sticky top-0 z-30 rpg-header-bar backdrop-blur-md px-3 sm:px-6 py-2">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={onBackToHome}
-              className="min-h-[38px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+              className="rpg-btn-wood min-h-[38px] px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>ホーム</span>
@@ -1474,7 +1477,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                 type="button"
                 onClick={onSyncJodoshi}
                 disabled={isSyncingJodoshi}
-                className="min-h-[38px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold text-[#2F5D46] flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                className="rpg-btn-wood min-h-[38px] px-2.5 py-1 rounded-lg text-xs font-semibold text-[#2F5D46] flex items-center gap-1 cursor-pointer disabled:opacity-50"
                 title="スプレッドシート最新同期"
               >
                 <RotateCw className={`w-3.5 h-3.5 ${isSyncingJodoshi ? 'animate-spin' : ''}`} />
@@ -1502,7 +1505,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                       : `No.${dojoRangeStart}〜${dojoRangeEnd}`;
                   onStartJodoshiTimer(list, lbl);
                 }}
-                className="min-h-[38px] px-3 py-1 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="rpg-btn-primary min-h-[38px] px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 title="選択中または現在の範囲でタイマー稽古を開始"
               >
                 <Clock className="w-3.5 h-3.5" />
@@ -1519,7 +1522,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsChartFullscreen(true)}
-                  className="min-h-[38px] px-2.5 py-1 rounded-lg border border-[#1E3F5A]/45 bg-[#F0F4F8] hover:bg-[#E2EAF2] text-[#1E3F5A] text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  className="rpg-btn-wood min-h-[38px] px-2.5 py-1 rounded-lg text-[#1E3F5A] text-xs font-bold flex items-center gap-1 cursor-pointer"
                   title="助動詞の表だけを全画面表示"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
@@ -1531,10 +1534,8 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                     setIsRedSheet(r => !r);
                     setRevealedCells(new Set());
                   }}
-                  className={`min-h-[38px] px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 cursor-pointer ${
-                    isRedSheet
-                      ? 'bg-[#FDF2F0] border-[#B83B2A] text-[#B83B2A]'
-                      : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B] hover:text-[#1F1B18]'
+                  className={`rpg-btn-wood min-h-[38px] px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer ${
+                    isRedSheet ? '!bg-[#FDF2F0] !border-[#B83B2A] text-[#B83B2A]' : 'text-[#5C544B]'
                   }`}
                 >
                   {isRedSheet ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -1546,10 +1547,10 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
             <button
               type="button"
               onClick={onOpenWordbook}
-              className="min-h-[38px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-medium text-[#1E3F5A] flex items-center gap-1 cursor-pointer"
+              className="rpg-btn-wood min-h-[38px] px-2.5 py-1 rounded-lg text-xs font-medium text-[#1E3F5A] flex items-center gap-1 cursor-pointer"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">単語帳</span>
+              <span className="hidden sm:inline">秘録図鑑</span>
             </button>
           </div>
         </div>
@@ -1602,7 +1603,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
           /* ================= 1. COMPACT SINGLE-SCREEN VERTICAL CHART ================= */
           <div className="space-y-2 animate-wa-rise">
             {/* Compact Filter & Selection Bar */}
-            <div className="wa-card rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="rpg-frame rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1 flex-wrap text-[11px]">
                 {(
                   [
@@ -1808,8 +1809,10 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
           <>
             {dojoStage === 'select' && (
               <div className="space-y-4 animate-wa-rise max-w-4xl mx-auto w-full">
-                <div className="wa-card rounded-2xl p-5 sm:p-6 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5DEC9] pb-3">
+                <div className="rpg-frame rounded-2xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
+                  <RpgCornerOrnaments sizeClass="w-4 h-4" />
+                  <RpgCrestDivider label="AUXILIARY QUESTS · 助動詞修練場" />
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C6A463]/35 pb-3">
                     <div>
                       <h2 className="font-mincho text-lg sm:text-xl font-bold text-[#1F1B18]">
                         ① 助動詞 練習道場を選択
@@ -1828,7 +1831,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                           label: '例文・記述演習（メイン）',
                           desc: '下線部の「意味・基本形・活用形」を3項目記述',
                           badge: '入試記述',
-                          accent: 'border-[#B83B2A]/45 bg-[#FDF2F0] hover:bg-[#FCE6E2]',
+                          accent: '',
                           iconBg: 'bg-[#B83B2A] text-[#FCF9F2]',
                           icon: PenLine,
                         },
@@ -1837,7 +1840,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                           label: '総合識別テスト',
                           desc: '傍線部「に・ぬ・る・れ・なり」等の識別を4択で解答',
                           badge: '識別強化',
-                          accent: 'border-[#1E3F5A]/40 bg-[#F0F4F8] hover:bg-[#E2EAF2]',
+                          accent: '',
                           iconBg: 'bg-[#1E3F5A] text-[#FCF9F2]',
                           icon: Target,
                         },
@@ -1846,7 +1849,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                           label: '意味当て',
                           desc: '助動詞の意味の組み合わせを4択で素早く判定',
                           badge: '意味暗記',
-                          accent: 'border-[#D4CBB8] bg-[#FCF9F2] hover:border-[#B83B2A]',
+                          accent: '',
                           iconBg: 'bg-[#8C2A1C] text-[#FCF9F2]',
                           icon: Sparkles,
                         },
@@ -1855,7 +1858,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                           label: '接続当て',
                           desc: '直前の語の活用形・体言などの接続を正確に解答',
                           badge: '接続確認',
-                          accent: 'border-[#D4CBB8] bg-[#FCF9F2] hover:border-[#1E3F5A]',
+                          accent: '',
                           iconBg: 'bg-[#2F5D46] text-[#FCF9F2]',
                           icon: Compass,
                         },
@@ -1864,7 +1867,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                           label: '活用・型クイズ',
                           desc: '活用の型や未然〜命令の各活用形を出題',
                           badge: '活用表',
-                          accent: 'border-[#D4CBB8] bg-[#FCF9F2] hover:border-[#B46914]',
+                          accent: '',
                           iconBg: 'bg-[#B46914] text-[#FCF9F2]',
                           icon: Grid2x2,
                         },
@@ -1873,7 +1876,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                           label: '縦書きめくり札',
                           desc: '縦書きの札を裏返して意味・活用・覚え方を仕分け',
                           badge: '暗記札',
-                          accent: 'border-[#D4CBB8] bg-[#FCF9F2] hover:border-[#2F5D46]',
+                          accent: '',
                           iconBg: 'bg-[#1F1B18] text-[#FCF9F2]',
                           icon: Layers,
                         },
@@ -1896,17 +1899,18 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                             setDojoMode(item.id);
                             setDojoStage('setup');
                           }}
-                          className={`p-4 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${item.accent}`}
+                          className={`rpg-quest-card p-4 rounded-xl text-left cursor-pointer flex flex-col justify-between gap-2.5 ${item.accent}`}
                         >
-                          <div className="flex items-start justify-between gap-2">
+                          <RpgCornerOrnaments sizeClass="w-3 h-3" />
+                          <div className="flex items-start justify-between gap-2 relative z-10">
                             <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${item.iconBg}`}>
                               <Icon className="w-4 h-4" />
                             </div>
-                            <span className="px-2 py-0.5 rounded bg-[#FCF9F2]/90 border border-[#D4CBB8] text-[10px] font-bold text-[#5C544B]">
+                            <span className="text-[10px] font-mono font-bold text-[#8C2A1C]">
                               {item.badge}
                             </span>
                           </div>
-                          <div>
+                          <div className="relative z-10">
                             <div className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18]">
                               {item.label}
                             </div>
@@ -1920,7 +1924,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                   </div>
 
                   {onOpenSeriousTest && (
-                    <div className="pt-2 border-t border-[#E5DEC9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="pt-2 border-t border-[#C6A463]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="text-xs text-[#5C544B]">
                         <strong className="text-[#1E3F5A]">本格確認テスト：</strong>
                         時間制限・一括採点・成績評価付きの「助動詞 例文記述テスト」を受験できます。
@@ -1928,7 +1932,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                       <button
                         type="button"
                         onClick={onOpenSeriousTest}
-                        className="min-h-[40px] px-4 py-2 rounded-xl bg-[#1E3F5A] hover:bg-[#163147] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                        className="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-b from-[#264E6E] to-[#1E3F5A] hover:brightness-110 text-[#FCF9F2] border border-[#93C5FD]/35 border-b-[3px] border-b-[#102536] text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                       >
                         <FileCheck2 className="w-4 h-4" />
                         <span>助動詞 本格確認テストへ</span>
@@ -1940,7 +1944,8 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
             )}
 
             {dojoStage === 'setup' && (
-              <div className="wa-card rounded-2xl p-5 sm:p-6 space-y-4 max-w-3xl mx-auto w-full animate-wa-rise">
+              <div className="rpg-frame rounded-2xl p-5 sm:p-6 space-y-4 max-w-3xl mx-auto w-full animate-wa-rise relative overflow-hidden">
+                <RpgCornerOrnaments sizeClass="w-4 h-4" />
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5DEC9] pb-3">
                   <div className="flex items-center gap-2.5">
                     <button

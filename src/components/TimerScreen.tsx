@@ -39,6 +39,7 @@ import confetti from 'canvas-confetti';
 import { WordWithRelatedDisplay } from './WordWithRelatedDisplay';
 import { getWordKnowledge } from '../utils/wordKnowledge';
 import { UmeBlossomSvg } from './JapaneseDecorations';
+import { RpgCornerOrnaments, RpgMonSeal } from './RpgDecorations';
 import { SiteLogo } from './SiteLogo';
 
 interface TimerScreenProps {
@@ -447,7 +448,8 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   if (!activeItemId) {
     return (
       <div className="fixed inset-0 h-[100dvh] overflow-hidden washi-canvas text-[#1F1B18] flex flex-col items-center justify-center p-6 select-none z-50">
-        <div className="w-full max-w-md wa-card rounded-xl p-8 flex flex-col items-center text-center space-y-4">
+        <div className="w-full max-w-md rpg-frame rounded-2xl p-8 flex flex-col items-center text-center space-y-4 relative overflow-hidden">
+          <RpgCornerOrnaments sizeClass="w-4 h-4" />
           <SiteLogo className="w-12 h-12" />
           <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">
             {isJodoshiMode ? '学習対象の助動詞がありません' : '学習対象の古文単語がありません'}
@@ -457,7 +459,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           </p>
           <button
             onClick={onExit}
-            className="px-6 py-2.5 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+            className="rpg-btn-primary px-6 py-2.5 rounded-lg text-xs font-bold cursor-pointer"
           >
             ホームへ戻る (Esc)
           </button>
@@ -481,9 +483,10 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   if (phase === 'finished') {
     return (
       <div className="fixed inset-0 h-[100dvh] overflow-hidden washi-canvas text-[#1F1B18] flex flex-col items-center justify-center p-4 sm:p-6 select-none z-50">
-        <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 flex flex-col items-center text-center shadow-lg space-y-5 animate-wa-rise relative">
-          <div className="relative w-14 h-14 rounded-xl bg-[#B83B2A] border border-[#8C2A1C] text-[#FCF9F2] font-mincho font-bold text-2xl flex items-center justify-center shadow-xs">
-            完
+        <div className="w-full max-w-md rpg-frame rounded-2xl p-6 sm:p-8 flex flex-col items-center text-center space-y-5 animate-wa-rise relative overflow-hidden">
+          <RpgCornerOrnaments sizeClass="w-4 h-4" />
+          <div className="relative">
+            <RpgMonSeal kanji="完" tier="gold" size="lg" />
             <UmeBlossomSvg className="w-6 h-6 absolute -top-2.5 -right-2.5 animate-wa-ume" />
           </div>
           <div className="w-24 wagara-divider" aria-hidden="true" />
@@ -525,14 +528,14 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             <div className="flex gap-2 w-full">
               <button
                 onClick={restartSession}
-                className="flex-1 min-h-[44px] py-3 px-3 rounded-xl border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[#1F1B18] font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="rpg-btn-wood flex-1 min-h-[44px] py-3 px-3 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>もう一度</span>
               </button>
               <button
                 onClick={handleExitWithSave}
-                className="flex-1 min-h-[44px] py-3 px-3 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="rpg-btn-primary flex-1 min-h-[44px] py-3 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Home className="w-3.5 h-3.5" />
                 <span>ホームへ</span>
@@ -547,11 +550,11 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
   return (
     <div className="fixed inset-0 h-[100dvh] washi-canvas text-[#1F1B18] flex flex-col justify-between select-none overflow-hidden">
       {/* Compact Top Header */}
-      <header className="shrink-0 px-3 sm:px-6 py-2 flex items-center justify-between border-b border-[#D4CBB8] bg-[#FCF9F2]/95 backdrop-blur-sm z-20">
+      <header className="shrink-0 px-3 sm:px-6 py-2 flex items-center justify-between rpg-header-bar backdrop-blur-sm z-20">
         <div className="flex items-center gap-2">
           <button
             onClick={handleExitWithSave}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] text-[#5C544B] hover:text-[#1F1B18] hover:bg-[#EFE8D8] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+            className="rpg-btn-wood flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap"
           >
             <X className="w-3.5 h-3.5" />
             <span>終了</span>
@@ -688,7 +691,8 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
             {/* CONTENT CARD */}
             {effectiveDisplayMode === 'timer_only' ? (
-              <div className="w-full wa-card rounded-xl p-4 sm:p-6 flex flex-col items-center text-center">
+              <div className="w-full rpg-frame rounded-2xl p-4 sm:p-6 flex flex-col items-center text-center relative overflow-hidden">
+                <RpgCornerOrnaments sizeClass="w-3.5 h-3.5" />
                 <div className="flex items-center gap-2 text-xs font-mono text-[#6B635B] mb-2">
                   <span>{isJodoshiMode ? '助動詞番号' : '古文単語番号'}</span>
                   {isJodoshiMode && currentJodoshi ? (
@@ -768,7 +772,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
               </div>
             ) : isJodoshiMode && currentJodoshi ? (
               /* Dedicated Auxiliary Verb Card inside Timer Screen (Essential-only layout + Vertical Table) */
-              <div className="w-full wa-card rounded-xl px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col items-center text-center max-h-[58dvh] sm:max-h-[64dvh] overflow-y-auto space-y-2.5">
+              <div className="w-full rpg-frame rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 flex flex-col items-center text-center max-h-[58dvh] sm:max-h-[64dvh] overflow-y-auto space-y-2.5">
                 <div className="w-full flex items-center justify-between gap-2 pb-1.5 border-b border-[#E5DEC9] text-[11px] text-[#5C544B] shrink-0">
                   <div className="flex items-center gap-1.5 font-mono tabular-nums flex-wrap">
                     <span className="font-semibold text-[#1F1B18]">No. {currentJodoshi.id}</span>
@@ -880,7 +884,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
               </div>
             ) : (
               /* Tanzaku Washi Word Card */
-              <div className="w-full wa-card rounded-xl px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col items-center text-center max-h-[56dvh] sm:max-h-[62dvh] overflow-y-auto">
+              <div className="w-full rpg-frame rounded-2xl px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col items-center text-center max-h-[56dvh] sm:max-h-[62dvh] overflow-y-auto">
                 {/* Top Metadata */}
                 <div className="w-full flex items-center justify-between pb-1.5 border-b border-[#E5DEC9] text-xs text-[#5C544B] shrink-0">
                   <div className="flex items-center gap-2 font-mono tabular-nums">
@@ -957,10 +961,10 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
           {/* Control Panel */}
           <aside
-            className="flex flex-row sm:flex-col items-stretch justify-center gap-1.5 p-2 rounded-xl wa-card shrink-0 w-full sm:w-auto"
+            className="flex flex-row sm:flex-col items-stretch justify-center gap-1.5 p-2 rounded-2xl rpg-frame shrink-0 w-full sm:w-auto"
             aria-label="タイマー操作盤"
           >
-            <div className="hidden sm:block text-[10px] font-mincho font-semibold text-[#6B635B] text-center py-0.5 border-b border-[#E5DEC9]">
+            <div className="hidden sm:block text-[10px] font-mincho font-semibold text-[#6B635B] text-center py-0.5 border-b border-[#C6A463]/40">
               操作盤
             </div>
 
@@ -968,8 +972,8 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
               onClick={() => setIsPaused(p => !p)}
               className={`flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 sm:py-2.5 px-2 rounded-lg flex flex-col items-center justify-center transition-colors cursor-pointer ${
                 isPaused
-                  ? 'bg-[#2F5D46] hover:bg-[#234735] text-[#FCF9F2]'
-                  : 'bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2]'
+                  ? 'bg-gradient-to-b from-[#3D7A5B] to-[#2F5D46] border-b-2 border-[#1A3B2B] text-[#FCF9F2]'
+                  : 'rpg-btn-primary'
               }`}
               title="一時停止 / 再開 (Space)"
             >
@@ -986,7 +990,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             <button
               onClick={goToPreviousWord}
               disabled={currentIndex === 0}
-              className="flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] disabled:opacity-30 disabled:pointer-events-none flex flex-col items-center justify-center transition-colors cursor-pointer"
+              className="rpg-btn-wood flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg disabled:opacity-30 disabled:pointer-events-none flex flex-col items-center justify-center cursor-pointer"
               title="前の単語に戻る (←)"
             >
               <SkipBack className="w-4 h-4 mb-0.5" />
@@ -995,7 +999,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
             <button
               onClick={advanceToNextWord}
-              className="flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] flex flex-col items-center justify-center transition-colors cursor-pointer"
+              className="rpg-btn-wood flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg flex flex-col items-center justify-center cursor-pointer"
               title="次の単語へ進む (→)"
             >
               <SkipForward className="w-4 h-4 mb-0.5" />
@@ -1004,7 +1008,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
 
             <button
               onClick={restartCurrentWord}
-              className="flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg border border-[#DDD4C0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] flex flex-col items-center justify-center transition-colors cursor-pointer"
+              className="rpg-btn-wood flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg flex flex-col items-center justify-center cursor-pointer"
               title="現在の単語をやり直す (R)"
             >
               <RotateCcw className="w-4 h-4 mb-0.5" />

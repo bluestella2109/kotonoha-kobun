@@ -1,6 +1,7 @@
 import { WordItem } from '../types';
-import { getTodayKey } from './history';
+import { getTodayKey, recordDailyAccuracyEvent } from './history';
 import { recordMemoryReview } from './forgettingCurve';
+import { markWordDiscovered } from './codex';
 
 const GAMIFICATION_STORAGE_KEY = 'kobuntimer_gamification_v1';
 
@@ -81,6 +82,8 @@ function saveGamificationStats(stats: GamificationStats): void {
 
 export function recordWordMiss(wordId: number): GamificationStats {
   recordMemoryReview(wordId, 'miss');
+  recordDailyAccuracyEvent(false);
+  markWordDiscovered(wordId);
   const prev = getGamificationStats();
   const nextMiss = { ...prev.wordMissCounts };
   nextMiss[wordId] = (nextMiss[wordId] || 0) + 1;
@@ -94,6 +97,8 @@ export function recordWordMiss(wordId: number): GamificationStats {
 
 export function recordWordHit(wordId: number): GamificationStats {
   recordMemoryReview(wordId, 'hit');
+  recordDailyAccuracyEvent(true);
+  markWordDiscovered(wordId);
   const prev = getGamificationStats();
   if (!prev.wordMissCounts[wordId]) return prev;
   const nextMiss = { ...prev.wordMissCounts };
@@ -112,6 +117,7 @@ export function recordWordHit(wordId: number): GamificationStats {
 
 export function recordWordStudied(wordId: number): void {
   recordMemoryReview(wordId, 'studied');
+  markWordDiscovered(wordId);
 }
 
 export function recordKarutaResult(correctCount: number, maxCombo: number): GamificationStats {

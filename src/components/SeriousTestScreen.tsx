@@ -612,6 +612,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
     if (!hasRecordedSessionRef.current) {
       hasRecordedSessionRef.current = true;
       const ids = results.map(r => r.question.entry.id);
+      const jodoshiCorrect = results.filter(r => r.allOk).length;
       recordLearningSession({
         durationSeconds: Math.max(5, elapsedSec),
         wordsCount: results.length,
@@ -619,6 +620,8 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
         rangeEnd: Math.max(...ids),
         displayMode: 'word_and_timer',
         completed: true,
+        correctCount: jodoshiCorrect,
+        totalQuestions: results.length,
       });
     }
   }, [jodoshiQuestions, jodoshiAnswers, gradeSingleJodoshi, elapsedSec]);
@@ -646,6 +649,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
         }
       });
       const ids = results.map(r => r.question.word.id);
+      const wordsCorrect = results.filter(r => r.isCorrect).length;
       recordLearningSession({
         durationSeconds: Math.max(5, elapsedSec),
         wordsCount: results.length,
@@ -653,6 +657,9 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
         rangeEnd: Math.max(...ids),
         displayMode: 'word_and_timer',
         completed: true,
+        correctCount: wordsCorrect,
+        totalQuestions: results.length,
+        skipAccuracyBatch: true,
       });
     }
   }, [

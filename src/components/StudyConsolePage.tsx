@@ -31,6 +31,7 @@ import { getForgettingCurveSummary } from '../utils/forgettingCurve';
 import { hasBoldMeaning } from '../utils/meaning';
 import { WordWithRelatedDisplay } from './WordWithRelatedDisplay';
 import { UmeBlossomSvg } from './JapaneseDecorations';
+import { RpgCornerOrnaments } from './RpgDecorations';
 import { DojoMode } from './PracticeDojoScreen';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { WordSetQuickBar } from './WordSetQuickBar';
@@ -346,13 +347,13 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   return (
     <div className="min-h-screen washi-canvas text-[#1F1B18] flex flex-col select-none relative z-10">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-30 bg-[#FCF9F2]/95 backdrop-blur-md border-b border-[#D4CBB8] px-3 sm:px-6 py-2.5 sm:py-3">
+      <header className="sticky top-0 z-30 rpg-header-bar backdrop-blur-md px-3 sm:px-6 py-2.5 sm:py-3">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={onBackToHome}
-              className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] transition-colors flex items-center gap-1.5 text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
+              className="rpg-btn-wood min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>ホーム</span>
@@ -378,7 +379,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                 type="button"
                 onClick={onSyncSheet}
                 disabled={isSyncingSheet}
-                className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-medium text-[#2F5D46] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="rpg-btn-wood min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#2F5D46] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 title="スプレッドシート最新同期"
               >
                 <RotateCw className={`w-4 h-4 ${isSyncingSheet ? 'animate-spin' : ''}`} />
@@ -389,17 +390,17 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
             <button
               type="button"
               onClick={onOpenWordbook}
-              className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-medium text-[#1F1B18] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="rpg-btn-wood min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <BookOpen className="w-4 h-4 text-[#1E3F5A]" />
-              <span className="hidden sm:inline">単語帳</span>
+              <span className="hidden sm:inline">秘録図鑑</span>
             </button>
 
             {onOpenJodoshi && (
               <button
                 type="button"
                 onClick={onOpenJodoshi}
-                className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#9E5B63]/50 bg-[#FDF2F0] hover:bg-[#FCE6E2] text-xs font-bold text-[#7A3540] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="rpg-btn-wood min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#7A3540] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 title="助動詞・縦書き活用表＆専用道場を開く"
               >
                 <ScrollText className="w-4 h-4 text-[#9E5B63]" />
@@ -410,7 +411,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
             <button
               type="button"
               onClick={() => onOpenSettings('display')}
-              className="min-h-[40px] px-2.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-medium text-[#5C544B] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="rpg-btn-wood min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#5C544B] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Settings className="w-4 h-4" />
               <span className="hidden sm:inline">設定</span>
@@ -423,7 +424,8 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
       <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch animate-wa-rise">
           {/* Left Zone: Urushi & Washi Timepiece + 4 Game Modes */}
-          <section className="lg:col-span-7 wa-card rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5">
+          <section className="lg:col-span-7 rpg-frame rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden">
+            <RpgCornerOrnaments sizeClass="w-4 h-4" />
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-mincho text-[#8C2A1C] tracking-widest mb-1">
@@ -689,7 +691,8 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
           </section>
 
           {/* Right Zone: Subject Switcher (Words vs Auxiliary Verbs) + Range + Launch */}
-          <section className="lg:col-span-5 wa-card rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5">
+          <section className="lg:col-span-5 rpg-frame rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden">
+            <RpgCornerOrnaments sizeClass="w-4 h-4" />
             <div className="space-y-4">
               {onStartJodoshiTimer && (
                 <div className="p-1 rounded-xl bg-[#EFE8D8] border border-[#DDD4C0] grid grid-cols-2 gap-1">
@@ -1152,11 +1155,11 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     )
                   }
                   disabled={!canStartStudy}
-                  className="w-full min-h-[52px] py-3.5 px-6 rounded-xl bg-[#7A3540] hover:bg-[#612730] disabled:opacity-45 disabled:pointer-events-none text-[#FCF9F2] font-bold text-base flex items-center justify-center gap-3 transition-colors shadow-sm cursor-pointer active:scale-[0.99]"
+                  className="rpg-btn-primary w-full min-h-[52px] py-3.5 px-6 rounded-xl disabled:opacity-45 disabled:pointer-events-none font-bold text-base flex items-center justify-center gap-3 cursor-pointer"
                 >
                   <Play className="w-5 h-5 fill-current" />
                   <span className="font-mincho tracking-wider text-lg">
-                    助動詞タイマーを開始（{filteredJodoshi.length}語）
+                    助動詞タイマーを出陣（{filteredJodoshi.length}語）
                   </span>
                 </button>
               ) : (
@@ -1164,7 +1167,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={onStart}
                   disabled={!canStartStudy}
-                  className="w-full min-h-[52px] py-3.5 px-6 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-45 disabled:pointer-events-none text-[#FCF9F2] font-bold text-base flex items-center justify-center gap-3 transition-colors shadow-sm cursor-pointer active:scale-[0.99]"
+                  className="rpg-btn-primary w-full min-h-[52px] py-3.5 px-6 rounded-xl disabled:opacity-45 disabled:pointer-events-none font-bold text-base flex items-center justify-center gap-3 cursor-pointer"
                 >
                   <Play className="w-5 h-5 fill-current" />
                   <span className="font-mincho tracking-wider text-lg">
@@ -1174,7 +1177,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                       ? isSyncingSheet
                         ? 'シート読込中...'
                         : '該当範囲に単語なし'
-                      : 'タイマー稽古を始める'}
+                      : 'いざ出陣・タイマー稽古を開始'}
                   </span>
                 </button>
               )}
@@ -1185,7 +1188,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     <button
                       type="button"
                       onClick={onOpenJodoshi}
-                      className="min-h-[44px] py-2 px-3 rounded-xl border border-[#9E5B63]/45 bg-[#FDF2F0] hover:bg-[#FCE6E2] text-[#7A3540] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="rpg-btn-wood min-h-[44px] py-2 px-3 rounded-xl text-[#7A3540] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <ScrollText className="w-4 h-4 shrink-0" />
                       <span>助動詞 活用表・道場へ</span>
@@ -1195,7 +1198,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     <button
                       type="button"
                       onClick={onOpenJodoshiTest}
-                      className="min-h-[44px] py-2 px-3 rounded-xl border border-[#1E3F5A]/45 bg-[#F0F4F8] hover:bg-[#E2EAF2] text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="rpg-btn-wood min-h-[44px] py-2 px-3 rounded-xl text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <FileCheck2 className="w-4 h-4 shrink-0" />
                       <span>助動詞 本格確認テスト</span>
@@ -1209,7 +1212,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={onStartExamTimer}
                   disabled={totalBoldWords === 0}
-                  className="min-h-[44px] py-2 px-3 rounded-xl border border-[#B83B2A]/45 bg-[#FDF2F0] hover:bg-[#FCE6E2] disabled:opacity-45 text-[#8C2A1C] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="rpg-btn-wood min-h-[44px] py-2 px-3 rounded-xl disabled:opacity-45 text-[#8C2A1C] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Target className="w-4 h-4 text-[#B83B2A] shrink-0" />
                   <span>
@@ -1220,7 +1223,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={() => onStartTodayReview10('timer')}
                   disabled={words.length === 0}
-                  className="min-h-[44px] py-2 px-3 rounded-xl border border-[#1E3F5A]/40 bg-[#F0F4F8] hover:bg-[#E2EAF2] disabled:opacity-45 text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="rpg-btn-wood min-h-[44px] py-2 px-3 rounded-xl disabled:opacity-45 text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <CalendarCheck className="w-4 h-4 shrink-0" />
                   <span>今日の復習10語{dueCount > 0 ? `（要復習${dueCount}）` : ''}</span>
@@ -1232,7 +1235,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={onOpenTest}
                   disabled={words.length === 0}
-                  className="min-h-[44px] py-2.5 px-2.5 rounded-xl border border-[#1E3F5A]/45 bg-[#F0F4F8] hover:bg-[#E2EAF2] disabled:opacity-45 text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="rpg-btn-wood min-h-[44px] py-2.5 px-2.5 rounded-xl disabled:opacity-45 text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
                   <span>本格テスト</span>
@@ -1240,14 +1243,14 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                 <button
                   type="button"
                   onClick={onOpenWordbook}
-                  className="min-h-[44px] py-2.5 px-2.5 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  className="rpg-btn-wood min-h-[44px] py-2.5 px-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap"
                 >
-                  単語帳・選択
+                  古文秘録図鑑
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenSettings('display')}
-                  className="min-h-[44px] py-2.5 px-2.5 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="rpg-btn-wood min-h-[44px] py-2.5 px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
                   <Settings className="w-3.5 h-3.5 text-[#5C544B]" />
                   <span>詳細設定</span>

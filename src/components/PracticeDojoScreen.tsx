@@ -67,6 +67,7 @@ import { BossBattleMode } from './dojo/BossBattleMode';
 import { ContextQuizMode } from './dojo/ContextQuizMode';
 import { SushidaDojoMode } from './dojo/SushidaDojoMode';
 import { triggerWaCutin } from '../utils/cutin';
+import { RpgCornerOrnaments, RpgCrestDivider, RpgMonSeal } from './RpgDecorations';
 
 export type DojoMode =
   | 'select'
@@ -1243,12 +1244,12 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     <div className="fixed inset-0 h-[100dvh] washi-canvas text-[#1F1B18] flex flex-col justify-between overflow-hidden select-none z-40">
       <StampCelebrationOverlay stamp={dojoStamp} onDone={() => setDojoStamp(null)} />
       {/* Compact Header */}
-      <header className="shrink-0 bg-[#FCF9F2]/95 backdrop-blur-md border-b border-[#D4CBB8] px-2.5 sm:px-6 py-2.5 flex items-center justify-between gap-2 z-20">
+      <header className="shrink-0 rpg-header-bar backdrop-blur-md px-2.5 sm:px-6 py-2.5 flex items-center justify-between gap-2 z-20">
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={handleExit}
-            className="min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold text-[#1F1B18] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            className="rpg-btn-wood min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span className="hidden sm:inline">ホーム</span>
@@ -1258,7 +1259,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
             <button
               type="button"
               onClick={() => switchMode('select')}
-              className="min-h-[40px] px-2 sm:px-2.5 py-1.5 rounded-lg border border-[#D4CBB8] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs font-semibold text-[#8C2A1C] cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center"
+              className="rpg-btn-wood min-h-[40px] px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#8C2A1C] cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center"
             >
               <span className="sm:hidden">道場</span>
               <span className="hidden sm:inline">道場選択</span>
@@ -1269,7 +1270,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
         {/* Mode Switcher or Hub Title */}
         {mode === 'select' ? (
           <div className="flex items-center gap-2 font-mincho font-bold text-sm sm:text-base text-[#1F1B18]">
-            <span>ゲーム道場</span>
+            <span>武芸ゲーム道場</span>
             {isCustomFocus && (
               <span className="px-2 py-0.5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] font-sans font-bold">
                 今日の復習10語
@@ -1357,21 +1358,20 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
         }`}
       >
         {mode === 'select' ? (
-          /* ================= 0. GAME DOJO HUB (4 CORE + 3 SPECIALTY) ================= */
+          /* ================= 0. GAME DOJO QUEST HUB ================= */
           <div className="w-full max-w-4xl space-y-5 sm:space-y-6 animate-wa-rise my-auto py-2">
             <div className="text-center space-y-2 px-2">
-              <div className="inline-flex items-center gap-1.5 text-xs font-mincho font-bold tracking-[0.22em] text-[#B83B2A]">
-                <UmeBlossomSvg className="w-4 h-4 animate-wa-ume" petalColor="#B83B2A" />
-                <span>{isCustomFocus ? '今日の復習10語から道場を選ぶ' : '道場の演目を選ぶ'}</span>
-                <UmeBlossomSvg className="w-4 h-4 animate-wa-ume" petalColor="#B83B2A" />
-              </div>
+              <RpgCrestDivider
+                label={isCustomFocus ? 'FOCUS QUEST · 今日の復習10語' : 'DOJO QUESTS · 十一の武芸修練'}
+                className="max-w-md mx-auto"
+              />
               <h1 className="font-mincho text-2xl sm:text-3xl font-bold text-[#1F1B18]">
                 どの道場で稽古しますか？
               </h1>
               <p className="text-xs sm:text-sm text-[#5C544B]">
                 {isCustomFocus
                   ? `忘却曲線で選ばれた優先復習 ${words.length} 語を対象に稽古します。`
-                  : `現在の選択範囲（No.${settings.rangeStart}〜${settings.rangeEnd}・${words.length}語）をもとに道場を選べます。`}
+                  : `現在の選択範囲（No.${settings.rangeStart}〜${settings.rangeEnd}・${words.length}語）をもとに挑戦するクエストを選べます。`}
               </p>
             </div>
 
@@ -1380,32 +1380,28 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               type="button"
               disabled={allWords.length === 0}
               onClick={() => switchMode('sushida')}
-              className="w-full rounded-2xl p-4 sm:p-5 text-left border-2 border-[#C68B2C] bg-gradient-to-r from-[#FDF2F0] via-[#FEF8EC] to-[#FCF9F2] dark:from-[#2C1A19] dark:via-[#261E16] dark:to-[#1E1A17] hover:border-[#B83B2A] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer hover:-translate-y-0.5 active:scale-[0.99] shadow-sm disabled:opacity-45"
+              className="rpg-quest-card w-full rounded-2xl p-4 sm:p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer disabled:opacity-45"
             >
-              <div className="flex items-start sm:items-center gap-3.5">
-                <div className="w-13 h-13 rounded-2xl bg-[#B83B2A] text-[#FCF9F2] flex items-center justify-center shadow-sm shrink-0">
-                  <Utensils className="w-6 h-6" />
-                </div>
+              <RpgCornerOrnaments sizeClass="w-3.5 h-3.5" />
+              <div className="flex items-start sm:items-center gap-3.5 relative z-10">
+                <RpgMonSeal kanji="寿" tier="crimson" size="md" />
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] font-bold">
-                      回転寿司タイピング
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-[#FEF3C7] dark:bg-[#3A2D16] border border-[#B46914]/40 text-[10px] font-mono font-bold text-[#92400E] dark:text-[#EBB862]">
-                      先払3,000円・1皿+100円
-                    </span>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums text-[#8C2A1C] font-bold">
+                    <span>FEATURED QUEST · 回転寿司タイピング</span>
+                    <span aria-hidden="true">·</span>
+                    <span>3,000円〜10,000円コース</span>
                   </div>
                   <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">
                     古文寿司打（すしだ）
                   </h2>
                   <p className="text-xs sm:text-sm text-[#5C544B] leading-relaxed">
-                    レーンを流れるお寿司の意味から古文単語を素早く入力！31皿以上食べれば黒字でお得！
+                    レーンを流れるお寿司の意味から古文単語をローマ字で素早く入力！特選金皿やコンボフィーバーを狙おう！
                   </p>
                 </div>
               </div>
 
-              <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-[#E5DEC9]">
-                <span className="px-2.5 py-1 rounded-md bg-[#FCF9F2] border border-[#D4CBB8] text-[11px] font-mono tabular-nums text-[#5C544B]">
+              <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-[#C6A463]/35 relative z-10">
+                <span className="text-[11px] font-mono tabular-nums text-[#5C544B]">
                   {bestSushidaPlatesRecord > 0
                     ? `自己最高：${bestSushidaPlatesRecord}皿`
                     : '自己最高：未挑戦'}
@@ -1422,11 +1418,10 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 {
                   id: 'quiz' as DojoMode,
                   title: 'かるた',
-                  subtitle: '四択・10問勝負',
+                  subtitle: 'CORE QUEST · 四択10問勝負',
                   desc: '古語に合う現代語訳を4択から選ぶ王道稽古。連勝コンボに対応しています。',
                   recordLabel: `最高連勝：${bestKarutaComboRecord}連勝`,
                   icon: Sparkles,
-                  accentBorder: 'border-[#B83B2A]/40 hover:border-[#B83B2A]',
                   iconBg: 'bg-[#B83B2A] text-[#FCF9F2]',
                   actionText: 'かるたを始める →',
                   actionColor: 'text-[#B83B2A]',
@@ -1435,11 +1430,10 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 {
                   id: 'timeattack' as DojoMode,
                   title: '60秒疾風',
-                  subtitle: 'タイムアタック',
+                  subtitle: 'SPEED QUEST · タイムアタック',
                   desc: '60秒間で何語答えられるか挑戦！連勝でスコア倍率が上がり、5連勝ごとに+2秒延長されます。',
                   recordLabel: `歴代最高：${bestTimeAttackRecord}点`,
                   icon: Zap,
-                  accentBorder: 'border-[#B46914]/40 hover:border-[#B46914]',
                   iconBg: 'bg-[#B46914] text-[#FCF9F2]',
                   actionText: '60秒疾風へ →',
                   actionColor: 'text-[#B46914]',
@@ -1448,12 +1442,11 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 {
                   id: 'memory' as DojoMode,
                   title: '神経衰弱',
-                  subtitle: '古語 × 意味 札合わせ',
+                  subtitle: 'MEMORY QUEST · 古語×意味 札合',
                   desc: '裏返った12枚の札から「古文単語」と「現代語訳」のペアを揃える記憶パズルです。',
                   recordLabel:
                     bestMemoryRecord !== null ? `最速記録：${bestMemoryRecord}秒` : '最速記録：未挑戦',
                   icon: Grid2x2,
-                  accentBorder: 'border-[#2F5D46]/40 hover:border-[#2F5D46]',
                   iconBg: 'bg-[#2F5D46] text-[#FCF9F2]',
                   actionText: '神経衰弱を始める →',
                   actionColor: 'text-[#2F5D46]',
@@ -1462,11 +1455,10 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 {
                   id: 'flashcard' as DojoMode,
                   title: 'めくり札',
-                  subtitle: '両面カード暗記',
+                  subtitle: 'DECK QUEST · 両面カード暗記',
                   desc: '札をタップして意味と備考・派生語を確認し、「覚えた」「要復習」に仕分けます。',
                   recordLabel: `対象札：${words.length}枚`,
                   icon: Layers,
-                  accentBorder: 'border-[#1E3F5A]/40 hover:border-[#1E3F5A]',
                   iconBg: 'bg-[#1E3F5A] text-[#FCF9F2]',
                   actionText: 'めくり札を始める →',
                   actionColor: 'text-[#1E3F5A]',
@@ -1480,18 +1472,19 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     type="button"
                     disabled={card.disabled}
                     onClick={() => switchMode(card.id)}
-                    className={`wa-card rounded-2xl p-5 sm:p-6 text-left border transition-all flex flex-col justify-between gap-4 cursor-pointer hover:-translate-y-0.5 active:scale-[0.99] disabled:opacity-45 disabled:pointer-events-none ${card.accentBorder}`}
+                    className="rpg-quest-card rounded-2xl p-5 sm:p-6 text-left flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                   >
-                    <div className="space-y-3">
+                    <RpgCornerOrnaments sizeClass="w-3 h-3" />
+                    <div className="space-y-3 relative z-10">
                       <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           <div
                             className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-xs shrink-0 ${card.iconBg}`}
                           >
                             <Icon className="w-6 h-6" />
                           </div>
-                          <div>
-                            <div className="text-[11px] font-medium text-[#6B635B]">
+                          <div className="min-w-0">
+                            <div className="text-[10px] font-mono font-bold text-[#8C2A1C] truncate">
                               {card.subtitle}
                             </div>
                             <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">
@@ -1499,7 +1492,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                             </h2>
                           </div>
                         </div>
-                        <span className="px-2 py-1 rounded-md bg-[#F5F0E6] border border-[#E5DEC9] text-[11px] font-mono tabular-nums text-[#5C544B] shrink-0">
+                        <span className="text-[11px] font-mono tabular-nums text-[#5C544B] shrink-0">
                           {card.recordLabel}
                         </span>
                       </div>
@@ -1509,7 +1502,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     </div>
 
                     <div
-                      className={`pt-2.5 border-t border-[#E5DEC9]/80 flex items-center justify-end text-xs sm:text-sm font-bold ${card.actionColor}`}
+                      className={`pt-2.5 border-t border-[#C6A463]/35 flex items-center justify-end text-xs sm:text-sm font-bold relative z-10 ${card.actionColor}`}
                     >
                       <span>{card.actionText}</span>
                     </div>
@@ -1520,12 +1513,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
             {/* 3 Specialty Focus Modes: Bold-only Karuta, Reverse Quiz, Polysemy All-Select */}
             <div className="space-y-2.5 pt-1">
-              <div className="flex items-center gap-2 px-1">
-                <span className="w-1.5 h-4 rounded-full bg-[#8C2A1C]" aria-hidden="true" />
-                <h2 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18]">
-                  集中特訓モード（重要太字・逆引き・多義語完全制覇）
-                </h2>
-              </div>
+              <RpgCrestDivider label="SPECIALTY QUESTS · 集中特訓モード" />
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {[
@@ -1535,7 +1523,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     badge: `重要語 ${boldWordsAvailableCount}語`,
                     desc: '太字設定した最頻出の現代語訳だけで勝負する試験直前向け4択です。',
                     icon: Highlighter,
-                    border: 'border-[#8C2A1C]/35 hover:border-[#8C2A1C]',
                     iconBg: 'bg-[#8C2A1C] text-[#FCF9F2]',
                     actionColor: 'text-[#8C2A1C]',
                     disabled: boldQuizDeck.length === 0,
@@ -1546,7 +1533,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     badge: '逆引き4択',
                     desc: '現代語訳のヒントから元の古文単語を当てます。想起力と実戦力を鍛えます。',
                     icon: ArrowRightLeft,
-                    border: 'border-[#4C327A]/35 hover:border-[#4C327A]',
                     iconBg: 'bg-[#4C327A] text-[#FCF9F2]',
                     actionColor: 'text-[#4C327A]',
                     disabled: reverseDeck.length === 0,
@@ -1557,7 +1543,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     badge: `多義語 ${polyWordsAvailableCount}語`,
                     desc: '1語に複数ある意味をすべて選び切って判定する、記憶定着の総仕上げです。',
                     icon: ListChecks,
-                    border: 'border-[#0F766E]/35 hover:border-[#0F766E]',
                     iconBg: 'bg-[#0F766E] text-[#FCF9F2]',
                     actionColor: 'text-[#0F766E]',
                     disabled: polyDeck.length === 0,
@@ -1570,9 +1555,10 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       type="button"
                       disabled={spec.disabled}
                       onClick={() => switchMode(spec.id)}
-                      className={`wa-card rounded-2xl p-4 text-left border transition-all flex flex-col justify-between gap-3 cursor-pointer hover:-translate-y-0.5 disabled:opacity-45 disabled:pointer-events-none ${spec.border}`}
+                      className="rpg-quest-card rounded-2xl p-4 text-left flex flex-col justify-between gap-3 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                     >
-                      <div className="space-y-2">
+                      <RpgCornerOrnaments sizeClass="w-3 h-3" />
+                      <div className="space-y-2 relative z-10">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div
@@ -1584,13 +1570,13 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                               {spec.title}
                             </h3>
                           </div>
-                          <span className="px-1.5 py-0.5 rounded bg-[#F5F0E6] border border-[#E5DEC9] text-[10px] font-mono text-[#5C544B] shrink-0">
+                          <span className="text-[10px] font-mono tabular-nums text-[#5C544B] shrink-0">
                             {spec.badge}
                           </span>
                         </div>
                         <p className="text-xs text-[#5C544B] leading-relaxed">{spec.desc}</p>
                       </div>
-                      <div className={`text-xs font-bold text-right ${spec.actionColor}`}>
+                      <div className={`text-xs font-bold text-right relative z-10 ${spec.actionColor}`}>
                         特訓を始める →
                       </div>
                     </button>
@@ -1599,24 +1585,18 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               </div>
             </div>
 
-            {/* 3 New Interactive Modes: Typing Dojo, Boss Battle, Context Quiz */}
+            {/* 3 Interactive Modes: Typing Dojo, Boss Battle, Context Quiz */}
             <div className="space-y-2.5 pt-1">
-              <div className="flex items-center gap-2 px-1">
-                <span className="w-1.5 h-4 rounded-full bg-[#B83B2A]" aria-hidden="true" />
-                <h2 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18]">
-                  新設・決戦＆実戦道場（記述タイピング・強敵バトル・古文文脈）
-                </h2>
-              </div>
+              <RpgCrestDivider label="MASTER BATTLES · 決戦＆実戦道場" />
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {[
                   {
                     id: 'boss_battle' as DojoMode,
                     title: '道場バトル（ボス戦）',
-                    badge: '5人の強敵',
+                    badge: 'BOSS · 5人の強敵',
                     desc: '連勝で会心ダメージを与え、紫式部や清少納言ら強敵5人を討ち取る白熱バトルです。',
                     icon: Swords,
-                    border: 'border-[#B83B2A]/45 hover:border-[#B83B2A]',
                     iconBg: 'bg-[#B83B2A] text-[#FCF9F2]',
                     actionColor: 'text-[#B83B2A]',
                     disabled: words.length === 0,
@@ -1624,10 +1604,9 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   {
                     id: 'typing' as DojoMode,
                     title: '記述・タイピング道場',
-                    badge: '自力入力',
+                    badge: 'TYPING · 自力入力',
                     desc: '意味や古文単語をキーボードで直接入力して判定！ヒント機能や語呂メモ付きで確実に定着します。',
                     icon: Keyboard,
-                    border: 'border-[#1E3F5A]/45 hover:border-[#1E3F5A]',
                     iconBg: 'bg-[#1E3F5A] text-[#FCF9F2]',
                     actionColor: 'text-[#1E3F5A]',
                     disabled: words.length === 0,
@@ -1635,10 +1614,9 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   {
                     id: 'context_quiz' as DojoMode,
                     title: '古文一節・文脈クイズ',
-                    badge: '実戦読解',
+                    badge: 'STORY · 実戦読解',
                     desc: '枕草子・源氏物語・和歌などの一節の中で使われた古語の意味を文脈から見抜きます。',
                     icon: ScrollText,
-                    border: 'border-[#6B3FA0]/45 hover:border-[#6B3FA0]',
                     iconBg: 'bg-[#6B3FA0] text-[#FCF9F2]',
                     actionColor: 'text-[#6B3FA0]',
                     disabled: words.length === 0,
@@ -1651,9 +1629,10 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       type="button"
                       disabled={spec.disabled}
                       onClick={() => switchMode(spec.id)}
-                      className={`wa-card rounded-2xl p-4 text-left border transition-all flex flex-col justify-between gap-3 cursor-pointer hover:-translate-y-0.5 disabled:opacity-45 disabled:pointer-events-none ${spec.border}`}
+                      className="rpg-quest-card rounded-2xl p-4 text-left flex flex-col justify-between gap-3 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                     >
-                      <div className="space-y-2">
+                      <RpgCornerOrnaments sizeClass="w-3 h-3" />
+                      <div className="space-y-2 relative z-10">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div
@@ -1665,13 +1644,13 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                               {spec.title}
                             </h3>
                           </div>
-                          <span className="px-1.5 py-0.5 rounded bg-[#F5F0E6] border border-[#E5DEC9] text-[10px] font-mono text-[#5C544B] shrink-0">
+                          <span className="text-[10px] font-mono tabular-nums text-[#5C544B] shrink-0">
                             {spec.badge}
                           </span>
                         </div>
                         <p className="text-xs text-[#5C544B] leading-relaxed">{spec.desc}</p>
                       </div>
-                      <div className={`text-xs font-bold text-right ${spec.actionColor}`}>
+                      <div className={`text-xs font-bold text-right relative z-10 ${spec.actionColor}`}>
                         挑戦する →
                       </div>
                     </button>

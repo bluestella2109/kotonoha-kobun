@@ -35,6 +35,7 @@ export interface ForgettingCurveSummary {
   studiedCount: number;
   todayReview10: WordItem[];
   prioritiesById: Record<number, WordReviewPriority>;
+  memoryMap: WordMemoryMap;
 }
 
 const SRS_INTERVAL_LADDER_DAYS = [1, 3, 7, 14, 30];
@@ -252,5 +253,6 @@ export function getForgettingCurveSummary(params: {
     studiedCount,
     todayReview10,
     prioritiesById,
+    memoryMap,
   };
 }

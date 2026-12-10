@@ -129,6 +129,8 @@ export interface LearningSessionRecord {
   rangeEnd: number;
   displayMode: ScreenDisplayMode;
   completed: boolean;
+  correctCount?: number;
+  totalQuestions?: number;
 }
 
 /** ユーザーの学習プロファイル（ニックネームや累計データ） */

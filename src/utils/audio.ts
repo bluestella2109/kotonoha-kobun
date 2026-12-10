@@ -2,7 +2,7 @@ import { SoundType } from '../types';
 
 let audioCtx: AudioContext | null = null;
 
-function getAudioContext(): AudioContext | null {
+export function getSharedAudioContext(): AudioContext | null {
   try {
     if (!audioCtx) {
       const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -18,6 +18,10 @@ function getAudioContext(): AudioContext | null {
     console.warn('AudioContext not available:', e);
     return null;
   }
+}
+
+function getAudioContext(): AudioContext | null {
+  return getSharedAudioContext();
 }
 
 /**
@@ -713,10 +717,16 @@ export function stopSushiBgm() {
     window.clearInterval(sushiBgmTimerId);
     sushiBgmTimerId = null;
   }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('kobuntimer:sushi-bgm-state', { detail: { active: false } }));
+  }
 }
 
 export function startSushiBgm(volume: number = 0.5, isFever: boolean = false) {
   stopSushiBgm();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('kobuntimer:sushi-bgm-state', { detail: { active: true } }));
+  }
   sushiBgmVolume = Math.max(0, Math.min(1, volume));
   sushiBgmFever = isFever;
   sushiBgmStep = 0;

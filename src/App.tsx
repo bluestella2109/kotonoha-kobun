@@ -101,6 +101,7 @@ import {
 import { SheetWriteConfirmModal } from './components/SheetWriteConfirmModal';
 import { WaAmbientBackdrop, WaTouchRippleLayer } from './components/JapaneseDecorations';
 import { WaCutinOverlay } from './components/WaCutinOverlay';
+import { AmbientBgmPlayer } from './components/AmbientBgmPlayer';
 import { triggerWaCutin } from './utils/cutin';
 import { getTodayWordsCount, getTodayKey } from './utils/history';
 import { SavedWordSet, resolveWordSetWords } from './utils/wordSets';
@@ -1557,6 +1558,7 @@ export default function App() {
       <WaAmbientBackdrop />
       <WaTouchRippleLayer />
       <WaCutinOverlay soundEnabled={settings.soundEnabled} soundVolume={settings.soundVolume} />
+      <AmbientBgmPlayer compactBottomOffset={view === 'timer' || (view === 'dojo' && dojoMode === 'sushida')} />
 
       {view === 'home' && (
         <HomeScreen

@@ -42,7 +42,12 @@ import {
   getLastCelebratedRankLevel,
   setLastCelebratedRankLevel,
 } from '../utils/gamification';
-import { getForgettingCurveSummary } from '../utils/forgettingCurve';
+import { getForgettingCurveSummary, getWordMemoryMap } from '../utils/forgettingCurve';
+import {
+  CODEX_UPDATED_EVENT,
+  getCodexCollectionSummary,
+  getDiscoveredWordIds,
+} from '../utils/codex';
 import { buildChapterMasteryMap } from '../utils/masteryMap';
 import { hasBoldMeaning } from '../utils/meaning';
 import { SeasonThemeId, useAppTheme } from '../utils/theme';
@@ -54,6 +59,7 @@ import {
   SeasonalMotifSvg,
   DynamicSkyAccentSvg,
 } from './JapaneseDecorations';
+import { RpgCornerOrnaments, RpgCrestDivider, RpgMonSeal } from './RpgDecorations';
 import { DojoMode } from './PracticeDojoScreen';
 import { SiteLogo } from './SiteLogo';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
@@ -166,7 +172,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       setSessionTick(t => t + 1);
     };
     window.addEventListener('kobuntimer:session-recorded', syncDaily);
-    return () => window.removeEventListener('kobuntimer:session-recorded', syncDaily);
+    window.addEventListener(CODEX_UPDATED_EVENT, syncDaily);
+    return () => {
+      window.removeEventListener('kobuntimer:session-recorded', syncDaily);
+      window.removeEventListener(CODEX_UPDATED_EVENT, syncDaily);
+    };
   }, []);
 
   const totalWords = words.length;
@@ -194,6 +204,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         missCounts: gameStats.wordMissCounts,
       }),
     [words, masteredSet, gameStats.wordMissCounts]
+  );
+  const codexSummary = useMemo(
+    () =>
+      getCodexCollectionSummary({
+        words,
+        discoveredIds: getDiscoveredWordIds(),
+        mastered: masteredSet,
+        bookmarks: getWordBookmarks(),
+        memoryMap: getWordMemoryMap(),
+        missCounts: gameStats.wordMissCounts,
+      }),
+    [words, masteredSet, gameStats.wordMissCounts, sessionTick]
   );
   const rankInfo = useMemo(
     () =>
@@ -246,8 +268,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   return (
     <div className="min-h-screen washi-canvas text-[#1F1B18] flex flex-col justify-between select-none relative z-10">
-      {/* Top Bar — Clean Brand + Always-Collapsed Hamburger Menu */}
-      <header className="sticky top-0 z-30 w-full border-b border-[#D4CBB8] bg-[#FCF9F2]/92 backdrop-blur-md">
+      {/* Top Bar — Lacquer & Gold RPG Header */}
+      <header className="sticky top-0 z-30 w-full rpg-header-bar backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
           {/* Brand Logo & Wordmark */}
           <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
@@ -260,7 +282,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               />
             ) : (
               <span
-                className="w-8 h-8 rounded-md bg-[#B83B2A] text-[#FCF9F2] font-mincho font-bold text-sm flex items-center justify-center border border-[#8C2A1C] shadow-xs"
+                className="w-8 h-8 rounded-md bg-[#B83B2A] text-[#FCF9F2] font-mincho font-bold text-sm flex items-center justify-center border border-[#C6A463] shadow-xs"
                 aria-hidden="true"
               >
                 古
@@ -271,7 +293,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </span>
           </div>
 
-          {/* Right Controls: Theme + Nickname + Always-Hidden Hamburger Menu Button */}
+          {/* Right Controls: Theme + Nickname + Hamburger Menu Button */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div className="hidden md:block">
               <ThemeSwitcherBar compact />
@@ -280,10 +302,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={onOpenNickname}
-              className="min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs font-medium text-[#1F1B18] flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="rpg-btn-wood min-h-[40px] px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               title="雅号の登録・変更 (N)"
             >
-              <User className="w-3.5 h-3.5 text-[#5C544B]" />
+              <User className="w-3.5 h-3.5 text-[#8C2A1C] dark:text-[#E5B85C]" />
               <span className="max-w-[96px] truncate">
                 {profile.nickname || '雅号登録'}
               </span>
@@ -292,7 +314,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <button
               type="button"
               onClick={() => setIsMenuOpen(true)}
-              className="min-h-[42px] min-w-[42px] px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-[#1F1B18] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              className="rpg-btn-wood min-h-[42px] min-w-[42px] px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               aria-label="メニューを開く"
               title="お品書き（メニュー）"
             >
@@ -583,21 +605,104 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       )}
 
-      {/* Main Home Content: Explanation + Rank Showcase + Destination Buttons ONLY */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 flex flex-col gap-6 sm:gap-8">
+      {/* Main Home Content */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8 flex flex-col gap-6 sm:gap-7">
         {/* Optional System Notice Banner */}
         {settings.systemNotice && (
-          <div className="w-full bg-[#FCF9F2] border border-[#B83B2A]/35 rounded-xl px-4 py-2.5 flex items-center justify-center gap-2 text-xs text-[#8C2A1C] animate-wa-rise">
+          <div className="w-full rpg-frame rounded-xl px-4 py-2.5 flex items-center justify-center gap-2 text-xs text-[#8C2A1C] animate-wa-rise">
             <Sparkles className="w-3.5 h-3.5 text-[#B83B2A] shrink-0" />
             <span className="font-medium">{settings.systemNotice}</span>
           </div>
         )}
 
+        {/* ==================== 0. ADVENTURER PARTY STATUS HUD ==================== */}
+        <section
+          aria-label="冒険者ステータス"
+          className="rpg-status-hud rounded-2xl p-4 sm:p-5 relative overflow-hidden animate-wa-rise"
+        >
+          <RpgCornerOrnaments colorClass="text-[#E5B85C]" sizeClass="w-3.5 h-3.5" />
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <RpgMonSeal kanji={rankInfo.sealText} tier="gold" size="md" />
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono tabular-nums text-[#FDE68A]">
+                  <span className="font-mincho font-bold tracking-wider">
+                    Lv.{rankInfo.level} {rankInfo.title}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>連続精進 {profile.streakDays}日</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{codexSummary.codexTitle}</span>
+                </div>
+                <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={onOpenNickname}
+                    className="font-mincho text-lg sm:text-xl font-bold text-[#FCF9F2] hover:text-[#FDE68A] transition-colors cursor-pointer truncate"
+                    title="雅号を変更"
+                  >
+                    {profile.nickname || '名もなき古文の旅人'}
+                  </button>
+                  <span className="text-xs text-[#D8CFC0] font-mono tabular-nums">
+                    本日 {todayWordsCount}/{settings.dailyWordGoal || 20}語
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5 pt-0.5">
+                  <div className="w-36 sm:w-48 h-2 rounded-full rpg-exp-track overflow-hidden">
+                    <div
+                      className="h-full rpg-exp-fill transition-all duration-700"
+                      style={{ width: `${rankInfo.progressPct}%` }}
+                    />
+                  </div>
+                  <span className="text-[10px] font-mono tabular-nums text-[#FDE68A]">
+                    EXP {rankInfo.progressPct}%
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="px-3 py-1.5 rounded-xl bg-[#FCF9F2]/8 border border-[#E5B85C]/30">
+                  <div className="text-[10px] text-[#D8CFC0]">秘録図鑑</div>
+                  <div className="font-mono text-xs sm:text-sm font-bold text-[#FDE68A] tabular-nums">
+                    {codexSummary.discoveredCount}/{codexSummary.totalWords}
+                  </div>
+                </div>
+                <div className="px-3 py-1.5 rounded-xl bg-[#FCF9F2]/8 border border-[#E5B85C]/30">
+                  <div className="text-[10px] text-[#D8CFC0]">習得語数</div>
+                  <div className="font-mono text-xs sm:text-sm font-bold text-[#86EFAC] tabular-nums">
+                    {masteredCount}語
+                  </div>
+                </div>
+                <div className="px-3 py-1.5 rounded-xl bg-[#FCF9F2]/8 border border-[#E5B85C]/30">
+                  <div className="text-[10px] text-[#D8CFC0]">最高連鎖</div>
+                  <div className="font-mono text-xs sm:text-sm font-bold text-[#FCA5A5] tabular-nums">
+                    {gameStats.bestKarutaCombo}連
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenWordbook}
+                  className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-gradient-to-b from-[#E5B85C] to-[#C68B2C] hover:brightness-105 text-[#1F150B] border-b-2 border-[#92621A] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>古文秘録図鑑 ({codexSummary.completionPct}%)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* ==================== 1. LUXURIOUS SEASONAL HERO ==================== */}
         <section
           aria-label="ことのは時計のご案内"
-          className="relative rounded-3xl overflow-hidden border wa-season-hero shadow-[0_14px_40px_-14px_rgba(31,27,24,0.16)] animate-wa-rise"
+          className="relative rounded-3xl overflow-hidden rpg-frame wa-season-hero animate-wa-rise"
         >
+          <RpgCornerOrnaments sizeClass="w-5 h-5" />
           {!heroImgError && (
             <img
               key={theme.season}
@@ -711,17 +816,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenConsole}
-                className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-sm font-bold flex items-center gap-2 shadow-md cursor-pointer wa-btn-spring"
+                className="rpg-btn-primary min-h-[46px] px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer whitespace-nowrap"
               >
                 <Play className="w-4 h-4 fill-current" />
-                <span className="font-mincho tracking-wider">タイマー稽古台へ</span>
+                <span className="font-mincho tracking-wider">タイマー稽古台へ出陣</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => onStartTodayReview10('timer')}
                 disabled={totalWords === 0}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#1E3F5A] hover:bg-[#173248] disabled:opacity-45 text-[#FCF9F2] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-sm wa-btn-spring"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-gradient-to-b from-[#264E6E] to-[#1E3F5A] hover:brightness-110 disabled:opacity-45 text-[#FCF9F2] border border-[#93C5FD]/35 border-b-[3px] border-b-[#102536] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-sm whitespace-nowrap"
               >
                 <CalendarCheck className="w-4 h-4 shrink-0" />
                 <span>今日の復習10語</span>
@@ -736,7 +841,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 onClick={onStartExamTimer}
                 disabled={boldWordsCount === 0}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#FDF2F0] disabled:opacity-45 border border-[#B83B2A]/50 text-[#8C2A1C] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
+                className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl disabled:opacity-45 text-[#8C2A1C] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 title={boldWordsCount > 0 ? 'スプレッドシートで太字に設定された最重要意味だけを出題' : '太字（**）に設定された意味がまだありません'}
               >
                 <Target className="w-4 h-4 text-[#B83B2A]" />
@@ -746,16 +851,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenWordbook}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
+                className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <BookOpen className="w-4 h-4 text-[#1E3F5A]" />
-                <span>古文単語帳</span>
+                <span>古文秘録図鑑</span>
               </button>
 
               <button
                 type="button"
                 onClick={onOpenJodoshi}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FDF2F0]/95 hover:bg-[#FCE6E2] border border-[#9E5B63]/60 text-[#7A3540] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
+                className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl text-[#7A3540] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 title="28種の古典助動詞を縦書き活用表と専用練習道場で攻略"
               >
                 <ScrollText className="w-4 h-4 text-[#9E5B63]" />
@@ -765,7 +870,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onStartDojo('select')}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
+                className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Zap className="w-4 h-4 text-[#B46914]" />
                 <span>ゲーム道場</span>
@@ -775,17 +880,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 onClick={onOpenTest}
                 disabled={totalWords === 0}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#EFE8D8] disabled:opacity-45 border border-[#1E3F5A]/50 text-[#1E3F5A] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
+                className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl disabled:opacity-45 text-[#1E3F5A] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 title="ゲーム演出なしの真剣な実力テスト（語→意味／意味→語）"
               >
                 <FileCheck2 className="w-4 h-4 shrink-0" />
-                <span>本格テスト（古→現・現→古）</span>
+                <span>本格テスト</span>
               </button>
 
               <button
                 type="button"
                 onClick={onOpenAnalytics}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
+                className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <BarChart3 className="w-4 h-4 text-[#2F5D46]" />
                 <span>学習分析</span>
@@ -832,9 +937,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* ==================== 3. RANK / TITLE SHOWCASE (段位・称号) ==================== */}
         <section
           aria-label="現在の段位と称号"
-          className="wa-card wa-season-rank-card rounded-3xl p-5 sm:p-7 border border-[#C6A463]/65 relative overflow-hidden animate-wa-rise"
+          className="rpg-frame wa-season-rank-card rounded-3xl p-5 sm:p-7 relative overflow-hidden animate-wa-rise"
           style={{ animationDelay: '60ms' }}
         >
+          <RpgCornerOrnaments sizeClass="w-4 h-4" />
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
             {/* Seal + Current Title */}
             <div className="flex items-start sm:items-center gap-4 sm:gap-5">
@@ -842,10 +948,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 onClick={fireCelebrationEffect}
                 title="称号祝賀アニメーションを再生"
-                className="group relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#B83B2A] border-2 border-[#8C2A1C] text-[#FCF9F2] font-mincho font-bold text-3xl sm:text-4xl flex items-center justify-center shadow-lg shrink-0 cursor-pointer transition-transform hover:scale-105 active:scale-95"
+                className="group relative shrink-0 cursor-pointer transition-transform hover:scale-105 active:scale-95"
               >
                 <span key={stampAnimSeed} className="animate-wa-stamp inline-block">
-                  {rankInfo.sealText}
+                  <RpgMonSeal kanji={rankInfo.sealText} tier="crimson" size="lg" />
                 </span>
                 <UmeBlossomSvg
                   className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume"
@@ -855,11 +961,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </button>
 
               <div className="space-y-1.5 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2 py-0.5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] font-bold tracking-wider">
-                    現在の称号・第{rankInfo.level}位
+                <div className="flex items-center gap-2 flex-wrap text-xs font-mono tabular-nums">
+                  <span className="font-mincho font-bold text-[#8C2A1C] tracking-wider">
+                    現在の称号 · 第{rankInfo.level}位
                   </span>
-                  <span className="text-[11px] font-mono text-[#6B635B]">
+                  <span aria-hidden="true" className="text-[#8C8378]">·</span>
+                  <span className="text-[#6B635B]">
                     精進値 {rankInfo.score}
                   </span>
                 </div>
@@ -873,21 +980,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {/* Learned Words + Combo Stats & Next Rank Progress */}
             <div className="w-full min-w-0 lg:w-[420px] space-y-3">
               <div className="grid grid-cols-3 gap-2">
-                <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#E5DEC9]">
+                <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#C6A463]/45">
                   <div className="text-[10px] text-[#6B635B]">学習した語数</div>
                   <div className="font-mono text-base sm:text-lg font-bold text-[#1E3F5A] tabular-nums">
                     {profile.totalWordsLearned}
                     <span className="text-[10px] font-normal ml-0.5">語</span>
                   </div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#E5DEC9]">
+                <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#C6A463]/45">
                   <div className="text-[10px] text-[#6B635B]">習得済み</div>
                   <div className="font-mono text-base sm:text-lg font-bold text-[#2F5D46] tabular-nums">
                     {masteredCount}
                     <span className="text-[10px] font-normal ml-0.5">語</span>
                   </div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#E5DEC9]">
+                <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#C6A463]/45">
                   <div className="text-[10px] text-[#6B635B] flex items-center gap-1">
                     <Flame className="w-3 h-3 text-[#B83B2A]" />
                     <span>最高連鎖</span>
@@ -906,10 +1013,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     {rankInfo.progressPct}%
                   </span>
                 </div>
-                <div className="w-full h-2.5 bg-[#E5DEC9] rounded-full overflow-hidden">
+                <div className="w-full h-3 rpg-exp-track rounded-full overflow-hidden">
                   <div
                     style={{ width: `${rankInfo.progressPct}%` }}
-                    className="h-full wa-season-progress-bar transition-all duration-700"
+                    className="h-full rpg-exp-fill transition-all duration-700"
                   />
                 </div>
               </div>
@@ -917,7 +1024,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
 
           {/* Rank Ladder Strip + Action Row */}
-          <div className="mt-5 pt-4 border-t border-[#E5DEC9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="mt-5 pt-4 border-t border-[#C6A463]/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {RANKS.map(r => {
                 const reached = rankInfo.level >= r.level;
@@ -927,7 +1034,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     key={r.level}
                     className={`px-2.5 py-1 rounded-lg border text-[11px] font-mincho flex items-center gap-1 whitespace-nowrap shrink-0 transition-all ${
                       current
-                        ? 'bg-[#B83B2A] text-[#FCF9F2] border-[#8C2A1C] font-bold shadow-xs scale-105'
+                        ? 'bg-[#B83B2A] text-[#FCF9F2] border-[#C6A463] font-bold shadow-xs scale-105'
                         : reached
                         ? 'bg-[#FCF9F2] text-[#1F1B18] border-[#C6A463] font-semibold'
                         : 'bg-[#EFE8D8]/60 text-[#8C8378] border-[#DDD4C0]'
@@ -944,7 +1051,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={fireCelebrationEffect}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#FDF2F0] hover:bg-[#FCE6E2] border border-[#B83B2A]/40 text-xs font-semibold text-[#8C2A1C] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="rpg-btn-wood min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold text-[#8C2A1C] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Trophy className="w-3.5 h-3.5 text-[#B83B2A]" />
                 <span>昇段演出</span>
@@ -952,7 +1059,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenHistory}
-                className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#FCF9F2] hover:bg-[#EFE8D8] border border-[#CFC5B0] text-xs font-semibold text-[#1F1B18] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="rpg-btn-wood min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Award className="w-3.5 h-3.5 text-[#B46914]" />
                 <span>朱印帳・履歴</span>
@@ -975,15 +1082,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onOpenWordbook={onOpenWordbook}
         />
 
-        {/* ==================== 5. SIX FEATURE DESTINATIONS ==================== */}
-        <section id="site-features" className="space-y-3 animate-wa-rise" style={{ animationDelay: '120ms' }}>
+        {/* ==================== 5. SIX QUEST DESTINATIONS ==================== */}
+        <section id="site-features" className="space-y-4 animate-wa-rise" style={{ animationDelay: '120ms' }}>
+          <RpgCrestDivider label="QUEST BOARD · 六つの秘境と稽古場" />
+
           <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className="w-1.5 h-5 rounded-full bg-[#B83B2A]" aria-hidden="true" />
-              <h2 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
-                各機能の案内（六つの稽古場）
-              </h2>
-            </div>
+            <h2 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
+              六つの冒険舞台（クエスト案内板）
+            </h2>
             <div className="flex items-center gap-3 text-xs">
               {hasCustomSheetUrl && onSyncSheet && (
                 <button
@@ -1011,55 +1117,55 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {[
               {
                 num: '壱',
+                questTag: 'QUEST I · 韻律修練',
                 title: '1/100秒 韻律タイマー',
                 desc: '出題番号（No.）と秒数を設定して、制限時間バーと段階的な意味表示でテンポよく反復暗記する専用稽古台です。',
-                action: '稽古台ページへ',
-                accent: 'border-[#B83B2A]/35 hover:border-[#B83B2A]',
+                action: '稽古台へ出陣',
                 badge: 'bg-[#B83B2A] text-[#FCF9F2]',
                 onClick: onOpenConsole,
               },
               {
                 num: '弐',
+                questTag: 'QUEST II · 昇段試験',
                 title: '本格テスト（古→現・現→古）',
                 desc: 'ゲーム演出なしの集中試験。古→現／現→古・四択マーク・記述筆記・一括採点答案で実力を測れます。',
                 action: '確認テストを受ける',
-                accent: 'border-[#1E3F5A]/35 hover:border-[#1E3F5A]',
                 badge: 'bg-[#1E3F5A] text-[#FCF9F2]',
                 onClick: onOpenTest,
               },
               {
                 num: '参',
+                questTag: 'QUEST III · 武芸大会',
                 title: '道場バトル・和風ゲーム',
-                desc: '道場バトル・記述タイピング・古文文脈クイズ・かるた・60秒疾風・神経衰弱など10種の稽古から選べます。',
+                desc: '古文寿司打・ボス戦・記述タイピング・古文文脈クイズ・かるた・60秒疾風・神経衰弱など11種の稽古から選べます。',
                 action: 'ゲーム道場を開く',
-                accent: 'border-[#B46914]/35 hover:border-[#B46914]',
                 badge: 'bg-[#B46914] text-[#FCF9F2]',
                 onClick: () => onStartDojo('select'),
               },
               {
                 num: '肆',
-                title: '情報量を選べる単語帳',
-                desc: '詳細・標準・一覧の3段階表示切替、第1〜7章絞り込み、品詞色分け、赤シート暗記に対応。',
-                action: '単語帳ページへ',
-                accent: 'border-[#1E3F5A]/35 hover:border-[#1E3F5A]',
+                questTag: 'QUEST IV · 秘録収集',
+                title: 'RPG 古文秘録図鑑',
+                desc: '出会った古語が図鑑に登録！レアリティ・属性紋章・第1〜7章制覇スタンプ・未発見カードめくりで楽しく収集できます。',
+                action: '秘録図鑑を開く',
                 badge: 'bg-[#1E3F5A] text-[#FCF9F2]',
                 onClick: onOpenWordbook,
               },
               {
                 num: '伍',
-                title: '学習分析ダッシュボード',
-                desc: '日々の学習語数推移や章別・品詞別の習得バランス、ゲームで間違えた苦手語をグラフで確認できます。',
-                action: '学習分析ページへ',
-                accent: 'border-[#2F5D46]/35 hover:border-[#2F5D46]',
+                questTag: 'QUEST V · 賢者の記録室',
+                title: '学習分析・7日格子暦',
+                desc: '過去7日間の学習時間と正答率を和風カラー格子カレンダーで表示。忘却曲線や苦手傾向をひと目で把握できます。',
+                action: '賢者の記録室へ',
                 badge: 'bg-[#2F5D46] text-[#FCF9F2]',
                 onClick: onOpenAnalytics,
               },
               {
                 num: '陸',
+                questTag: 'QUEST VI · 文法秘伝書',
                 title: '助動詞 縦書き活用表＆道場',
                 desc: '教科書風の縦書き活用一覧表（赤シート対応）で全28種の助動詞を一覧でき、意味・接続・活用・識別テストで定着できます。',
                 action: '助動詞専用ページへ',
-                accent: 'border-[#9E5B63]/45 hover:border-[#9E5B63]',
                 badge: 'bg-[#9E5B63] text-[#FCF9F2]',
                 onClick: onOpenJodoshi,
               },
@@ -1068,9 +1174,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 key={card.num}
                 type="button"
                 onClick={card.onClick}
-                className={`wa-card wa-card-interactive rounded-2xl p-5 text-left flex flex-col justify-between gap-4 border cursor-pointer ${card.accent}`}
+                className="rpg-quest-card rounded-2xl p-5 text-left flex flex-col justify-between gap-4 cursor-pointer"
               >
-                <div className="space-y-2">
+                <RpgCornerOrnaments sizeClass="w-3 h-3" />
+                <div className="space-y-2 relative z-10">
+                  <div className="text-[10px] font-mono tracking-wider text-[#8C2A1C] font-bold">
+                    {card.questTag}
+                  </div>
                   <div className="flex items-center gap-2">
                     <span className={`w-6 h-6 rounded-md font-mincho text-xs font-bold flex items-center justify-center shrink-0 ${card.badge}`}>
                       {card.num}
@@ -1081,7 +1191,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </div>
                   <p className="text-xs text-[#5C544B] leading-relaxed">{card.desc}</p>
                 </div>
-                <div className="flex items-center justify-end text-xs font-bold text-[#8C2A1C] gap-0.5 pt-2 border-t border-[#E5DEC9]/70">
+                <div className="flex items-center justify-end text-xs font-bold text-[#8C2A1C] gap-0.5 pt-2 border-t border-[#C6A463]/35 relative z-10">
                   <span>{card.action}</span>
                   <ChevronRight className="w-4 h-4" />
                 </div>
@@ -1095,7 +1205,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <button
             type="button"
             onClick={onOpenHistory}
-            className="min-h-[42px] px-4 py-2 rounded-xl border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs font-semibold text-[#1F1B18] flex items-center gap-2 cursor-pointer"
+            className="rpg-btn-wood min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer"
           >
             <Award className="w-4 h-4 text-[#B83B2A]" />
             <span>朱印帳・学習履歴を見る</span>
@@ -1104,7 +1214,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <button
             type="button"
             onClick={() => onOpenSettings('display')}
-            className="min-h-[42px] px-4 py-2 rounded-xl border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-xs font-semibold text-[#1F1B18] flex items-center gap-2 cursor-pointer"
+            className="rpg-btn-wood min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer"
           >
             <Settings className="w-4 h-4 text-[#5C544B]" />
             <span>タイマー・表示設定</span>
@@ -1113,10 +1223,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <button
             type="button"
             onClick={onOpenAdmin}
-            className={`min-h-[42px] px-4 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2 cursor-pointer ${
-              adminUnlocked
-                ? 'border-[#B83B2A]/45 bg-[#FDF2F0] text-[#B83B2A]'
-                : 'border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[#5C544B]'
+            className={`rpg-btn-wood min-h-[42px] px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer ${
+              adminUnlocked ? 'text-[#B83B2A]' : 'text-[#5C544B]'
             }`}
           >
             <Shield className="w-4 h-4" />

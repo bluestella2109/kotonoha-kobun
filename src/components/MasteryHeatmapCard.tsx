@@ -12,6 +12,7 @@ import {
 import { ChapterMasterySummary, MasteryBlockSummary, WordMasteryStatus } from '../utils/masteryMap';
 import { DojoMode } from './PracticeDojoScreen';
 import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../utils/meaning';
+import { RpgCornerOrnaments } from './RpgDecorations';
 
 interface MasteryHeatmapCardProps {
   chapters: ChapterMasterySummary[];
@@ -120,8 +121,9 @@ export const MasteryHeatmapCard: React.FC<MasteryHeatmapCardProps> = ({
   return (
     <section
       aria-label="本日の復習リマインドと苦手単語習熟度マップ"
-      className="wa-card rounded-3xl p-5 sm:p-7 space-y-6 animate-wa-rise"
+      className="rpg-frame rounded-3xl p-5 sm:p-7 space-y-6 animate-wa-rise relative overflow-hidden"
     >
+      <RpgCornerOrnaments sizeClass="w-4 h-4" />
       {/* Part A: 本日の巻物リマインド ＋ 日次目標リング */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 pb-5 border-b border-[#E5DEC9] dark:border-[#352E27]">
         <div className="flex items-center gap-4">
@@ -210,7 +212,7 @@ export const MasteryHeatmapCard: React.FC<MasteryHeatmapCardProps> = ({
             <button
               type="button"
               onClick={() => onStartTodayReview10('timer')}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#1E3F5A] hover:bg-[#173248] text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer wa-btn-spring whitespace-nowrap"
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-gradient-to-b from-[#264E6E] to-[#1E3F5A] hover:brightness-110 text-[#FCF9F2] border border-[#93C5FD]/35 border-b-[3px] border-b-[#102536] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <CalendarCheck className="w-4 h-4" />
               <span>今すぐ復習10語</span>
@@ -220,7 +222,7 @@ export const MasteryHeatmapCard: React.FC<MasteryHeatmapCardProps> = ({
               <button
                 type="button"
                 onClick={() => onStartFocusWords(allWeakIds)}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer wa-btn-spring whitespace-nowrap"
+                className="rpg-btn-primary min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
                 <span>苦手 {allWeakIds.length}語を集中稽古</span>
@@ -232,10 +234,10 @@ export const MasteryHeatmapCard: React.FC<MasteryHeatmapCardProps> = ({
               onClick={() => onToggleReminderNotification()}
               aria-pressed={reminderNotificationEnabled}
               title="ブラウザの復習リマインド通知を切り替え"
-              className={`min-h-[42px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer wa-btn-spring whitespace-nowrap ${
+              className={`rpg-btn-wood min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 reminderNotificationEnabled
-                  ? 'bg-[#ECFDF5] dark:bg-[#152E24] border-[#2F5D46]/50 text-[#2F5D46] dark:text-[#86EFAC]'
-                  : 'bg-[#FCF9F2] dark:bg-[#1E1A17] border-[#CFC5B0] dark:border-[#3E362E] text-[#5C544B] dark:text-[#C2B8AA]'
+                  ? '!bg-[#ECFDF5] dark:!bg-[#152E24] !border-[#2F5D46]/60 text-[#2F5D46] dark:text-[#86EFAC]'
+                  : 'text-[#5C544B] dark:text-[#C2B8AA]'
               }`}
             >
               <Bell className="w-3.5 h-3.5" />

@@ -1,4 +1,5 @@
 import { recordMemoryReview } from './forgettingCurve';
+import { markWordDiscovered } from './codex';
 
 const BOOKMARKS_STORAGE_KEY = 'kobuntimer_word_bookmarks_v1';
 const MASTERED_STORAGE_KEY = 'kobuntimer_word_mastered_v1';
@@ -71,6 +72,7 @@ export function toggleWordBookmark(id: number): boolean {
     }
     newState = true;
     recordMemoryReview(id, 'miss');
+    markWordDiscovered(id);
   }
 
   saveWordBookmarks(bookmarks);
@@ -98,6 +100,7 @@ export function toggleWordMastered(id: number): boolean {
     }
     newState = true;
     recordMemoryReview(id, 'hit');
+    markWordDiscovered(id);
   }
 
   saveMasteredWords(mastered);
