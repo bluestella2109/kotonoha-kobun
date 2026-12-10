@@ -31,7 +31,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { TimerSettings, WordItem } from '../types';
-import { getUserProfile } from '../utils/history';
+import { getUserProfile, getTodayWordsCount } from '../utils/history';
 import { isAdminAuthenticated } from '../utils/admin';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
 import { getMasteredWords, getWordBookmarks } from '../utils/wordbook';
@@ -43,15 +43,23 @@ import {
   setLastCelebratedRankLevel,
 } from '../utils/gamification';
 import { getForgettingCurveSummary } from '../utils/forgettingCurve';
+import { buildChapterMasteryMap } from '../utils/masteryMap';
 import { hasBoldMeaning } from '../utils/meaning';
 import { SeasonThemeId, useAppTheme } from '../utils/theme';
 import { playDojoFanfareSound } from '../utils/audio';
 import { PWAInstallButton } from './PWAInstallButton';
-import { UmeBlossomSvg, KumoCloudSvg, SeasonalMotifSvg } from './JapaneseDecorations';
+import {
+  UmeBlossomSvg,
+  KumoCloudSvg,
+  SeasonalMotifSvg,
+  DynamicSkyAccentSvg,
+} from './JapaneseDecorations';
 import { DojoMode } from './PracticeDojoScreen';
 import { SiteLogo } from './SiteLogo';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { WordSetQuickBar } from './WordSetQuickBar';
+import { MasteryHeatmapCard } from './MasteryHeatmapCard';
+import { CastleGrowthScroll } from './CastleGrowthScroll';
 import { SavedWordSet } from '../utils/wordSets';
 import { JODOSHI_ENTRIES, JodoshiEntry } from '../data/jodoshiData';
 import heroSakuraTreeImg from '../assets/images/sakura_hero_tree_1796640461580.jpg';
@@ -77,6 +85,10 @@ interface HomeScreenProps {
   onStartDojo: (mode: DojoMode) => void;
   onStartExamTimer: () => void;
   onStartTodayReview10: (target?: 'timer' | DojoMode) => void;
+  onStartFocusWords?: (wordIds: number[]) => void;
+  onStartDojoWithWords?: (wordIds: number[], mode: DojoMode) => void;
+  onUpdateDailyGoal?: (goal: number) => void;
+  onToggleReminderNotification?: () => Promise<void> | void;
   onOpenSettings: (tab?: 'display' | 'time' | 'range' | 'audio') => void;
   onOpenHistory: () => void;
   onOpenNickname: () => void;
@@ -101,6 +113,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onStartDojo,
   onStartExamTimer,
   onStartTodayReview10,
+  onStartFocusWords,
+  onStartDojoWithWords,
+  onUpdateDailyGoal,
+  onToggleReminderNotification,
   onOpenSettings,
   onOpenHistory,
   onOpenNickname,
@@ -113,7 +129,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   hasCustomSheetUrl,
   onSyncSheet,
 }) => {
-  const { theme, seasonMeta, isDark } = useAppTheme();
+  const { theme, seasonMeta, activeTimeMood, timeMoodMeta, isDark } = useAppTheme();
   const [logoSrc, setLogoSrc] = useState<string>(() => getSiteLogoSrc());
   const [logoError, setLogoError] = useState(false);
   const [heroImgError, setHeroImgError] = useState(false);
@@ -122,6 +138,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [isDojoMenuOpen, setIsDojoMenuOpen] = useState(false);
   const [showRankUpCelebration, setShowRankUpCelebration] = useState(false);
   const [stampAnimSeed, setStampAnimSeed] = useState(1);
+  const [sessionTick, setSessionTick] = useState(0);
+  const [todayWordsCount, setTodayWordsCount] = useState<number>(() => getTodayWordsCount());
 
   useEffect(() => {
     setHeroImgError(false);
@@ -142,15 +160,34 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     return () => window.removeEventListener('kobuntimer:logo-updated', handleLogoUpdated);
   }, []);
 
+  useEffect(() => {
+    const syncDaily = () => {
+      setTodayWordsCount(getTodayWordsCount());
+      setSessionTick(t => t + 1);
+    };
+    window.addEventListener('kobuntimer:session-recorded', syncDaily);
+    return () => window.removeEventListener('kobuntimer:session-recorded', syncDaily);
+  }, []);
+
   const totalWords = words.length;
-  const profile = useMemo(() => getUserProfile(), []);
-  const masteredSet = useMemo(() => getMasteredWords(), [words]);
+  const profile = useMemo(() => getUserProfile(), [sessionTick]);
+  const masteredSet = useMemo(() => getMasteredWords(), [words, sessionTick]);
   const masteredCount = masteredSet.size;
-  const gameStats = useMemo(() => getGamificationStats(), [words]);
+  const gameStats = useMemo(() => getGamificationStats(), [words, sessionTick]);
   const boldWordsCount = useMemo(() => words.filter(hasBoldMeaning).length, [words]);
   const memorySummary = useMemo(
     () =>
       getForgettingCurveSummary({
+        words,
+        bookmarks: getWordBookmarks(),
+        mastered: masteredSet,
+        missCounts: gameStats.wordMissCounts,
+      }),
+    [words, masteredSet, gameStats.wordMissCounts]
+  );
+  const chapterSummaries = useMemo(
+    () =>
+      buildChapterMasteryMap({
         words,
         bookmarks: getWordBookmarks(),
         mastered: masteredSet,
@@ -590,8 +627,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             aria-hidden="true"
           />
 
-          {/* Animated Swaying Seasonal Motifs & Gold Clouds */}
+          {/* Animated Swaying Seasonal Motifs, Time-of-Day Celestial Sky & Lanterns */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            <div className="absolute top-2 right-2 sm:top-4 sm:right-6 opacity-85">
+              <DynamicSkyAccentSvg
+                timeMood={activeTimeMood}
+                streakDays={profile.streakDays}
+                className="w-40 sm:w-52 h-20 sm:h-24"
+              />
+            </div>
             <div className="animate-ume-tree-sway absolute top-5 right-6 sm:top-8 sm:right-14 opacity-90">
               <SeasonalMotifSvg
                 season={theme.season}
@@ -648,6 +692,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </div>
 
+            <div className="text-[11px] font-mincho text-[#5C544B] dark:text-[#C2B8AA]">
+              {timeMoodMeta.poeticLabel} · {timeMoodMeta.greeting}
+            </div>
+
             <h1 className="font-mincho text-[clamp(1.9rem,3.8vw,3.1rem)] font-bold text-[#1F1B18] leading-[1.18] tracking-tight [text-wrap:balance]">
               {seasonMeta.heroTitlePrefix}
               <br className="sm:hidden" />
@@ -663,7 +711,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenConsole}
-                className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-sm font-bold flex items-center gap-2 shadow-md cursor-pointer transition-transform active:scale-[0.98]"
+                className="min-h-[46px] px-5 py-2.5 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-sm font-bold flex items-center gap-2 shadow-md cursor-pointer wa-btn-spring"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span className="font-mincho tracking-wider">タイマー稽古台へ</span>
@@ -673,7 +721,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 onClick={() => onStartTodayReview10('timer')}
                 disabled={totalWords === 0}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#1E3F5A] hover:bg-[#173248] disabled:opacity-45 text-[#FCF9F2] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-sm transition-transform active:scale-[0.98]"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#1E3F5A] hover:bg-[#173248] disabled:opacity-45 text-[#FCF9F2] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-sm wa-btn-spring"
               >
                 <CalendarCheck className="w-4 h-4 shrink-0" />
                 <span>今日の復習10語</span>
@@ -688,7 +736,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 onClick={onStartExamTimer}
                 disabled={boldWordsCount === 0}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#FDF2F0] disabled:opacity-45 border border-[#B83B2A]/50 text-[#8C2A1C] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#FDF2F0] disabled:opacity-45 border border-[#B83B2A]/50 text-[#8C2A1C] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
                 title={boldWordsCount > 0 ? 'スプレッドシートで太字に設定された最重要意味だけを出題' : '太字（**）に設定された意味がまだありません'}
               >
                 <Target className="w-4 h-4 text-[#B83B2A]" />
@@ -698,7 +746,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenWordbook}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
               >
                 <BookOpen className="w-4 h-4 text-[#1E3F5A]" />
                 <span>古文単語帳</span>
@@ -707,7 +755,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenJodoshi}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FDF2F0]/95 hover:bg-[#FCE6E2] border border-[#9E5B63]/60 text-[#7A3540] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FDF2F0]/95 hover:bg-[#FCE6E2] border border-[#9E5B63]/60 text-[#7A3540] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
                 title="28種の古典助動詞を縦書き活用表と専用練習道場で攻略"
               >
                 <ScrollText className="w-4 h-4 text-[#9E5B63]" />
@@ -717,7 +765,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onStartDojo('select')}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
               >
                 <Zap className="w-4 h-4 text-[#B46914]" />
                 <span>ゲーム道場</span>
@@ -727,7 +775,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 onClick={onOpenTest}
                 disabled={totalWords === 0}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#EFE8D8] disabled:opacity-45 border border-[#1E3F5A]/50 text-[#1E3F5A] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#EFE8D8] disabled:opacity-45 border border-[#1E3F5A]/50 text-[#1E3F5A] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
                 title="ゲーム演出なしの真剣な実力テスト（語→意味／意味→語）"
               >
                 <FileCheck2 className="w-4 h-4 shrink-0" />
@@ -737,7 +785,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={onOpenAnalytics}
-                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="min-h-[46px] px-4 py-2.5 rounded-xl bg-[#FCF9F2]/95 hover:bg-[#F5F0E6] border border-[#C6A463]/70 text-[#1F1B18] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs wa-btn-spring"
               >
                 <BarChart3 className="w-4 h-4 text-[#2F5D46]" />
                 <span>学習分析</span>
@@ -762,7 +810,26 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </section>
 
-        {/* ==================== 2. RANK / TITLE SHOWCASE (段位・称号) ==================== */}
+        {/* ==================== 2. TODAY REMINDER & MASTERY HEATMAP ==================== */}
+        <MasteryHeatmapCard
+          chapters={chapterSummaries}
+          dueCount={memorySummary.dueWords.length}
+          todayWordsCount={todayWordsCount}
+          dailyGoal={settings.dailyWordGoal || 20}
+          streakDays={profile.streakDays}
+          reminderNotificationEnabled={Boolean(settings.reminderNotificationEnabled)}
+          onChangeDailyGoal={goal => onUpdateDailyGoal?.(goal)}
+          onToggleReminderNotification={() => onToggleReminderNotification?.()}
+          onStartTodayReview10={onStartTodayReview10}
+          onStartFocusWords={ids =>
+            onStartFocusWords ? onStartFocusWords(ids) : onStartTodayReview10('timer')
+          }
+          onStartDojoWithWords={(ids, m) =>
+            onStartDojoWithWords ? onStartDojoWithWords(ids, m) : onStartDojo(m)
+          }
+        />
+
+        {/* ==================== 3. RANK / TITLE SHOWCASE (段位・称号) ==================== */}
         <section
           aria-label="現在の段位と称号"
           className="wa-card wa-season-rank-card rounded-3xl p-5 sm:p-7 border border-[#C6A463]/65 relative overflow-hidden animate-wa-rise"
@@ -894,7 +961,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </section>
 
-        {/* ==================== 3. FOUR FEATURE DESTINATIONS ==================== */}
+        {/* ==================== 4. SEVEN-CHAPTER CASTLE SCROLL DIORAMA ==================== */}
+        <CastleGrowthScroll
+          chapters={chapterSummaries}
+          streakDays={profile.streakDays}
+          timeMood={activeTimeMood}
+          onStartWordsTimer={ids =>
+            onStartFocusWords ? onStartFocusWords(ids) : onStartTodayReview10('timer')
+          }
+          onStartWordsDojo={(ids, m) =>
+            onStartDojoWithWords ? onStartDojoWithWords(ids, m) : onStartDojo(m)
+          }
+          onOpenWordbook={onOpenWordbook}
+        />
+
+        {/* ==================== 5. SIX FEATURE DESTINATIONS ==================== */}
         <section id="site-features" className="space-y-3 animate-wa-rise" style={{ animationDelay: '120ms' }}>
           <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
             <div className="flex items-center gap-2">
@@ -987,7 +1068,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 key={card.num}
                 type="button"
                 onClick={card.onClick}
-                className={`wa-card rounded-2xl p-5 text-left flex flex-col justify-between gap-4 border transition-all hover:-translate-y-0.5 cursor-pointer ${card.accent}`}
+                className={`wa-card wa-card-interactive rounded-2xl p-5 text-left flex flex-col justify-between gap-4 border cursor-pointer ${card.accent}`}
               >
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">

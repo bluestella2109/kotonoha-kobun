@@ -66,6 +66,7 @@ import { TypingDojoMode } from './dojo/TypingDojoMode';
 import { BossBattleMode } from './dojo/BossBattleMode';
 import { ContextQuizMode } from './dojo/ContextQuizMode';
 import { SushidaDojoMode } from './dojo/SushidaDojoMode';
+import { triggerWaCutin } from '../utils/cutin';
 
 export type DojoMode =
   | 'select'
@@ -690,7 +691,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
           tone: nextCombo >= 6 ? 'gold' : 'crimson',
         });
       }
-      if (nextCombo === 5 || nextCombo === 10) fireConfetti(false);
+      if (nextCombo === 5 || nextCombo === 10 || nextCombo === 15) {
+        fireConfetti(false);
+        triggerWaCutin({
+          sealText: nextCombo >= 10 ? '無双' : '連閃',
+          title: `${nextCombo}連続正解！`,
+          subtitle: 'かるた道場・集中冴えわたる',
+          tone: nextCombo >= 10 ? 'gold' : 'crimson',
+        });
+      }
     } else {
       recordWordMiss(currentQuestion.target.id);
       setCombo(0);
@@ -744,7 +753,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       setBoldCombo(nextCombo);
       setBoldBestCombo(b => Math.max(b, nextCombo));
       if (settings.soundEnabled) playQuizPinponSound(settings.soundVolume);
-      if (nextCombo === 5 || nextCombo === 10) fireConfetti(false);
+      if (nextCombo === 5 || nextCombo === 10) {
+        fireConfetti(false);
+        triggerWaCutin({
+          sealText: nextCombo >= 10 ? '極意' : '見抜',
+          title: `${nextCombo}連勝・最重要意味！`,
+          subtitle: '太字の核を射抜きました',
+          tone: nextCombo >= 10 ? 'gold' : 'crimson',
+        });
+      }
     } else {
       recordWordMiss(currentBoldQuestion.target.id);
       setBoldCombo(0);
@@ -800,7 +817,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       setReverseCombo(nextCombo);
       setReverseBestCombo(b => Math.max(b, nextCombo));
       if (settings.soundEnabled) playQuizPinponSound(settings.soundVolume);
-      if (nextCombo === 5 || nextCombo === 10) fireConfetti(false);
+      if (nextCombo === 5 || nextCombo === 10) {
+        fireConfetti(false);
+        triggerWaCutin({
+          sealText: '雅語',
+          title: `${nextCombo}連勝・逆引き制覇！`,
+          subtitle: '現代語から古語が瞬時に浮かぶ境地',
+          tone: nextCombo >= 10 ? 'gold' : 'indigo',
+        });
+      }
     } else {
       recordWordMiss(currentReverseQuestion.target.id);
       setReverseCombo(0);
@@ -875,7 +900,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       setPolyCombo(nextCombo);
       setPolyBestCombo(b => Math.max(b, nextCombo));
       if (settings.soundEnabled) playQuizPinponSound(settings.soundVolume);
-      if (nextCombo === 5) fireConfetti(false);
+      if (nextCombo === 5) {
+        fireConfetti(false);
+        triggerWaCutin({
+          sealText: '悉皆',
+          title: '5連続 全意味当て切り！',
+          subtitle: '多義語の網羅が極めて正確です',
+          tone: 'emerald',
+        });
+      }
     } else {
       recordWordMiss(currentPolyQuestion.target.id);
       setPolyCombo(0);
@@ -990,6 +1023,12 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       if (timeBonus > 0) {
         setRushRemainingSec(sec => Math.min(60, sec + timeBonus));
         fireConfetti(false);
+        triggerWaCutin({
+          sealText: nextCombo >= 10 ? '疾風' : '連撃',
+          title: `${nextCombo}連勝・制限時間 +2秒！`,
+          subtitle: '怒涛の勢いで言葉を射抜く',
+          tone: nextCombo >= 10 ? 'gold' : 'crimson',
+        });
       }
       if (settings.soundEnabled) playQuizPinponSound(settings.soundVolume);
       setRushFeedback({

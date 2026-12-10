@@ -1,13 +1,89 @@
 import { useState, useEffect, useCallback } from 'react';
+import { TimeMoodMode } from '../types';
 
 export type SeasonThemeId = 'sakura' | 'aoba' | 'momiji' | 'yukiume';
 export type ColorMode = 'light' | 'dark';
 export type EffectsIntensity = 'lively' | 'calm';
+export type TimeMoodId = 'morning' | 'day' | 'evening' | 'night';
 
 export interface ThemePreferences {
   season: SeasonThemeId;
   colorMode: ColorMode;
   effectsIntensity: EffectsIntensity;
+  timeMoodMode: TimeMoodMode;
+}
+
+export interface TimeMoodMeta {
+  id: TimeMoodId;
+  label: string;
+  poeticLabel: string;
+  greeting: string;
+  skyTopLight: string;
+  skyBottomLight: string;
+  skyTopDark: string;
+  skyBottomDark: string;
+  celestialKind: 'sun_dawn' | 'sun_day' | 'sun_dusk' | 'moon';
+  glowColor: string;
+}
+
+export const TIME_MOOD_META: Record<TimeMoodId, TimeMoodMeta> = {
+  morning: {
+    id: 'morning',
+    label: '朝霧',
+    poeticLabel: 'あけぼの・朝露の刻',
+    greeting: '朝の澄んだ空気で、一語ずつ心地よく。',
+    skyTopLight: 'rgba(186, 214, 232, 0.28)',
+    skyBottomLight: 'rgba(252, 232, 206, 0.22)',
+    skyTopDark: 'rgba(30, 58, 95, 0.35)',
+    skyBottomDark: 'rgba(120, 74, 58, 0.22)',
+    celestialKind: 'sun_dawn',
+    glowColor: '#F59E0B',
+  },
+  day: {
+    id: 'day',
+    label: '日向',
+    poeticLabel: '白日・陽だまりの刻',
+    greeting: '爽やかな日差しのもと、軽やかに積み上げよう。',
+    skyTopLight: 'rgba(210, 233, 245, 0.20)',
+    skyBottomLight: 'rgba(252, 248, 236, 0.12)',
+    skyTopDark: 'rgba(34, 54, 72, 0.28)',
+    skyBottomDark: 'rgba(60, 48, 36, 0.16)',
+    celestialKind: 'sun_day',
+    glowColor: '#EAB308',
+  },
+  evening: {
+    id: 'evening',
+    label: '黄昏',
+    poeticLabel: 'たそがれ・茜空の刻',
+    greeting: '夕暮れのひとときに、今日の仕上げと復習を。',
+    skyTopLight: 'rgba(224, 146, 112, 0.26)',
+    skyBottomLight: 'rgba(245, 200, 128, 0.24)',
+    skyTopDark: 'rgba(110, 42, 46, 0.36)',
+    skyBottomDark: 'rgba(168, 94, 38, 0.22)',
+    celestialKind: 'sun_dusk',
+    glowColor: '#EA580C',
+  },
+  night: {
+    id: 'night',
+    label: '星夜',
+    poeticLabel: '夜陰・灯火の刻',
+    greeting: '静かな夜の灯りのもとで、記憶を深く定着。',
+    skyTopLight: 'rgba(42, 56, 88, 0.18)',
+    skyBottomLight: 'rgba(92, 76, 112, 0.12)',
+    skyTopDark: 'rgba(15, 23, 46, 0.45)',
+    skyBottomDark: 'rgba(38, 30, 56, 0.30)',
+    celestialKind: 'moon',
+    glowColor: '#FDE68A',
+  },
+};
+
+export function resolveActiveTimeMood(mode: TimeMoodMode = 'auto', now = new Date()): TimeMoodId {
+  if (mode !== 'auto') return mode;
+  const h = now.getHours();
+  if (h >= 5 && h < 11) return 'morning';
+  if (h >= 11 && h < 16) return 'day';
+  if (h >= 16 && h < 19) return 'evening';
+  return 'night';
 }
 
 export interface SeasonThemeMeta {
@@ -103,7 +179,10 @@ const DEFAULT_PREFS: ThemePreferences = {
   season: 'yukiume',
   colorMode: 'light',
   effectsIntensity: 'lively',
+  timeMoodMode: 'auto',
 };
+
+const VALID_TIME_MODES: TimeMoodMode[] = ['auto', 'morning', 'day', 'evening', 'night'];
 
 export function getThemePreferences(): ThemePreferences {
   try {
@@ -115,7 +194,10 @@ export function getThemePreferences(): ThemePreferences {
       const colorMode: ColorMode = parsed.colorMode === 'dark' ? 'dark' : 'light';
       const effectsIntensity: EffectsIntensity =
         parsed.effectsIntensity === 'calm' ? 'calm' : 'lively';
-      return { season, colorMode, effectsIntensity };
+      const timeMoodMode: TimeMoodMode = VALID_TIME_MODES.includes(parsed.timeMoodMode)
+        ? parsed.timeMoodMode
+        : 'auto';
+      return { season, colorMode, effectsIntensity, timeMoodMode };
     }
   } catch {
     // ignore
@@ -135,6 +217,7 @@ export function applyThemeToDocument(prefs: ThemePreferences): void {
   const root = document.documentElement;
   root.dataset.season = prefs.season;
   root.dataset.effects = prefs.effectsIntensity;
+  root.dataset.timemood = resolveActiveTimeMood(prefs.timeMoodMode);
   root.classList.toggle('dark', prefs.colorMode === 'dark');
 
   // Update browser theme-color meta for mobile/iPad status bar harmony
@@ -227,13 +310,25 @@ export function useAppTheme() {
     setTheme(next);
   }, []);
 
+  const setTimeMoodMode = useCallback((timeMoodMode: TimeMoodMode) => {
+    const current = getThemePreferences();
+    const next: ThemePreferences = { ...current, timeMoodMode };
+    saveThemePreferences(next);
+    setTheme(next);
+  }, []);
+
+  const activeTimeMood = resolveActiveTimeMood(theme.timeMoodMode);
+
   return {
     theme,
     seasonMeta: SEASON_THEMES[theme.season],
+    activeTimeMood,
+    timeMoodMeta: TIME_MOOD_META[activeTimeMood],
     isDark: theme.colorMode === 'dark',
     setSeason,
     setColorMode,
     toggleColorMode,
     setEffectsIntensity,
+    setTimeMoodMode,
   };
 }

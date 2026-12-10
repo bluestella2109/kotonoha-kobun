@@ -17,6 +17,7 @@ import {
   playCardFlipSound,
 } from '../../utils/audio';
 import { recordLearningSession } from '../../utils/history';
+import { triggerWaCutin } from '../../utils/cutin';
 import { recordKarutaResult, recordWordHit, recordWordMiss } from '../../utils/gamification';
 import { buildContextQuizDeck, getWordKnowledge } from '../../utils/wordKnowledge';
 import { PartOfSpeechBadge } from '../PartOfSpeechBadge';
@@ -89,6 +90,12 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
 
       if (nextCombo >= 3 && nextCombo % 3 === 0) {
         playHyoshigiSound(settings.soundVolume, 2);
+        triggerWaCutin({
+          sealText: nextCombo >= 6 ? '名読' : '見事',
+          title: `${nextCombo}連続 文脈読破！`,
+          subtitle: '古文の情景が鮮やかに浮かぶ',
+          tone: nextCombo >= 6 ? 'gold' : 'indigo',
+        });
         setStamp({
           id: Date.now(),
           sealText: nextCombo >= 6 ? '名読' : '見事',

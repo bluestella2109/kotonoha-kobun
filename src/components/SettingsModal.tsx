@@ -21,12 +21,14 @@ import {
   SoundType,
   KOBUN_CHAPTERS,
   WordItem,
+  TimeMoodMode,
 } from '../types';
 import { playAlertSound, playQuizPinponSound, playQuizBubuuSound } from '../utils/audio';
 import { parseCsv } from '../utils/csv';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
 import { WordSetQuickBar } from './WordSetQuickBar';
 import { SavedWordSet } from '../utils/wordSets';
+import { useAppTheme } from '../utils/theme';
 
 export type SettingsTabId = 'display' | 'time' | 'range' | 'audio';
 
@@ -55,6 +57,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   activeWordSetId = null,
   onApplyWordSet,
 }) => {
+  const { theme, setTimeMoodMode } = useAppTheme();
   const [localSettings, setLocalSettings] = useState<TimerSettings>({ ...settings });
   const [activeTab, setActiveTab] = useState<SettingsTabId>(initialTab);
 
@@ -455,6 +458,78 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     </div>
                   </div>
                 )}
+
+                {/* Daily Goal & Time-of-Day Background Controls */}
+                <div className="bg-[#F5F0E6] border border-[#DDD4C0] rounded-xl p-4 sm:p-5 space-y-4">
+                  <div className="space-y-2">
+                    <div>
+                      <h4 className="text-sm font-semibold text-[#1F1B18]">1日の目標学習語数</h4>
+                      <p className="text-xs text-[#5C544B] mt-0.5">
+                        ホーム画面の「本日の巻物リマインド」で進捗リングとして表示されます
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2">
+                      {[10, 20, 30, 50].map(goal => {
+                        const active = (localSettings.dailyWordGoal || 20) === goal;
+                        return (
+                          <button
+                            key={goal}
+                            type="button"
+                            onClick={() =>
+                              setLocalSettings(prev => ({ ...prev, dailyWordGoal: goal }))
+                            }
+                            className={`min-h-[40px] py-2 rounded-lg text-xs font-mono tabular-nums font-bold border cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[#1F1B18] text-[#FCF9F2] border-[#1F1B18]'
+                                : 'bg-[#FCF9F2] text-[#5C544B] border-[#CFC5B0] hover:text-[#1F1B18]'
+                            }`}
+                          >
+                            {goal}語
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="pt-3.5 border-t border-[#E5DEC9] space-y-2">
+                    <div>
+                      <h4 className="text-sm font-semibold text-[#1F1B18]">時間帯の空模様（背景演出）</h4>
+                      <p className="text-xs text-[#5C544B] mt-0.5">
+                        端末の現在時刻に合わせて自動変化させるか、好みの空色・天体に固定します
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {(
+                        [
+                          { id: 'auto', label: '自動' },
+                          { id: 'morning', label: '朝霧' },
+                          { id: 'day', label: '日向' },
+                          { id: 'evening', label: '黄昏' },
+                          { id: 'night', label: '星夜' },
+                        ] as { id: TimeMoodMode; label: string }[]
+                      ).map(opt => {
+                        const active = theme.timeMoodMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => {
+                              setTimeMoodMode(opt.id);
+                              setLocalSettings(prev => ({ ...prev, timeMoodMode: opt.id }));
+                            }}
+                            className={`min-h-[38px] px-2 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[#1E3F5A] text-[#FCF9F2] border-[#1E3F5A]'
+                                : 'bg-[#FCF9F2] text-[#5C544B] border-[#CFC5B0] hover:text-[#1F1B18]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
 

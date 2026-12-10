@@ -63,9 +63,18 @@ export function getUserProfile(): UserLearningProfile {
         return {
           ...p,
           todayStudySeconds: 0,
+          todayWordsLearned: 0,
+          todayWordsDate: todayKey,
         };
       }
-      return p;
+      const sessionsToday = getStoredSessions()
+        .filter(s => s.dateKey === todayKey)
+        .reduce((acc, s) => acc + s.wordsCount, 0);
+      return {
+        ...p,
+        todayWordsLearned: Math.max(Number(p.todayWordsLearned) || 0, sessionsToday),
+        todayWordsDate: todayKey,
+      };
     }
   } catch (e) {
     console.warn('Failed to load user profile:', e);
@@ -78,12 +87,21 @@ export function getUserProfile(): UserLearningProfile {
     totalStudySeconds: 0,
     todayStudySeconds: 0,
     totalWordsLearned: 0,
+    todayWordsLearned: 0,
+    todayWordsDate: todayKey,
     streakDays: 0,
     lastActiveTimestamp: Date.now(),
     lastStudyDate: todayKey,
   };
   saveUserProfile(defaultProfile);
   return defaultProfile;
+}
+
+export function getTodayWordsCount(): number {
+  const todayKey = getTodayKey();
+  const profile = getUserProfile();
+  if (profile.lastStudyDate !== todayKey) return 0;
+  return profile.todayWordsLearned || 0;
 }
 
 /** ユーザープロファイルの保存 */
@@ -158,6 +176,7 @@ export function recordLearningSession(data: {
   const profile = getUserProfile();
   const wasDifferentDay = profile.lastStudyDate !== todayKey;
   const prevToday = wasDifferentDay ? 0 : profile.todayStudySeconds;
+  const prevTodayWords = wasDifferentDay ? 0 : (profile.todayWordsLearned || 0);
   const streak = calculateStreak(updatedSessions);
 
   const updatedProfile: UserLearningProfile = {
@@ -165,12 +184,17 @@ export function recordLearningSession(data: {
     totalStudySeconds: profile.totalStudySeconds + duration,
     todayStudySeconds: prevToday + duration,
     totalWordsLearned: profile.totalWordsLearned + data.wordsCount,
+    todayWordsLearned: prevTodayWords + data.wordsCount,
+    todayWordsDate: todayKey,
     streakDays: streak,
     lastActiveTimestamp: now,
     lastStudyDate: todayKey,
   };
 
   saveUserProfile(updatedProfile);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('kobuntimer:session-recorded', { detail: { session, profile: updatedProfile } }));
+  }
   return { session, profile: updatedProfile };
 }
 

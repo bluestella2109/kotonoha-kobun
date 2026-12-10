@@ -100,6 +100,9 @@ import {
 } from './utils/jodoshiSheets';
 import { SheetWriteConfirmModal } from './components/SheetWriteConfirmModal';
 import { WaAmbientBackdrop, WaTouchRippleLayer } from './components/JapaneseDecorations';
+import { WaCutinOverlay } from './components/WaCutinOverlay';
+import { triggerWaCutin } from './utils/cutin';
+import { getTodayWordsCount, getTodayKey } from './utils/history';
 import { SavedWordSet, resolveWordSetWords } from './utils/wordSets';
 import {
   isAdminAuthenticated,
@@ -135,6 +138,9 @@ const DEFAULT_SETTINGS: TimerSettings = {
   meaningDelaySeconds: 2.0,
   shuffle: false,
   loop: false,
+  dailyWordGoal: 20,
+  timeMoodMode: 'auto',
+  reminderNotificationEnabled: false,
 };
 
 export default function App() {
@@ -695,6 +701,55 @@ export default function App() {
     setView('timer');
   }, []);
 
+  const handleStartDojoWithWords = useCallback((wordIds: number[], mode: DojoMode) => {
+    if (wordIds.length === 0) return;
+    setActiveWordSetId(null);
+    setTimerBoldOnly(false);
+    setTimerJodoshiEntries(null);
+    setTimerJodoshiLabel('');
+    setCustomSessionWordIds(wordIds);
+    setDojoMode(mode);
+    setView('dojo');
+  }, []);
+
+  const handleUpdateDailyGoal = useCallback((goal: number) => {
+    setSettings(prev => ({ ...prev, dailyWordGoal: goal }));
+  }, []);
+
+  const handleToggleReminderNotification = useCallback(async () => {
+    if (settings.reminderNotificationEnabled) {
+      setSettings(prev => ({ ...prev, reminderNotificationEnabled: false }));
+      setSyncFeedback('復習リマインド通知をオフにしました。');
+      setTimeout(() => setSyncFeedback(null), 2600);
+      return;
+    }
+
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setSyncFeedback('このブラウザではデスクトップ通知が利用できません。');
+      setTimeout(() => setSyncFeedback(null), 3200);
+      return;
+    }
+
+    let perm = Notification.permission;
+    if (perm === 'default') {
+      try {
+        perm = await Notification.requestPermission();
+      } catch {
+        perm = 'denied';
+      }
+    }
+
+    if (perm === 'granted') {
+      setSettings(prev => ({ ...prev, reminderNotificationEnabled: true }));
+      setSyncFeedback('復習リマインド通知を有効にしました。');
+      setTimeout(() => setSyncFeedback(null), 2800);
+    } else {
+      setSettings(prev => ({ ...prev, reminderNotificationEnabled: false }));
+      setSyncFeedback('ブラウザ設定で通知が拒否されているため、通知を有効にできませんでした。');
+      setTimeout(() => setSyncFeedback(null), 3600);
+    }
+  }, [settings.reminderNotificationEnabled]);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
@@ -702,6 +757,63 @@ export default function App() {
       console.warn('Failed to save settings:', e);
     }
   }, [settings]);
+
+  // Daily goal achievement celebration cut-in + once-per-day review reminder notification
+  useEffect(() => {
+    const goal = settings.dailyWordGoal || 20;
+    const handleSessionRecorded = () => {
+      const count = getTodayWordsCount();
+      if (count >= goal) {
+        const today = getTodayKey();
+        try {
+          const lastCelebrated = localStorage.getItem('kobuntimer_last_goal_cutin_date');
+          if (lastCelebrated !== today) {
+            localStorage.setItem('kobuntimer_last_goal_cutin_date', today);
+            triggerWaCutin({
+              sealText: '目標達成',
+              title: `本日の目標 ${goal}語 達成！`,
+              subtitle: '日々の精進が確かな力へ',
+              tone: 'gold',
+            });
+          }
+        } catch {
+          // ignore storage errors
+        }
+      }
+    };
+    window.addEventListener('kobuntimer:session-recorded', handleSessionRecorded);
+    return () => window.removeEventListener('kobuntimer:session-recorded', handleSessionRecorded);
+  }, [settings.dailyWordGoal]);
+
+  useEffect(() => {
+    if (!settings.reminderNotificationEnabled) return;
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+
+    const today = getTodayKey();
+    try {
+      const lastNotified = localStorage.getItem('kobuntimer_last_reminder_notif_date');
+      if (lastNotified === today) return;
+      const count = getTodayWordsCount();
+      const goal = settings.dailyWordGoal || 20;
+      if (count >= goal) return;
+
+      const summary = getForgettingCurveSummary({
+        words: sheetWords,
+        bookmarks: getWordBookmarks(),
+        mastered: getMasteredWords(),
+        missCounts: getGamificationStats().wordMissCounts,
+      });
+      if (summary.dueWords.length > 0) {
+        localStorage.setItem('kobuntimer_last_reminder_notif_date', today);
+        new Notification('ことのは時計｜本日の復習リマインド', {
+          body: `要復習の古文単語が ${summary.dueWords.length}語 あります（今日の目標まであと ${Math.max(1, goal - count)}語）。`,
+        });
+      }
+    } catch {
+      // ignore notification or storage restrictions
+    }
+  }, [settings.reminderNotificationEnabled, settings.dailyWordGoal, sheetWords]);
 
   const masterWords: WordItem[] = useMemo(() => {
     let base: WordItem[];
@@ -1441,9 +1553,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen washi-canvas text-[#1F1B18] selection:bg-[#B83B2A] selection:text-[#FCF9F2] antialiased relative">
-      {/* Subtle Traditional Japanese Ambient & Touch Animations */}
+      {/* Subtle Traditional Japanese Ambient, Touch & Cut-in Animations */}
       <WaAmbientBackdrop />
       <WaTouchRippleLayer />
+      <WaCutinOverlay soundEnabled={settings.soundEnabled} soundVolume={settings.soundVolume} />
 
       {view === 'home' && (
         <HomeScreen
@@ -1461,6 +1574,10 @@ export default function App() {
           onStartDojo={handleStartDojo}
           onStartExamTimer={handleStartExamTimer}
           onStartTodayReview10={handleStartTodayReview10}
+          onStartFocusWords={handleStartSelectedWords}
+          onStartDojoWithWords={handleStartDojoWithWords}
+          onUpdateDailyGoal={handleUpdateDailyGoal}
+          onToggleReminderNotification={handleToggleReminderNotification}
           onOpenSettings={handleOpenSettings}
           onOpenHistory={handleOpenHistory}
           onOpenNickname={handleOpenNickname}

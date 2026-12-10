@@ -273,17 +273,49 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Warm Torinoko Washi paper with subtle traditional Asanoha (麻の葉) geometric pattern */
+/* Warm Torinoko Washi paper with subtle traditional Asanoha (麻の葉) + Kozo fiber texture */
 .washi-canvas {
   background-color: var(--wa-canvas-bg);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%238C7B65' stroke-width='0.6' stroke-opacity='0.14'%3E%3Cpath d='M30 0L60 15L60 45L30 60L0 45L0 15Z'/%3E%3Cpath d='M30 0L30 60M0 15L60 45M60 15L0 45'/%3E%3Cpath d='M30 0L15 22.5L0 15M30 0L45 22.5L60 15M30 60L15 37.5L0 45M30 60L45 37.5L60 45M15 22.5L15 37.5M45 22.5L45 37.5M15 22.5L30 30L45 22.5M15 37.5L30 30L45 37.5'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 60px 60px;
-  transition: background-color 0.35s ease;
+  background-image:
+    radial-gradient(ellipse 95% 42% at 50% 0%, var(--wa-time-sky, rgba(255, 255, 255, 0)), transparent 75%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%238C7B65' stroke-width='0.5' stroke-opacity='0.08'%3E%3Cpath d='M8 14c9-3 17 2 26-1M52 34c11 4 21-2 32 2M14 78c13-2 22 4 34 0M72 96c10-4 20 3 31-1M92 20c5 8 1 17 4 25M28 46c-3 10 4 19 0 28M62 62c7 7 1 16 5 24'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%238C7B65' stroke-width='0.6' stroke-opacity='0.14'%3E%3Cpath d='M30 0L60 15L60 45L30 60L0 45L0 15Z'/%3E%3Cpath d='M30 0L30 60M0 15L60 45M60 15L0 45'/%3E%3Cpath d='M30 0L15 22.5L0 15M30 0L45 22.5L60 15M30 60L15 37.5L0 45M30 60L45 37.5L60 45M15 22.5L15 37.5M45 22.5L45 37.5M15 22.5L30 30L45 22.5M15 37.5L30 30L45 37.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 420px, 120px 120px, 60px 60px;
+  background-repeat: no-repeat, repeat, repeat;
+  transition: background-color 0.45s ease;
 }
 
 html.dark .washi-canvas {
   background-color: var(--wa-canvas-bg);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%23C6A463' stroke-width='0.55' stroke-opacity='0.09'%3E%3Cpath d='M30 0L60 15L60 45L30 60L0 45L0 15Z'/%3E%3Cpath d='M30 0L30 60M0 15L60 45M60 15L0 45'/%3E%3Cpath d='M30 0L15 22.5L0 15M30 0L45 22.5L60 15M30 60L15 37.5L0 45M30 60L45 37.5L60 45M15 22.5L15 37.5M45 22.5L45 37.5M15 22.5L30 30L45 22.5M15 37.5L30 30L45 37.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-image:
+    radial-gradient(ellipse 95% 42% at 50% 0%, var(--wa-time-sky, rgba(30, 58, 95, 0.2)), transparent 75%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23C6A463' stroke-width='0.5' stroke-opacity='0.06'%3E%3Cpath d='M8 14c9-3 17 2 26-1M52 34c11 4 21-2 32 2M14 78c13-2 22 4 34 0M72 96c10-4 20 3 31-1M92 20c5 8 1 17 4 25M28 46c-3 10 4 19 0 28M62 62c7 7 1 16 5 24'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%23C6A463' stroke-width='0.55' stroke-opacity='0.09'%3E%3Cpath d='M30 0L60 15L60 45L30 60L0 45L0 15Z'/%3E%3Cpath d='M30 0L30 60M0 15L60 45M60 15L0 45'/%3E%3Cpath d='M30 0L15 22.5L0 15M30 0L45 22.5L60 15M30 60L15 37.5L0 45M30 60L45 37.5L60 45M15 22.5L15 37.5M45 22.5L45 37.5M15 22.5L30 30L45 22.5M15 37.5L30 30L45 37.5'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+:root[data-timemood="morning"] {
+  --wa-time-sky: rgba(186, 218, 240, 0.28);
+}
+:root[data-timemood="day"] {
+  --wa-time-sky: rgba(254, 243, 199, 0.22);
+}
+:root[data-timemood="evening"] {
+  --wa-time-sky: rgba(234, 138, 92, 0.26);
+}
+:root[data-timemood="night"] {
+  --wa-time-sky: rgba(45, 64, 108, 0.22);
+}
+:root.dark[data-timemood="morning"] {
+  --wa-time-sky: rgba(56, 102, 148, 0.26);
+}
+:root.dark[data-timemood="day"] {
+  --wa-time-sky: rgba(120, 96, 56, 0.18);
+}
+:root.dark[data-timemood="evening"] {
+  --wa-time-sky: rgba(154, 62, 46, 0.30);
+}
+:root.dark[data-timemood="night"] {
+  --wa-time-sky: rgba(30, 41, 82, 0.38);
 }
 
 /* Traditional Japanese subtle Seigaiha (青海波) wave accent for dark Urushi panels */
@@ -1318,6 +1350,135 @@ html.dark select {
 
 .animate-sushi-wrong-flash {
   animation: sushiWrongFlashPulse 0.48s ease-out forwards;
+}
+
+/* ================= 心地よい和風触覚・カットイン・情景アニメーション ================= */
+.wa-btn-spring {
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    opacity 150ms ease;
+  will-change: transform;
+}
+
+.wa-btn-spring:hover:not(:disabled) {
+  transform: translate3d(0, -1.5px, 0);
+}
+
+.wa-btn-spring:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0) scale(0.97);
+}
+
+.wa-card-interactive {
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms ease;
+  will-change: transform;
+}
+
+.wa-card-interactive:hover {
+  transform: translate3d(0, -2.5px, 0);
+}
+
+.wa-card-interactive:active {
+  transform: translate3d(0, 0, 0) scale(0.988);
+}
+
+@keyframes waCutinBand {
+  0% {
+    opacity: 0;
+    transform: translate3d(-18%, 0, 0) scaleX(0.92);
+  }
+  16% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleX(1.02);
+  }
+  26% {
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(14%, 0, 0) scaleX(0.96);
+  }
+}
+
+@keyframes waCutinSealPop {
+  0% {
+    opacity: 0;
+    transform: scale(1.85) rotate(-18deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-8deg);
+  }
+}
+
+@keyframes waLanternSway {
+  0%, 100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes waFireflyGlow {
+  0%, 100% {
+    opacity: 0.25;
+    transform: translate3d(0px, 0px, 0) scale(0.85);
+  }
+  45% {
+    opacity: 0.92;
+    transform: translate3d(8px, -10px, 0) scale(1.18);
+  }
+  75% {
+    opacity: 0.45;
+    transform: translate3d(-5px, -18px, 0) scale(0.95);
+  }
+}
+
+@keyframes waGoldShimmer {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-wa-cutin-band {
+  animation: waCutinBand 1.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.animate-wa-cutin-seal {
+  animation: waCutinSealPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-wa-lantern {
+  transform-origin: top center;
+  animation: waLanternSway 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-wa-firefly {
+  animation: waFireflyGlow 4.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-wa-gold-shimmer {
+  animation: waGoldShimmer 2.8s ease-in-out infinite;
+  will-change: opacity;
 }
 
 

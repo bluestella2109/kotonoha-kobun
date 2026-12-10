@@ -350,11 +350,96 @@ export const WaTouchRippleLayer: React.FC = () => {
   );
 };
 
+const FIREFLY_SPECS = [
+  { id: 1, leftPct: 12, topPct: 24, delaySec: 0 },
+  { id: 2, leftPct: 29, topPct: 62, delaySec: 1.4 },
+  { id: 3, leftPct: 48, topPct: 36, delaySec: 2.2 },
+  { id: 4, leftPct: 68, topPct: 54, delaySec: 0.8 },
+  { id: 5, leftPct: 84, topPct: 28, delaySec: 2.9 },
+  { id: 6, leftPct: 91, topPct: 71, delaySec: 1.9 },
+];
+
 /**
- * 季節（桜・青葉・紅葉・雪梅）の花びら・若葉が前面を優雅に舞い落ちる演出＋瑞雲レイヤー
+ * 時間帯の天体（朝陽・太陽・夕日・三日月と星）＆連続学習日数に応じた軒先提灯SVG
+ */
+export const DynamicSkyAccentSvg: React.FC<{
+  timeMood: 'morning' | 'day' | 'evening' | 'night';
+  streakDays: number;
+  className?: string;
+}> = ({ timeMood, streakDays, className = 'w-48 h-24' }) => {
+  const lanternCount =
+    streakDays >= 14 ? 3 : streakDays >= 5 ? 2 : streakDays >= 1 ? 1 : 0;
+
+  return (
+    <svg viewBox="0 0 220 110" className={className} fill="none" aria-hidden="true">
+      {/* 天体演出 */}
+      {timeMood === 'night' ? (
+        <g transform="translate(172, 28)">
+          <circle cx="0" cy="0" r="22" fill="#FDE68A" fillOpacity="0.16" />
+          <path
+            d="M4 -14 A14 14 0 1 0 14 6 A11 11 0 1 1 4 -14 Z"
+            fill="#FDE68A"
+            fillOpacity="0.92"
+          />
+          <circle cx="-26" cy="-8" r="1.4" fill="#FEF9C3" opacity="0.85" />
+          <circle cx="-38" cy="10" r="1.1" fill="#FEF9C3" opacity="0.7" />
+          <circle cx="24" cy="-14" r="1.3" fill="#FEF9C3" opacity="0.8" />
+          <circle cx="-18" cy="18" r="1" fill="#FEF9C3" opacity="0.65" />
+        </g>
+      ) : (
+        <g transform="translate(172, 30)">
+          <circle
+            cx="0"
+            cy="0"
+            r="28"
+            fill={
+              timeMood === 'evening'
+                ? '#EA580C'
+                : timeMood === 'morning'
+                  ? '#F59E0B'
+                  : '#FACC15'
+            }
+            fillOpacity="0.18"
+          />
+          <circle
+            cx="0"
+            cy="0"
+            r="14"
+            fill={
+              timeMood === 'evening'
+                ? '#EA580C'
+                : timeMood === 'morning'
+                  ? '#FB923C'
+                  : '#F59E0B'
+            }
+            fillOpacity="0.72"
+          />
+        </g>
+      )}
+
+      {/* 連続学習日数が増えるほど灯る和紙提灯 */}
+      {Array.from({ length: lanternCount }).map((_, idx) => {
+        const x = 36 + idx * 34;
+        return (
+          <g key={idx} transform={`translate(${x}, 6)`} className="animate-wa-lantern">
+            <line x1="0" y1="0" x2="0" y2="12" stroke="#5C4430" strokeWidth="1.2" />
+            <ellipse cx="0" cy="22" rx="8.5" ry="11" fill="#FEF3C7" stroke="#B83B2A" strokeWidth="1.5" />
+            <ellipse cx="0" cy="22" rx="5" ry="7" fill="#F59E0B" fillOpacity="0.45" />
+            <rect x="-4" y="10" width="8" height="2.4" rx="1" fill="#2B1E16" />
+            <rect x="-4" y="32" width="8" height="2.4" rx="1" fill="#2B1E16" />
+            <line x1="0" y1="34.4" x2="0" y2="41" stroke="#B83B2A" strokeWidth="1.3" />
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+/**
+ * 季節（桜・青葉・紅葉・雪梅）の花びら・若葉が前面・遠景の2層で舞う演出＋蛍・瑞雲レイヤー
  */
 export const WaAmbientBackdrop: React.FC = () => {
-  const { theme, seasonMeta, isDark } = useAppTheme();
+  const { theme, seasonMeta, activeTimeMood, isDark } = useAppTheme();
   const [scrollY, setScrollY] = useState(0);
   const [viewportHeight, setViewportHeight] = useState<number>(() =>
     typeof window !== 'undefined' ? Math.max(768, window.innerHeight || 1024) : 1024
@@ -394,8 +479,12 @@ export const WaAmbientBackdrop: React.FC = () => {
   const palette = isDark ? seasonMeta.darkPetalColors : seasonMeta.petalColors;
   const cloudPrimary = isDark ? '#C6A463' : '#8C7B65';
   const cloudSecondary = isDark ? seasonMeta.accentDark : seasonMeta.secondaryLight;
-  const activeSpecs =
-    theme.effectsIntensity === 'calm' ? FALLING_SPECS.slice(0, 7) : FALLING_SPECS;
+  const isCalm = theme.effectsIntensity === 'calm';
+  const activeSpecs = isCalm ? FALLING_SPECS.slice(0, 6) : FALLING_SPECS;
+  const distantSpecs = isCalm ? [] : FALLING_SPECS.slice(0, 7);
+  const showFireflies =
+    !isCalm &&
+    (activeTimeMood === 'evening' || activeTimeMood === 'night' || theme.season === 'aoba');
 
   return (
     <div
@@ -406,7 +495,35 @@ export const WaAmbientBackdrop: React.FC = () => {
       }}
       aria-hidden="true"
     >
-      {/* 季節の花びら・青葉・紅葉・雪梅吹雪 */}
+      {/* 遠景・奥行き用 小さめ花びら/結晶パーティクル */}
+      {distantSpecs.map((spec, idx) => {
+        const color = palette[(idx + 2) % palette.length];
+        return (
+          <div
+            key={`far_${spec.id}`}
+            style={{
+              left: `${(spec.leftPct + 7) % 96}%`,
+              top: '-42px',
+              animationDuration: `${spec.durationSec + 7}s`,
+              animationDelay: `${spec.delaySec - 4}s`,
+            }}
+            className={`hidden md:block absolute ${
+              spec.variant === 'a' ? 'animate-ume-fall-b' : 'animate-ume-fall-a'
+            }`}
+          >
+            <div style={{ opacity: isDark ? 0.24 : 0.28, transform: 'scale(0.68)' }}>
+              <SeasonalMotifSvg
+                season={theme.season}
+                kind="petal"
+                className="w-3.5 h-3.5"
+                color={color}
+              />
+            </div>
+          </div>
+        );
+      })}
+
+      {/* 近景 季節の花びら・青葉・紅葉・雪梅吹雪 */}
       {activeSpecs.map((spec, idx) => {
         const color = palette[idx % palette.length];
         return (
@@ -433,6 +550,20 @@ export const WaAmbientBackdrop: React.FC = () => {
           </div>
         );
       })}
+
+      {/* 夕暮れ・夜・青葉のホタル / 金粉光粒 */}
+      {showFireflies &&
+        FIREFLY_SPECS.map(f => (
+          <span
+            key={`ff_${f.id}`}
+            style={{
+              left: `${f.leftPct}%`,
+              top: `${f.topPct}%`,
+              animationDelay: `${f.delaySec}s`,
+            }}
+            className="hidden sm:block absolute w-2 h-2 rounded-full bg-[#FDE68A] shadow-[0_0_8px_2px_rgba(253,230,138,0.65)] animate-wa-firefly"
+          />
+        ))}
 
       {/* 左上の瑞雲＋季節モチーフ */}
       <div

@@ -22,6 +22,7 @@ import { recordKarutaResult, recordWordHit, recordWordMiss } from '../../utils/g
 import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../../utils/meaning';
 import { WordWithRelatedDisplay } from '../WordWithRelatedDisplay';
 import { StampCelebrationOverlay, StampCelebrationData } from '../StampCelebrationOverlay';
+import { triggerWaCutin } from '../../utils/cutin';
 
 interface BossStage {
   id: number;
@@ -268,6 +269,12 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
         subLabel: `最大 ${finalMaxCombo} 連撃`,
         tone: 'gold',
       });
+      triggerWaCutin({
+        sealText: activeStage.id === 5 ? '皆伝' : '討伐',
+        title: `${activeStage.name} 撃破！`,
+        subtitle: `最大 ${finalMaxCombo} 連撃で見事勝利しました`,
+        tone: 'gold',
+      });
       setBattleState('VICTORY');
     } else {
       playQuizBubuuSound(settings.soundVolume);
@@ -301,6 +308,15 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
 
       if (nextCombo >= 3) {
         playHyoshigiSound(settings.soundVolume, 1);
+      }
+      if (nextCombo === 3 || nextCombo === 5) {
+        triggerWaCutin({
+          sealText: nextCombo >= 5 ? '奥義' : '一閃',
+          title: `会心の一撃！（${nextCombo}連撃）`,
+          subtitle: `倍率 ${multiplier}倍 で ${damage} ダメージ`,
+          tone: nextCombo >= 5 ? 'gold' : 'crimson',
+          playSound: false,
+        });
       }
       setBattleLog(
         nextCombo >= 3

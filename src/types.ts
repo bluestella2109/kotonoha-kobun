@@ -63,6 +63,8 @@ export type ScreenDisplayMode = 'word_and_timer' | 'timer_only';
  */
 export type MeaningTimingMode = 'immediate' | 'after_delay' | 'last_seconds' | 'manual';
 
+export type TimeMoodMode = 'auto' | 'morning' | 'day' | 'evening' | 'night';
+
 export interface TimerSettings {
   /** 1単語あたりの秒数 (5 - 20秒、管理者解除時は0.5 - 60秒) */
   intervalSeconds: number;
@@ -96,6 +98,12 @@ export interface TimerSettings {
   shuffle: boolean;
   /** ループ再生 */
   loop: boolean;
+  /** 1日の学習目標語数 */
+  dailyWordGoal?: number;
+  /** 時間帯演出モード（auto / morning / day / evening / night） */
+  timeMoodMode?: TimeMoodMode;
+  /** ブラウザ復習リマインド通知の有効化 */
+  reminderNotificationEnabled?: boolean;
   /** 自作CSVのテキスト（任意） */
   customCsvText?: string;
   customCsvName?: string;
@@ -130,6 +138,8 @@ export interface UserLearningProfile {
   totalStudySeconds: number;
   todayStudySeconds: number;
   totalWordsLearned: number;
+  todayWordsLearned?: number;
+  todayWordsDate?: string;
   streakDays: number;
   lastActiveTimestamp: number;
   lastStudyDate: string; // YYYY-MM-DD

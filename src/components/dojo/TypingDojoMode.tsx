@@ -19,6 +19,7 @@ import {
   playCardFlipSound,
 } from '../../utils/audio';
 import { recordLearningSession } from '../../utils/history';
+import { triggerWaCutin } from '../../utils/cutin';
 import {
   recordKarutaResult,
   recordWordHit,
@@ -136,6 +137,12 @@ export const TypingDojoMode: React.FC<TypingDojoModeProps> = ({
 
       if (nextCombo >= 3 && nextCombo % 3 === 0) {
         playHyoshigiSound(settings.soundVolume, 2);
+        triggerWaCutin({
+          sealText: nextCombo >= 6 ? '神技' : '達筆',
+          title: `${nextCombo}連続 記述正解！`,
+          subtitle: '確かな筆致が冴えわたる',
+          tone: nextCombo >= 6 ? 'gold' : 'crimson',
+        });
         setStamp({
           id: Date.now(),
           sealText: nextCombo >= 6 ? '神技' : 'あっぱれ',
