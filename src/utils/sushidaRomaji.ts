@@ -193,6 +193,16 @@ const ROMAJI_TABLE: Record<string, string> = {
   wi: 'うぃ',
   we: 'うぇ',
   wo: 'を',
+  va: 'ゔぁ',
+  vi: 'ゔぃ',
+  vu: 'ゔ',
+  ve: 'ゔぇ',
+  vo: 'ゔぉ',
+  qa: 'くぁ',
+  qi: 'くぃ',
+  qu: 'く',
+  qe: 'くぇ',
+  qo: 'くぉ',
   xa: 'ぁ',
   xi: 'ぃ',
   xu: 'ぅ',
@@ -330,6 +340,86 @@ export function convertRomajiLive(raw: string, finalizeTrailingN = false): {
     pendingRomaji: '',
     combined: out,
   };
+}
+
+/**
+ * ローマ字入力の1文字追加ステップ：
+ * 確定済みひらがな(confirmedKana)と未確定ローマ字(pendingRomaji)を分離保持し、
+ * 完成した音節だけを confirmedKana に積み上げる。
+ */
+export function stepRomajiBuffer(
+  confirmedKana: string,
+  pendingRomaji: string,
+  rawChar: string
+): {
+  confirmedKana: string;
+  pendingRomaji: string;
+} {
+  const normalized = (rawChar || '')
+    .replace(/[Ａ-Ｚａ-ｚ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/ー/g, '-')
+    .toLowerCase();
+
+  if (!normalized) {
+    return { confirmedKana, pendingRomaji };
+  }
+
+  // 直接ひらがな等が入力された場合も確定済みかなとして扱う
+  if (!/^[a-z'\-]$/.test(normalized)) {
+    const kanaOnly = normalized.replace(/[^\u3041-\u3096ー]/g, '');
+    return {
+      confirmedKana: confirmedKana + kanaOnly,
+      pendingRomaji,
+    };
+  }
+
+  const nextBuffer = pendingRomaji + normalized;
+  const converted = convertRomajiLive(nextBuffer, false);
+
+  // 未確定ローマ字のみを取り出し、不正な英字が確定文字列へ混入しないよう保護する
+  const cleanKana = converted.kana.replace(/[a-z']/g, '');
+  let nextPending = converted.pendingRomaji;
+
+  // 直前の未確定文字＋新キーが無効な組み合わせだった場合、新キー単独で再開できるか試す
+  if (!cleanKana && !nextPending && pendingRomaji.length > 0) {
+    const retry = convertRomajiLive(normalized, false);
+    return {
+      confirmedKana: confirmedKana + retry.kana.replace(/[a-z']/g, ''),
+      pendingRomaji: retry.pendingRomaji,
+    };
+  }
+
+  return {
+    confirmedKana: confirmedKana + cleanKana,
+    pendingRomaji: nextPending,
+  };
+}
+
+/**
+ * 消去処理：
+ * 未確定ローマ字があればそれを1文字消し、
+ * 未確定ローマ字がなければ確定済みひらがなをローマ字に戻さず直接1文字だけ消去する。
+ */
+export function backspaceRomajiBuffer(
+  confirmedKana: string,
+  pendingRomaji: string
+): {
+  confirmedKana: string;
+  pendingRomaji: string;
+} {
+  if (pendingRomaji.length > 0) {
+    return {
+      confirmedKana,
+      pendingRomaji: pendingRomaji.slice(0, -1),
+    };
+  }
+  if (confirmedKana.length > 0) {
+    return {
+      confirmedKana: confirmedKana.slice(0, -1),
+      pendingRomaji: '',
+    };
+  }
+  return { confirmedKana: '', pendingRomaji: '' };
 }
 
 /**
