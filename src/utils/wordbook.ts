@@ -3,6 +3,7 @@ import { markWordDiscovered } from './codex';
 
 const BOOKMARKS_STORAGE_KEY = 'kobuntimer_word_bookmarks_v1';
 const MASTERED_STORAGE_KEY = 'kobuntimer_word_mastered_v1';
+const PERSONAL_MEMOS_STORAGE_KEY = 'kobuntimer_word_personal_memos_v1';
 
 export function getWordBookmarks(): Set<number> {
   try {
@@ -51,11 +52,6 @@ export function saveMasteredWords(set: Set<number>): void {
   }
 }
 
-/**
- * 要復習をトグルする。
- * 要復習と習得済みは排他的（どちらか一方のみ選択可能）なため、
- * 要復習を有効にする際は習得済みから自動的に除外する。
- */
 export function toggleWordBookmark(id: number): boolean {
   const bookmarks = getWordBookmarks();
   const mastered = getMasteredWords();
@@ -79,11 +75,6 @@ export function toggleWordBookmark(id: number): boolean {
   return newState;
 }
 
-/**
- * 習得済みをトグルする。
- * 要復習と習得済みは排他的（どちらか一方のみ選択可能）なため、
- * 習得済みを有効にする際は要復習から自動的に除外する。
- */
 export function toggleWordMastered(id: number): boolean {
   const mastered = getMasteredWords();
   const bookmarks = getWordBookmarks();
@@ -105,6 +96,69 @@ export function toggleWordMastered(id: number): boolean {
 
   saveMasteredWords(mastered);
   return newState;
+}
+
+export function setWordsMasteredBulk(ids: number[], value: boolean): void {
+  const mastered = getMasteredWords();
+  const bookmarks = getWordBookmarks();
+  for (const id of ids) {
+    if (value) {
+      mastered.add(id);
+      bookmarks.delete(id);
+      recordMemoryReview(id, 'hit');
+      markWordDiscovered(id);
+    } else {
+      mastered.delete(id);
+    }
+  }
+  saveMasteredWords(mastered);
+  saveWordBookmarks(bookmarks);
+}
+
+export function setWordsBookmarkedBulk(ids: number[], value: boolean): void {
+  const bookmarks = getWordBookmarks();
+  const mastered = getMasteredWords();
+  for (const id of ids) {
+    if (value) {
+      bookmarks.add(id);
+      mastered.delete(id);
+      recordMemoryReview(id, 'miss');
+      markWordDiscovered(id);
+    } else {
+      bookmarks.delete(id);
+    }
+  }
+  saveWordBookmarks(bookmarks);
+  saveMasteredWords(mastered);
+}
+
+export function getWordPersonalMemos(): Record<number, string> {
+  try {
+    const raw = localStorage.getItem(PERSONAL_MEMOS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+export function saveWordPersonalMemo(id: number, memo: string): Record<number, string> {
+  const current = getWordPersonalMemos();
+  const trimmed = memo.trim();
+  if (trimmed) {
+    current[id] = trimmed;
+  } else {
+    delete current[id];
+  }
+  try {
+    localStorage.setItem(PERSONAL_MEMOS_STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // ignore
+  }
+  return { ...current };
 }
 
 export function clearWordbookData(): void {

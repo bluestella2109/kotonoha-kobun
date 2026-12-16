@@ -96,7 +96,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 pb-24 md:py-8 md:pb-8">
         <LearningDashboard
           words={words}
           onStartFocusWords={onStartFocusWords}

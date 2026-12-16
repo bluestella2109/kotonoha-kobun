@@ -1598,7 +1598,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-2.5 sm:px-5 py-2.5 sm:py-3 flex flex-col gap-2.5">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-2.5 sm:px-5 py-2.5 pb-24 sm:py-3 sm:pb-24 md:pb-4 flex flex-col gap-2.5">
         {activeTab === 'chart' ? (
           /* ================= 1. COMPACT SINGLE-SCREEN VERTICAL CHART ================= */
           <div className="space-y-2 animate-wa-rise">

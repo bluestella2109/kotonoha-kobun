@@ -8,6 +8,9 @@ interface WordWithRelatedDisplayProps {
   word: WordItem;
   showKanji?: boolean;
   showConjugation?: boolean;
+  /** Whether the main headword text is shown (false when Red-Sheet targets headword) */
+  showWordHeading?: boolean;
+  onRevealWordHeading?: () => void;
   /** Whether meanings & notes should be displayed right now. Words themselves are ALWAYS visible side-by-side! */
   showMeanings?: boolean;
   /** Whether to render the meaning area at all (e.g., false in Karuta quiz prompt before answering) */
@@ -32,6 +35,8 @@ export const WordWithRelatedDisplay: React.FC<WordWithRelatedDisplayProps> = ({
   word,
   showKanji = true,
   showConjugation = true,
+  showWordHeading = true,
+  onRevealWordHeading,
   showMeanings = true,
   includeMeaningArea = true,
   showNotes = true,
@@ -68,7 +73,19 @@ export const WordWithRelatedDisplay: React.FC<WordWithRelatedDisplayProps> = ({
     return (
       <div className={`w-full flex flex-col ${centered ? 'items-center text-center' : 'items-start text-left'}`}>
         <div className={`py-1 flex flex-col ${centered ? 'items-center' : 'items-start'} justify-center w-full`}>
-          {onWordClick ? (
+          {!showWordHeading ? (
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                onRevealWordHeading?.();
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FDF2F0] border border-[#B83B2A]/35 text-xs font-semibold text-[#B83B2A] cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>タップして古語を表示</span>
+            </button>
+          ) : onWordClick ? (
             <button
               type="button"
               onClick={e => {
@@ -85,7 +102,9 @@ export const WordWithRelatedDisplay: React.FC<WordWithRelatedDisplayProps> = ({
           ) : (
             <div className={wordTextClass}>{word.word}</div>
           )}
-          {showKanji && word.kanji && <div className={kanjiTextClass}>【{word.kanji}】</div>}
+          {showWordHeading && showKanji && word.kanji && (
+            <div className={kanjiTextClass}>【{word.kanji}】</div>
+          )}
           {showConjugation && (word.partOfSpeech || word.conjugation) && (
             <div className={`mt-1.5 flex ${centered ? 'justify-center' : 'justify-start'}`}>
               <PartOfSpeechBadge
@@ -171,10 +190,22 @@ export const WordWithRelatedDisplay: React.FC<WordWithRelatedDisplayProps> = ({
             centered ? 'items-center text-center' : 'items-start text-left'
           } min-w-0 h-full`}
         >
-          <span className="inline-block px-2 py-0.5 rounded bg-[#EFE8D8] border border-[#D4CBB8] text-[#5C544B] text-[10px] font-semibold tracking-wider mb-1">
+          <span className="text-[10px] font-semibold tracking-wider text-[#6B635B] mb-1">
             見出し語
           </span>
-          {onWordClick ? (
+          {!showWordHeading ? (
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                onRevealWordHeading?.();
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FDF2F0] border border-[#B83B2A]/35 text-xs font-semibold text-[#B83B2A] cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" />
+              <span>タップして古語を表示</span>
+            </button>
+          ) : onWordClick ? (
             <button
               type="button"
               onClick={e => {
@@ -191,7 +222,9 @@ export const WordWithRelatedDisplay: React.FC<WordWithRelatedDisplayProps> = ({
           ) : (
             <div className={wordTextClass}>{word.word}</div>
           )}
-          {showKanji && word.kanji && <div className={kanjiTextClass}>【{word.kanji}】</div>}
+          {showWordHeading && showKanji && word.kanji && (
+            <div className={kanjiTextClass}>【{word.kanji}】</div>
+          )}
           {showConjugation && (word.partOfSpeech || word.conjugation) && (
             <div className={`mt-1.5 flex ${centered ? 'justify-center' : 'justify-start'}`}>
               <PartOfSpeechBadge
@@ -212,10 +245,22 @@ export const WordWithRelatedDisplay: React.FC<WordWithRelatedDisplayProps> = ({
               centered ? 'items-center text-center' : 'items-start text-left'
             } min-w-0 h-full`}
           >
-            <span className="inline-block px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-semibold tracking-wider mb-1">
+            <span className="text-[10px] font-semibold tracking-wider text-[#1E3F5A] mb-1">
               {rel.relationType || '関連語'}
             </span>
-            {onWordClick ? (
+            {!showWordHeading ? (
+              <button
+                type="button"
+                onClick={e => {
+                  e.stopPropagation();
+                  onRevealWordHeading?.();
+                }}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FDF2F0] border border-[#B83B2A]/35 text-xs font-semibold text-[#B83B2A] cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5 shrink-0" />
+                <span>タップして古語を表示</span>
+              </button>
+            ) : onWordClick ? (
               <button
                 type="button"
                 onClick={e => {
@@ -232,7 +277,9 @@ export const WordWithRelatedDisplay: React.FC<WordWithRelatedDisplayProps> = ({
             ) : (
               <div className={wordTextClass}>{rel.word}</div>
             )}
-            {showKanji && rel.kanji && <div className={kanjiTextClass}>【{rel.kanji}】</div>}
+            {showWordHeading && showKanji && rel.kanji && (
+              <div className={kanjiTextClass}>【{rel.kanji}】</div>
+            )}
             {showConjugation && (rel.partOfSpeech || rel.conjugation) && (
               <div className={`mt-1.5 flex ${centered ? 'justify-center' : 'justify-start'}`}>
                 <PartOfSpeechBadge

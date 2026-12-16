@@ -421,7 +421,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
       </header>
 
       {/* Main Study Console */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 sm:py-8">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 pb-24 md:py-8 md:pb-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch animate-wa-rise">
           {/* Left Zone: Urushi & Washi Timepiece + 4 Game Modes */}
           <section className="lg:col-span-7 rpg-frame rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden">

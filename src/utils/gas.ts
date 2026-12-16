@@ -424,19 +424,22 @@ export async function syncAllWordsViaGas(
  * Google Apps Script (コード.gs) テンプレート
  * スプレッドシートの「拡張機能 > Apps Script」に貼り付けて「ウェブアプリ」としてデプロイしてください。
  */
-export const GOOGLE_APPS_SCRIPT_TEMPLATE = `// 古文単語・助動詞・例文「ことのは時計」リアルタイム双方向連携 Google Apps Script (コード.gs)
-// ① 古文単語タブ (gid=0):
+export const GOOGLE_APPS_SCRIPT_TEMPLATE = `// 古文単語・助動詞・例文・百人一首「ことのは時計」リアルタイム双方向連携 Google Apps Script (コード.gs)
+// 1. 古文単語タブ (gid=0):
 //    A: No. | B: 単語 | C: 漢字等 | D: 品詞 | E: 活用の種類 | F: 意味 | G: 備考・補足 | H: 派生語・同音異義語
-// ② 助動詞タブ (gid=1759288610):
+// 2. 助動詞タブ (gid=1759288610):
 //    A: No. | B: 助動詞 | C: 接続 | D: 意味 | E: 未然形 | F: 連用形 | G: 終止形 | H: 連体形 | I: 已然形 | J: 命令形 | K: 活用の型 | L: 接続詳細 | M: 備考・覚え方 | N: 見分け方 | O: 意味ごとの覚え方
-// ③ 例文タブ (タブ名「例文」※未作成なら自動作成):
+// 3. 例文タブ (タブ名「例文」※未作成なら自動作成):
 //    A: 例文ID | B: 助動詞No. | C: 基本形 | D: 例文([]付き) | E: 文中の意味 | F: 活用形 | G: 現代語訳 | H: 出典 | I: 文法解説 | J: 別解
+// 4. 百人一首タブ (タブ名「百人一首」※未作成なら自動作成):
+//    A: No. | B: 上の句 | C: 下の句 | D: よみ | E: 作者 | F: 決まり字 | G: 主題 | H: 現代語訳 | I: 解説 | J: 修辞 | K: 品詞分解
 
 const SHEET_GID_WORDS = 0;
 const SHEET_GID_JODOSHI = 1759288610;
 const WORD_HEADERS = ['No.', '単語', '漢字等', '品詞', '活用の種類', '意味', '備考・補足', '派生語・同音異義語'];
 const JODOSHI_HEADERS = ['No.', '助動詞', '接続', '意味', '未然形', '連用形', '終止形', '連体形', '已然形', '命令形', '活用の型', '接続詳細', '備考・覚え方', '見分け方', '意味ごとの覚え方'];
 const EXAMPLES_HEADERS = ['例文ID', '助動詞No.', '基本形', '例文([]付き)', '文中の意味', '活用形', '現代語訳', '出典', '文法解説', '別解'];
+const HYAKUNIN_HEADERS = ['No.', '上の句', '下の句', 'よみ', '作者', '決まり字', '主題', '現代語訳', '解説', '修辞', '品詞分解'];
 
 function getSheetByGid_(gid, fallbackIndex) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -461,6 +464,20 @@ function getOrCreateExamplesSheet_(createIfMissing) {
   return found || null;
 }
 
+function getOrCreateHyakuninSheet_(createIfMissing) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheets = ss.getSheets();
+  var found = sheets.find(function (s) {
+    var n = s.getName();
+    return n === '百人一首' || n.indexOf('百人一首') !== -1 || n.indexOf('和歌') !== -1;
+  });
+  if (!found && createIfMissing) {
+    found = ss.insertSheet('百人一首');
+    found.appendRow(HYAKUNIN_HEADERS);
+  }
+  return found || null;
+}
+
 function ensureHeader_(sheet, headers) {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(headers);
@@ -477,10 +494,43 @@ function jsonOut_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-// リアルタイム読込 (?type=jodoshi 助動詞 / ?type=examples 例文 / 未指定 古文単語)
+// リアルタイム読込 (?type=jodoshi 助動詞 / ?type=examples 例文 / ?type=hyakunin 百人一首 / 未指定 古文単語)
 function doGet(e) {
   try {
     const reqType = (e && e.parameter && e.parameter.type) ? String(e.parameter.type) : 'words';
+    if (reqType === 'hyakunin') {
+      const sheet = getOrCreateHyakuninSheet_(false);
+      if (!sheet || sheet.getLastRow() === 0) {
+        return jsonOut_({ ok: true, hyakunin: [], updatedAt: Date.now() });
+      }
+      const cols = Math.max(11, sheet.getLastColumn());
+      const values = sheet.getRange(1, 1, sheet.getLastRow(), cols).getValues();
+      const hyakunin = [];
+      for (var i = 0; i < values.length; i++) {
+        var r = values[i];
+        var c0 = String(r[0] || '').trim();
+        var c1 = String(r[1] || '').trim();
+        var c2 = String(r[2] || '').trim();
+        if (i === 0 && (c0 === 'No.' || c0.toLowerCase() === 'no' || c1 === '上の句')) continue;
+        if (!c1 || !c2) continue;
+        var parsedId = Number(c0);
+        hyakunin.push({
+          id: isFinite(parsedId) && parsedId > 0 ? parsedId : hyakunin.length + 1,
+          kamiNoKu: c1,
+          shimoNoKu: c2,
+          reading: String(r[3] || '').trim(),
+          author: String(r[4] || '').trim(),
+          kimariji: String(r[5] || '').trim(),
+          seasonTag: String(r[6] || '').trim(),
+          modernTranslation: String(r[7] || '').trim(),
+          commentary: String(r[8] || '').trim(),
+          rhetoricalDevices: String(r[9] || '').trim(),
+          tokens: String(r[10] || '').trim()
+        });
+      }
+      return jsonOut_({ ok: true, hyakunin: hyakunin, updatedAt: Date.now() });
+    }
+
     if (reqType === 'examples') {
       const sheet = getOrCreateExamplesSheet_(false);
       if (!sheet || sheet.getLastRow() === 0) {
@@ -579,13 +629,31 @@ function doGet(e) {
   }
 }
 
-// サイトで編集・追加・削除した単語・助動詞・例文をリアルタイムでシートに反映
+// サイトで編集・追加・削除した単語・助動詞・例文・百人一首をリアルタイムでシートに反映
 function doPost(e) {
   try {
     const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     const body = JSON.parse(raw);
     const target = body.target || 'words';
     const action = body.action || 'upsert';
+
+    if (target === 'hyakunin') {
+      const sheet = getOrCreateHyakuninSheet_(true);
+      ensureHeader_(sheet, HYAKUNIN_HEADERS);
+      if (action === 'delete') {
+        return deleteById_(sheet, Number(body.id));
+      }
+      if (action === 'syncAll' && Array.isArray(body.poems)) {
+        const res = batchUpsertHyakunin_(sheet, body.poems);
+        return jsonOut_({ ok: true, updatedCount: res.updated, appendedCount: res.appended });
+      }
+      const p = body.poem || body;
+      if (!p || !String(p.kamiNoKu || '').trim() || !isFinite(Number(p.id))) {
+        return jsonOut_({ ok: false, error: '有効な百人一首データ(id, kamiNoKu)が必要です。' });
+      }
+      const res = upsertOneGeneric_(sheet, p, toHyakuninRow_, 11);
+      return jsonOut_({ ok: true, action: res.action, rowNumber: res.rowNumber });
+    }
 
     if (target === 'examples') {
       const sheet = getOrCreateExamplesSheet_(true);

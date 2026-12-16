@@ -192,6 +192,9 @@ export interface DiscoveredSheetTabs {
   wordsUrl: string;
   jodoshiUrl: string;
   examplesUrl: string | null;
+  kanbunUrl: string | null;
+  okijiUrl: string | null;
+  hyakuninUrl: string | null;
 }
 
 function decodeJsStringLiteral(raw: string): string {
@@ -204,7 +207,7 @@ function decodeJsStringLiteral(raw: string): string {
 
 /**
  * Fetches a unified /pubhtml link and discovers all published tab names & GIDs
- * (e.g. 古文単語帳 gid=0, 助動詞 gid=1759288610, 例文 gid=...).
+ * (e.g. 古文単語帳 gid=0, 助動詞 gid=1759288610, 例文, 漢文, 置き字, 百人一首).
  */
 export async function discoverPublishedSheetTabs(
   inputUrl?: string
@@ -220,6 +223,9 @@ export async function discoverPublishedSheetTabs(
       wordsUrl: normalizeGoogleSheetCsvUrl(normalizedBase, '0'),
       jodoshiUrl: defaultJodoshi,
       examplesUrl: null,
+      kanbunUrl: null,
+      okijiUrl: null,
+      hyakuninUrl: null,
     };
   }
 
@@ -288,6 +294,9 @@ export async function discoverPublishedSheetTabs(
     tabs.find(t => /助動詞|jodoshi/i.test(t.name)) ||
     tabs.find(t => t.gid === '1759288610');
   const examplesTab = tabs.find(t => /例文|example/i.test(t.name));
+  const kanbunTab = tabs.find(t => /漢文|句法|kanbun/i.test(t.name));
+  const okijiTab = tabs.find(t => /置き字|置字|okiji/i.test(t.name));
+  const hyakuninTab = tabs.find(t => /百人一首|和歌|hyakunin|isshu/i.test(t.name));
 
   return {
     baseUrl: normalizedBase,
@@ -295,6 +304,9 @@ export async function discoverPublishedSheetTabs(
     wordsUrl: wordsTab?.csvUrl || defaultWords,
     jodoshiUrl: jodoshiTab?.csvUrl || defaultJodoshi,
     examplesUrl: examplesTab?.csvUrl || null,
+    kanbunUrl: kanbunTab?.csvUrl || null,
+    okijiUrl: okijiTab?.csvUrl || null,
+    hyakuninUrl: hyakuninTab?.csvUrl || null,
   };
 }
 

@@ -13,7 +13,8 @@ import {
 
 export const AmbientBgmPlayer: React.FC<{
   compactBottomOffset?: boolean;
-}> = ({ compactBottomOffset = false }) => {
+  hasBottomNav?: boolean;
+}> = ({ compactBottomOffset = false, hasBottomNav = false }) => {
   const [ambient, setAmbient] = useState(() => getAmbientState());
   const [isExpanded, setIsExpanded] = useState(false);
   const [prevNonZeroVol, setPrevNonZeroVol] = useState(0.45);
@@ -41,11 +42,15 @@ export const AmbientBgmPlayer: React.FC<{
     }
   };
 
+  const bottomOffsetClass = compactBottomOffset
+    ? 'bottom-3'
+    : hasBottomNav
+    ? 'bottom-[74px] md:bottom-4'
+    : 'bottom-4';
+
   return (
     <div
-      className={`fixed right-3 sm:right-5 z-40 flex flex-col items-end gap-2 select-none ${
-        compactBottomOffset ? 'bottom-3' : 'bottom-4'
-      }`}
+      className={`fixed right-3 sm:right-5 z-40 flex flex-col items-end gap-2 select-none ${bottomOffsetClass}`}
       aria-label="和風アンビエントBGMプレイヤー"
     >
       {/* Expanded Soundscape Drawer */}

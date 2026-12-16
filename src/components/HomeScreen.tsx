@@ -18,7 +18,7 @@ import {
   BarChart3,
   ChevronRight,
   ChevronDown,
-  Flame,
+  Compass,
   Trophy,
   CalendarCheck,
   Target,
@@ -100,6 +100,8 @@ interface HomeScreenProps {
   onOpenNickname: () => void;
   onOpenWordbook: () => void;
   onOpenJodoshi: () => void;
+  onOpenHyakunin?: () => void;
+  onOpenKanbun?: () => void;
   jodoshiEntries?: JodoshiEntry[];
   onStartJodoshiTimer?: (entries: JodoshiEntry[], label: string) => void;
   onOpenAdmin: () => void;
@@ -128,6 +130,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenNickname,
   onOpenWordbook,
   onOpenJodoshi,
+  onOpenHyakunin,
+  onOpenKanbun,
   jodoshiEntries = JODOSHI_ENTRIES,
   onStartJodoshiTimer,
   onOpenAdmin,
@@ -489,7 +493,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
                 {/* Other Top-Level Menu Items */}
                 {[
-                  { label: '古文単語帳一覧', icon: BookOpen, onClick: onOpenWordbook },
+                  { label: '古文単語帳・秘録図鑑', icon: BookOpen, onClick: onOpenWordbook },
+                  ...(onOpenHyakunin
+                    ? [
+                        {
+                          label: '百人一首（全100首・品詞分解）',
+                          icon: Sparkles,
+                          onClick: onOpenHyakunin,
+                        },
+                      ]
+                    : []),
+                  ...(onOpenKanbun
+                    ? [
+                        {
+                          label: '漢文（句法・置き字 縦書き表）',
+                          icon: Compass,
+                          onClick: onOpenKanbun,
+                        },
+                      ]
+                    : []),
                   { label: '助動詞・縦書き活用表＆道場', icon: ScrollText, onClick: onOpenJodoshi },
                   { label: '学習分析・忘却曲線', icon: BarChart3, onClick: onOpenAnalytics },
                   { label: '学習履歴・朱印帳', icon: Award, onClick: onOpenHistory },
@@ -811,7 +833,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               「ことのは時計」は、1/100秒単位のリズムタイマーと道場バトル・記述タイピング・文脈クイズ・かるた等で古文単語を極める和風学習サイトです。四季や墨色夜モードに装いを変え、師範代の段位を目指しましょう。
             </p>
 
-            {/* Navigation Buttons ONLY */}
+            {/* Streamlined Primary Navigation CTAs */}
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button
                 type="button"
@@ -839,61 +861,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
               <button
                 type="button"
-                onClick={onStartExamTimer}
-                disabled={boldWordsCount === 0}
-                className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl disabled:opacity-45 text-[#8C2A1C] text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                title={boldWordsCount > 0 ? 'スプレッドシートで太字に設定された最重要意味だけを出題' : '太字（**）に設定された意味がまだありません'}
-              >
-                <Target className="w-4 h-4 text-[#B83B2A]" />
-                <span>試験直前（太字限定）</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenWordbook}
-                className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <BookOpen className="w-4 h-4 text-[#1E3F5A]" />
-                <span>古文秘録図鑑</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenJodoshi}
-                className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl text-[#7A3540] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                title="28種の古典助動詞を縦書き活用表と専用練習道場で攻略"
-              >
-                <ScrollText className="w-4 h-4 text-[#9E5B63]" />
-                <span>助動詞（縦書き＆道場）</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => onStartDojo('select')}
                 className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Zap className="w-4 h-4 text-[#B46914]" />
-                <span>ゲーム道場</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenTest}
-                disabled={totalWords === 0}
-                className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl disabled:opacity-45 text-[#1E3F5A] text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                title="ゲーム演出なしの真剣な実力テスト（語→意味／意味→語）"
-              >
-                <FileCheck2 className="w-4 h-4 shrink-0" />
-                <span>本格テスト</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onOpenAnalytics}
-                className="rpg-btn-wood min-h-[46px] px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-              >
-                <BarChart3 className="w-4 h-4 text-[#2F5D46]" />
-                <span>学習分析</span>
+                <span>ゲーム道場・寿司打</span>
               </button>
             </div>
 
@@ -977,48 +949,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </div>
             </div>
 
-            {/* Learned Words + Combo Stats & Next Rank Progress */}
-            <div className="w-full min-w-0 lg:w-[420px] space-y-3">
-              <div className="grid grid-cols-3 gap-2">
-                <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#C6A463]/45">
-                  <div className="text-[10px] text-[#6B635B]">学習した語数</div>
-                  <div className="font-mono text-base sm:text-lg font-bold text-[#1E3F5A] tabular-nums">
-                    {profile.totalWordsLearned}
-                    <span className="text-[10px] font-normal ml-0.5">語</span>
-                  </div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#C6A463]/45">
-                  <div className="text-[10px] text-[#6B635B]">習得済み</div>
-                  <div className="font-mono text-base sm:text-lg font-bold text-[#2F5D46] tabular-nums">
-                    {masteredCount}
-                    <span className="text-[10px] font-normal ml-0.5">語</span>
-                  </div>
-                </div>
-                <div className="p-2.5 rounded-xl bg-[#FCF9F2] border border-[#C6A463]/45">
-                  <div className="text-[10px] text-[#6B635B] flex items-center gap-1">
-                    <Flame className="w-3 h-3 text-[#B83B2A]" />
-                    <span>最高連鎖</span>
-                  </div>
-                  <div className="font-mono text-base sm:text-lg font-bold text-[#B83B2A] tabular-nums">
-                    {gameStats.bestKarutaCombo}
-                    <span className="text-[10px] font-normal ml-0.5">連勝</span>
-                  </div>
-                </div>
+            {/* Next Rank Progress (KPI summary lives in top HUD to avoid duplication) */}
+            <div className="w-full min-w-0 lg:w-[400px] space-y-2">
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span className="text-[#5C544B] font-medium">{rankInfo.nextRequirement}</span>
+                <span className="font-mono font-bold text-[#B83B2A] tabular-nums shrink-0">
+                  {rankInfo.progressPct}%
+                </span>
               </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#5C544B] font-medium">{rankInfo.nextRequirement}</span>
-                  <span className="font-mono font-bold text-[#B83B2A] tabular-nums">
-                    {rankInfo.progressPct}%
-                  </span>
-                </div>
-                <div className="w-full h-3 rpg-exp-track rounded-full overflow-hidden">
-                  <div
-                    style={{ width: `${rankInfo.progressPct}%` }}
-                    className="h-full rpg-exp-fill transition-all duration-700"
-                  />
-                </div>
+              <div className="w-full h-3 rpg-exp-track rounded-full overflow-hidden">
+                <div
+                  style={{ width: `${rankInfo.progressPct}%` }}
+                  className="h-full rpg-exp-fill transition-all duration-700"
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-[#6B635B] font-mono tabular-nums pt-0.5">
+                <span>累計学習 {profile.totalWordsLearned}語</span>
+                <span>昇段まで継続精進</span>
               </div>
             </div>
           </div>
@@ -1082,13 +1029,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           onOpenWordbook={onOpenWordbook}
         />
 
-        {/* ==================== 5. SIX QUEST DESTINATIONS ==================== */}
-        <section id="site-features" className="space-y-4 animate-wa-rise" style={{ animationDelay: '120ms' }}>
-          <RpgCrestDivider label="QUEST BOARD · 六つの秘境と稽古場" />
+        {/* ==================== 5. CLEAR DESTINATION DIRECTORY ==================== */}
+        <section id="site-features" className="space-y-5 animate-wa-rise" style={{ animationDelay: '120ms' }}>
+          <RpgCrestDivider label="学習案内 · 目的別の稽古場と書庫" />
 
           <div className="flex items-center justify-between gap-2 px-1 flex-wrap">
             <h2 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
-              六つの冒険舞台（クエスト案内板）
+              どこで学ぶ？（目的別メニュー）
             </h2>
             <div className="flex items-center gap-3 text-xs">
               {hasCustomSheetUrl && onSyncSheet && (
@@ -1113,95 +1060,153 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {[
-              {
-                num: '壱',
-                questTag: 'QUEST I · 韻律修練',
-                title: '1/100秒 韻律タイマー',
-                desc: '出題番号（No.）と秒数を設定して、制限時間バーと段階的な意味表示でテンポよく反復暗記する専用稽古台です。',
-                action: '稽古台へ出陣',
-                badge: 'bg-[#B83B2A] text-[#FCF9F2]',
-                onClick: onOpenConsole,
-              },
-              {
-                num: '弐',
-                questTag: 'QUEST II · 昇段試験',
-                title: '本格テスト（古→現・現→古）',
-                desc: 'ゲーム演出なしの集中試験。古→現／現→古・四択マーク・記述筆記・一括採点答案で実力を測れます。',
-                action: '確認テストを受ける',
-                badge: 'bg-[#1E3F5A] text-[#FCF9F2]',
-                onClick: onOpenTest,
-              },
-              {
-                num: '参',
-                questTag: 'QUEST III · 武芸大会',
-                title: '道場バトル・和風ゲーム',
-                desc: '古文寿司打・ボス戦・記述タイピング・古文文脈クイズ・かるた・60秒疾風・神経衰弱など11種の稽古から選べます。',
-                action: 'ゲーム道場を開く',
-                badge: 'bg-[#B46914] text-[#FCF9F2]',
-                onClick: () => onStartDojo('select'),
-              },
-              {
-                num: '肆',
-                questTag: 'QUEST IV · 秘録収集',
-                title: 'RPG 古文秘録図鑑',
-                desc: '出会った古語が図鑑に登録！レアリティ・属性紋章・第1〜7章制覇スタンプ・未発見カードめくりで楽しく収集できます。',
-                action: '秘録図鑑を開く',
-                badge: 'bg-[#1E3F5A] text-[#FCF9F2]',
-                onClick: onOpenWordbook,
-              },
-              {
-                num: '伍',
-                questTag: 'QUEST V · 賢者の記録室',
-                title: '学習分析・7日格子暦',
-                desc: '過去7日間の学習時間と正答率を和風カラー格子カレンダーで表示。忘却曲線や苦手傾向をひと目で把握できます。',
-                action: '賢者の記録室へ',
-                badge: 'bg-[#2F5D46] text-[#FCF9F2]',
-                onClick: onOpenAnalytics,
-              },
-              {
-                num: '陸',
-                questTag: 'QUEST VI · 文法秘伝書',
-                title: '助動詞 縦書き活用表＆道場',
-                desc: '教科書風の縦書き活用一覧表（赤シート対応）で全28種の助動詞を一覧でき、意味・接続・活用・識別テストで定着できます。',
-                action: '助動詞専用ページへ',
-                badge: 'bg-[#9E5B63] text-[#FCF9F2]',
-                onClick: onOpenJodoshi,
-              },
-            ].map(card => (
-              <button
-                key={card.num}
-                type="button"
-                onClick={card.onClick}
-                className="rpg-quest-card rounded-2xl p-5 text-left flex flex-col justify-between gap-4 cursor-pointer"
-              >
-                <RpgCornerOrnaments sizeClass="w-3 h-3" />
-                <div className="space-y-2 relative z-10">
-                  <div className="text-[10px] font-mono tracking-wider text-[#8C2A1C] font-bold">
-                    {card.questTag}
+          {/* Group 1: 古文単語の稽古・テスト */}
+          <div className="space-y-2.5">
+            <div className="text-xs font-mincho font-bold text-[#8C2A1C] px-1">
+              一、古文単語を覚える・試す
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                {
+                  num: '壱',
+                  title: '韻律タイマー稽古台',
+                  desc: '範囲と持ち時間を決めて反復暗記。太字意味限定モードも搭載。',
+                  action: '稽古台へ',
+                  badge: 'bg-[#B83B2A] text-[#FCF9F2]',
+                  onClick: onOpenConsole,
+                },
+                {
+                  num: '弐',
+                  title: '本格確認テスト',
+                  desc: '古→現／現→古・記述や四択で落ち着いて実力を測定。',
+                  action: 'テストへ',
+                  badge: 'bg-[#1E3F5A] text-[#FCF9F2]',
+                  onClick: onOpenTest,
+                },
+                {
+                  num: '参',
+                  title: 'ゲーム道場・寿司打',
+                  desc: '古文寿司打・ボス戦・文脈クイズ・かるた等11種で楽しく定着。',
+                  action: '道場へ',
+                  badge: 'bg-[#B46914] text-[#FCF9F2]',
+                  onClick: () => onStartDojo('select'),
+                },
+                {
+                  num: '肆',
+                  title: '古文秘録図鑑（単語帳）',
+                  desc: '全単語を収集カード＆一覧で検索・赤シート暗記・要復習管理。',
+                  action: '図鑑へ',
+                  badge: 'bg-[#1E3F5A] text-[#FCF9F2]',
+                  onClick: onOpenWordbook,
+                },
+              ].map(card => (
+                <button
+                  key={card.num}
+                  type="button"
+                  onClick={card.onClick}
+                  className="rpg-quest-card rounded-2xl p-4 text-left flex flex-col justify-between gap-3 cursor-pointer"
+                >
+                  <RpgCornerOrnaments sizeClass="w-3 h-3" />
+                  <div className="space-y-1.5 relative z-10">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-6 h-6 rounded-md font-mincho text-xs font-bold flex items-center justify-center shrink-0 ${card.badge}`}>
+                        {card.num}
+                      </span>
+                      <h3 className="font-mincho font-bold text-sm text-[#1F1B18]">
+                        {card.title}
+                      </h3>
+                    </div>
+                    <p className="text-xs text-[#5C544B] leading-relaxed">{card.desc}</p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className={`w-6 h-6 rounded-md font-mincho text-xs font-bold flex items-center justify-center shrink-0 ${card.badge}`}>
-                      {card.num}
-                    </span>
-                    <h3 className="font-mincho font-bold text-sm sm:text-base text-[#1F1B18]">
-                      {card.title}
-                    </h3>
+                  <div className="flex items-center justify-end text-xs font-bold text-[#8C2A1C] gap-0.5 pt-1.5 border-t border-[#C6A463]/30 relative z-10">
+                    <span>{card.action}</span>
+                    <ChevronRight className="w-4 h-4" />
                   </div>
-                  <p className="text-xs text-[#5C544B] leading-relaxed">{card.desc}</p>
-                </div>
-                <div className="flex items-center justify-end text-xs font-bold text-[#8C2A1C] gap-0.5 pt-2 border-t border-[#C6A463]/35 relative z-10">
-                  <span>{card.action}</span>
-                  <ChevronRight className="w-4 h-4" />
-                </div>
-              </button>
-            ))}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Group 2: 百人一首・漢文・助動詞・学習分析 */}
+          <div className="space-y-2.5">
+            <div className="text-xs font-mincho font-bold text-[#1E3F5A] px-1">
+              二、百人一首・漢文・助動詞・学習記録
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {[
+                {
+                  num: '伍',
+                  title: '百人一首（全100首）',
+                  desc: '全首の現代語訳・解説と全単語の品詞・活用・意味を線区切りで完全収録。',
+                  action: '百人一首へ',
+                  badge: 'bg-[#B83B2A] text-[#FCF9F2]',
+                  onClick: onOpenHyakunin || onOpenWordbook,
+                },
+                {
+                  num: '陸',
+                  title: '漢文（句法・置き字）',
+                  desc: '縦書き訓点付き「注意したい句法一覧」＆iPad一面の置き字表・シート連携。',
+                  action: '漢文表へ',
+                  badge: 'bg-[#2F5D46] text-[#FCF9F2]',
+                  onClick: onOpenKanbun || onOpenJodoshi,
+                },
+                {
+                  num: '漆',
+                  title: '助動詞（縦書き＆道場）',
+                  desc: '全28種の助動詞を赤シート対応の縦書き活用表と専用識別道場で攻略。',
+                  action: '助動詞へ',
+                  badge: 'bg-[#9E5B63] text-[#FCF9F2]',
+                  onClick: onOpenJodoshi,
+                },
+                {
+                  num: '捌',
+                  title: '学習分析・7日格子暦',
+                  desc: '過去7日間の学習時間と正答率ヒートマップ、忘却曲線の復習傾向を確認。',
+                  action: '分析室へ',
+                  badge: 'bg-[#2F5D46] text-[#FCF9F2]',
+                  onClick: onOpenAnalytics,
+                },
+              ].map(card => (
+                <button
+                  key={card.num}
+                  type="button"
+                  onClick={card.onClick}
+                  className="rpg-quest-card rounded-2xl p-4 text-left flex flex-col justify-between gap-3 cursor-pointer"
+                >
+                  <RpgCornerOrnaments sizeClass="w-3 h-3" />
+                  <div className="space-y-1.5 relative z-10">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-6 h-6 rounded-md font-mincho text-xs font-bold flex items-center justify-center shrink-0 ${card.badge}`}>
+                        {card.num}
+                      </span>
+                      <h3 className="font-mincho font-bold text-sm text-[#1F1B18]">
+                        {card.title}
+                      </h3>
+                    </div>
+                    <p className="text-xs text-[#5C544B] leading-relaxed">{card.desc}</p>
+                  </div>
+                  <div className="flex items-center justify-end text-xs font-bold text-[#8C2A1C] gap-0.5 pt-1.5 border-t border-[#C6A463]/30 relative z-10">
+                    <span>{card.action}</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* Quick Secondary Action Links (History, Settings, Admin Editor) */}
+        {/* Quick Secondary Action Links (Exam Mode, History, Settings, Admin Editor) */}
         <section className="flex flex-wrap items-center justify-center gap-2.5 pt-1 animate-wa-rise" style={{ animationDelay: '160ms' }}>
+          <button
+            type="button"
+            onClick={onStartExamTimer}
+            disabled={boldWordsCount === 0}
+            className="rpg-btn-wood min-h-[42px] px-4 py-2 rounded-xl disabled:opacity-45 text-xs font-semibold text-[#8C2A1C] flex items-center gap-2 cursor-pointer"
+          >
+            <Target className="w-4 h-4 text-[#B83B2A]" />
+            <span>試験直前（太字限定 {boldWordsCount}語）</span>
+          </button>
+
           <button
             type="button"
             onClick={onOpenHistory}
@@ -1234,7 +1239,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </main>
 
       {/* Quiet Footer */}
-      <footer className="w-full border-t border-[#D4CBB8] bg-[#FCF9F2]/80 mt-4">
+      <footer className="w-full border-t border-[#D4CBB8] bg-[#FCF9F2]/80 mt-4 pb-20 md:pb-0">
         <div className="w-full wagara-divider" aria-hidden="true" />
         <div className="max-w-6xl mx-auto px-4 sm:px-8 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#6B635B]">
           <div className="hidden sm:flex flex-wrap items-center gap-3">

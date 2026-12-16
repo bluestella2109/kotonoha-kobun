@@ -99,6 +99,16 @@ import {
   mergeExamplesIntoJodoshiEntries,
 } from './utils/jodoshiSheets';
 import { SheetWriteConfirmModal } from './components/SheetWriteConfirmModal';
+import { HyakuninIsshuScreen } from './components/HyakuninIsshuScreen';
+import { KanbunScreen } from './components/KanbunScreen';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { KanbunPatternEntry, OkijiEntry } from './data/kanbunData';
+import {
+  fetchKanbunPatternsFromSheet,
+  fetchOkijiFromSheet,
+  getInitialKanbunPatterns,
+  getInitialOkijiEntries,
+} from './utils/kanbunSheets';
 import { WaAmbientBackdrop, WaTouchRippleLayer } from './components/JapaneseDecorations';
 import { WaCutinOverlay } from './components/WaCutinOverlay';
 import { AmbientBgmPlayer } from './components/AmbientBgmPlayer';
@@ -175,7 +185,7 @@ export default function App() {
     return DEFAULT_SETTINGS;
   });
 
-  const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'test' | 'analytics' | 'jodoshi' | 'editor'>('home');
+  const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'test' | 'analytics' | 'jodoshi' | 'hyakunin' | 'kanbun' | 'editor'>('home');
   const [seriousTestInitialSubject, setSeriousTestInitialSubject] = useState<'words' | 'jodoshi'>('words');
   const [dojoMode, setDojoMode] = useState<DojoMode>('select');
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
@@ -208,7 +218,16 @@ export default function App() {
     wordsUrl: string;
     jodoshiUrl: string;
     examplesUrl: string | null;
+    kanbunUrl: string | null;
+    okijiUrl: string | null;
   } | null>(null);
+
+  // Kanbun Patterns & Okiji Sheet Sync State
+  const [kanbunPatterns, setKanbunPatterns] = useState<KanbunPatternEntry[]>(() =>
+    getInitialKanbunPatterns()
+  );
+  const [okijiList, setOkijiList] = useState<OkijiEntry[]>(() => getInitialOkijiEntries());
+  const [isSyncingKanbun, setIsSyncingKanbun] = useState(false);
 
   // Jodoshi Sheet & GAS Sync State
   const [jodoshiOverrides, setJodoshiOverrides] = useState<JodoshiOverrideMap>(() =>
@@ -401,6 +420,8 @@ export default function App() {
             wordsUrl: tabs.wordsUrl,
             jodoshiUrl: tabs.jodoshiUrl,
             examplesUrl: tabs.examplesUrl,
+            kanbunUrl: tabs.kanbunUrl,
+            okijiUrl: tabs.okijiUrl,
           });
           if (tabs.wordsUrl) csvSourceUrl = tabs.wordsUrl;
         } catch {
@@ -514,6 +535,8 @@ export default function App() {
                   wordsUrl: tabs.wordsUrl,
                   jodoshiUrl: tabs.jodoshiUrl,
                   examplesUrl: tabs.examplesUrl,
+                  kanbunUrl: tabs.kanbunUrl,
+                  okijiUrl: tabs.okijiUrl,
                 });
                 if (tabs.examplesUrl) {
                   const exCsv = await fetchRealtimeJodoshiExamplesSheet(tabs.examplesUrl);
@@ -546,6 +569,8 @@ export default function App() {
             wordsUrl: tabs.wordsUrl,
             jodoshiUrl: tabs.jodoshiUrl,
             examplesUrl: tabs.examplesUrl,
+            kanbunUrl: tabs.kanbunUrl,
+            okijiUrl: tabs.okijiUrl,
           });
           if (tabs.jodoshiUrl) targetJodoshiCsv = tabs.jodoshiUrl;
           targetExamplesCsv = tabs.examplesUrl;
@@ -638,6 +663,8 @@ export default function App() {
         wordsUrl: tabs.wordsUrl,
         jodoshiUrl: tabs.jodoshiUrl,
         examplesUrl: tabs.examplesUrl,
+        kanbunUrl: tabs.kanbunUrl,
+        okijiUrl: tabs.okijiUrl,
       });
       if (tabs.wordsUrl) {
         saveConfiguredSheetUrl(tabs.wordsUrl);
@@ -651,6 +678,93 @@ export default function App() {
       // ignore discovery error
     }
   }, []);
+
+  const handleSyncKanbun = useCallback(
+    async (isManual = true) => {
+      let targetPatternsUrl = discoveredTabs?.kanbunUrl || '';
+      let targetOkijiUrl = discoveredTabs?.okijiUrl || '';
+      const activeUnifiedUrl = (unifiedSheetUrl || DEFAULT_UNIFIED_SHEET_URL).trim();
+
+      if ((!targetPatternsUrl || !targetOkijiUrl) && activeUnifiedUrl) {
+        try {
+          const tabs = await discoverPublishedSheetTabs(activeUnifiedUrl);
+          setDiscoveredTabs({
+            wordsUrl: tabs.wordsUrl,
+            jodoshiUrl: tabs.jodoshiUrl,
+            examplesUrl: tabs.examplesUrl,
+            kanbunUrl: tabs.kanbunUrl,
+            okijiUrl: tabs.okijiUrl,
+          });
+          if (!targetPatternsUrl && tabs.kanbunUrl) targetPatternsUrl = tabs.kanbunUrl;
+          if (!targetOkijiUrl && tabs.okijiUrl) targetOkijiUrl = tabs.okijiUrl;
+        } catch {
+          // ignore tab discovery failure
+        }
+      }
+
+      if (!targetPatternsUrl && !targetOkijiUrl) {
+        if (isManual) {
+          setSyncFeedback('漢文・置き字タブがまだ見つかりませんでした。現在のデータを使用します。');
+          setTimeout(() => setSyncFeedback(null), 3500);
+        }
+        return;
+      }
+
+      if (isManual) setIsSyncingKanbun(true);
+      try {
+        const updates: string[] = [];
+        if (targetPatternsUrl) {
+          const fetchedPatterns = await fetchKanbunPatternsFromSheet(targetPatternsUrl);
+          setKanbunPatterns(fetchedPatterns);
+          updates.push(`句法 ${fetchedPatterns.length}件`);
+        }
+        if (targetOkijiUrl) {
+          const fetchedOkiji = await fetchOkijiFromSheet(targetOkijiUrl);
+          setOkijiList(fetchedOkiji);
+          updates.push(`置き字 ${fetchedOkiji.length}件`);
+        }
+        if (isManual && updates.length > 0) {
+          setSyncFeedback(`スプレッドシートから${updates.join('・')}を同期しました。`);
+          setTimeout(() => setSyncFeedback(null), 3500);
+        }
+      } catch (err) {
+        console.warn('Kanbun spreadsheet fetch error:', err);
+        if (isManual) {
+          setSyncFeedback('漢文シートの取得に失敗しました。現在のデータを使用します。');
+          setTimeout(() => setSyncFeedback(null), 4000);
+        }
+      } finally {
+        if (isManual) setIsSyncingKanbun(false);
+      }
+    },
+    [discoveredTabs, unifiedSheetUrl]
+  );
+
+  useEffect(() => {
+    void handleSyncKanbun(false);
+  }, [handleSyncKanbun]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void handleSyncKanbun(false);
+      }
+    }, POLL_INTERVAL_MS);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      void handleSyncKanbun(false);
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [handleSyncKanbun]);
 
   const handleOpenSettings = useCallback((tab: SettingsTabId = 'display') => {
     setSettingsTab(tab);
@@ -1552,13 +1666,25 @@ export default function App() {
     handleOpenAdmin,
   ]);
 
+  const showMobileNav =
+    view === 'home' ||
+    view === 'console' ||
+    view === 'wordbook' ||
+    view === 'analytics' ||
+    view === 'jodoshi' ||
+    view === 'hyakunin' ||
+    view === 'kanbun';
+
   return (
     <div className="min-h-screen washi-canvas text-[#1F1B18] selection:bg-[#B83B2A] selection:text-[#FCF9F2] antialiased relative">
       {/* Subtle Traditional Japanese Ambient, Touch & Cut-in Animations */}
       <WaAmbientBackdrop />
       <WaTouchRippleLayer />
       <WaCutinOverlay soundEnabled={settings.soundEnabled} soundVolume={settings.soundVolume} />
-      <AmbientBgmPlayer compactBottomOffset={view === 'timer' || (view === 'dojo' && dojoMode === 'sushida')} />
+      <AmbientBgmPlayer
+        compactBottomOffset={view === 'timer' || (view === 'dojo' && dojoMode === 'sushida')}
+        hasBottomNav={showMobileNav}
+      />
 
       {view === 'home' && (
         <HomeScreen
@@ -1585,6 +1711,8 @@ export default function App() {
           onOpenNickname={handleOpenNickname}
           onOpenWordbook={handleOpenWordbook}
           onOpenJodoshi={() => setView('jodoshi')}
+          onOpenHyakunin={() => setView('hyakunin')}
+          onOpenKanbun={() => setView('kanbun')}
           onStartJodoshiTimer={handleStartJodoshiTimer}
           onOpenAdmin={handleOpenAdmin}
           isSyncingSheet={isSyncingSheet}
@@ -1680,6 +1808,7 @@ export default function App() {
           onBackToHome={() => setView('home')}
           onStartWithRange={handleStartWithRange}
           onStartSelectedWords={handleStartSelectedWords}
+          onStartDojoWithWords={handleStartDojoWithWords}
           onStartTodayReview10={() => handleStartTodayReview10('timer')}
           onOpenJodoshi={() => setView('jodoshi')}
           isSyncingSheet={isSyncingSheet}
@@ -1701,6 +1830,28 @@ export default function App() {
           }}
           isSyncingJodoshi={isSyncingJodoshi}
           onSyncJodoshi={() => handleSyncJodoshi(true)}
+        />
+      )}
+
+      {view === 'hyakunin' && (
+        <HyakuninIsshuScreen
+          onBackToHome={() => setView('home')}
+          onOpenWordbook={handleOpenWordbook}
+          onOpenKanbun={() => setView('kanbun')}
+          soundEnabled={settings.soundEnabled}
+          soundVolume={settings.soundVolume}
+        />
+      )}
+
+      {view === 'kanbun' && (
+        <KanbunScreen
+          patterns={kanbunPatterns}
+          okijiList={okijiList}
+          onSyncKanbun={() => handleSyncKanbun(true)}
+          isSyncingKanbun={isSyncingKanbun}
+          onBackToHome={() => setView('home')}
+          onOpenWordbook={handleOpenWordbook}
+          onOpenHyakunin={() => setView('hyakunin')}
         />
       )}
 
@@ -1824,6 +1975,16 @@ export default function App() {
           setSheetWriteError(null);
         }}
       />
+
+      {showMobileNav && (
+        <MobileBottomNav
+          activeView={view}
+          onNavigate={target => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setView(target);
+          }}
+        />
+      )}
     </div>
   );
 }

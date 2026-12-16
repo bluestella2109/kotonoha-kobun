@@ -4,6 +4,7 @@ import {
   getFirestore,
   initializeFirestore,
   Firestore,
+  FirestoreSettings,
   doc,
   getDocFromServer,
 } from 'firebase/firestore';
@@ -14,12 +15,15 @@ export const firebaseApp =
 export const auth = getAuth(firebaseApp);
 
 function createResilientFirestore(): Firestore {
+  const settings = {
+    experimentalForceLongPolling: true,
+    useFetchStreams: false,
+  } as FirestoreSettings;
+
   try {
     return initializeFirestore(
       firebaseApp,
-      {
-        experimentalAutoDetectLongPolling: true,
-      },
+      settings,
       firebaseConfig.firestoreDatabaseId
     );
   } catch {
@@ -82,6 +86,9 @@ export function handleFirestoreError(
 }
 
 async function testConnection() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
