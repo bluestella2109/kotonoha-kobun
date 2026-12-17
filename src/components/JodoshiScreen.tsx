@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   Eye,
   EyeOff,
@@ -800,7 +801,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
         const choices = [
           {
             label: formatSplitForText(rawAns),
-            sub: rawAns.includes('/') ? '（※スラッシュ左＝右欄、右＝左欄）' : undefined,
+            sub: rawAns.includes('/') ? '（スラッシュ左＝右欄、右＝左欄）' : undefined,
             isCorrect: true,
           },
           ...distractors.map(d => ({
@@ -1957,7 +1958,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                       <span>道場選択へ</span>
                     </button>
                     <div>
-                      <div className="text-[10px] font-bold text-[#8C2A1C]">② 出題範囲と設定</div>
+                      <div className="text-[10px] font-bold text-[#8C2A1C]">出題範囲と設定</div>
                       <h2 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
                         {dojoMode === 'sentence_written'
                           ? '例文・記述演習（メイン）'
@@ -2180,7 +2181,8 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                     className="min-h-[48px] px-6 py-2.5 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-45 text-[#FCF9F2] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer shadow-sm"
                   >
                     <Play className="w-4 h-4 fill-current" />
-                    <span>全画面で道場を開始 →</span>
+                    <span>全画面で道場を開始</span>
+                    <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -2510,14 +2512,14 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                                 htmlFor="jodoshi-meaning-input"
                                 className="text-xs font-bold text-[#1F1B18] flex items-center justify-between"
                               >
-                                <span>① 文脈での意味</span>
+                                <span>第1問 文脈での意味</span>
                                 {writtenGrade && (
                                   <span
                                     className={`text-[11px] font-bold ${
                                       writtenGrade.meaningOk ? 'text-[#2F5D46]' : 'text-[#B83B2A]'
                                     }`}
                                   >
-                                    {writtenGrade.meaningOk ? '○ 正解' : '✕ 不正解'}
+                                    {writtenGrade.meaningOk ? '正解' : '不正解'}
                                   </span>
                                 )}
                               </label>
@@ -2556,14 +2558,14 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                                 htmlFor="jodoshi-base-input"
                                 className="text-xs font-bold text-[#1F1B18] flex items-center justify-between"
                               >
-                                <span>② 基本形（終止形）</span>
+                                <span>第2問 基本形（終止形）</span>
                                 {writtenGrade && (
                                   <span
                                     className={`text-[11px] font-bold ${
                                       writtenGrade.baseFormOk ? 'text-[#2F5D46]' : 'text-[#B83B2A]'
                                     }`}
                                   >
-                                    {writtenGrade.baseFormOk ? '○ 正解' : '✕ 不正解'}
+                                    {writtenGrade.baseFormOk ? '正解' : '不正解'}
                                   </span>
                                 )}
                               </label>
@@ -2602,7 +2604,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                                 htmlFor="jodoshi-conj-input"
                                 className="text-xs font-bold text-[#1F1B18] flex items-center justify-between"
                               >
-                                <span>③ 活用形</span>
+                                <span>第3問 活用形</span>
                                 {writtenGrade && (
                                   <span
                                     className={`text-[11px] font-bold ${
@@ -2611,7 +2613,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                                         : 'text-[#B83B2A]'
                                     }`}
                                   >
-                                    {writtenGrade.conjugationFormOk ? '○ 正解' : '✕ 不正解'}
+                                    {writtenGrade.conjugationFormOk ? '正解' : '不正解'}
                                   </span>
                                 )}
                               </label>
@@ -2714,14 +2716,14 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                                 onClick={() => setSelectedVerb(currentWrittenItem.entry)}
                                 className="min-h-[42px] px-3.5 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-semibold cursor-pointer"
                               >
-                                「{currentWrittenItem.entry.word}」全活用（未然→命令）を見る
+                                「{currentWrittenItem.entry.word}」全活用（未然から命令）を見る
                               </button>
                               <button
                                 type="button"
                                 onClick={handleNextQuestion}
                                 className="min-h-[44px] px-6 rounded-xl bg-[#1F1B18] hover:bg-[#332C27] text-[#FCF9F2] text-xs sm:text-sm font-bold cursor-pointer"
                               >
-                                {quizIndex + 1 >= writtenDeck.length ? '結果を見る →' : '次の問題へ →'}
+                                {quizIndex + 1 >= writtenDeck.length ? '結果を見る' : '次の問題へ'}
                               </button>
                             </div>
                           </div>
@@ -2863,14 +2865,14 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                                   onClick={() => setSelectedVerb(currentQuestion.entry)}
                                   className="min-h-[42px] px-3.5 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-semibold cursor-pointer"
                                 >
-                                  「{currentQuestion.entry.word}」全活用（未然→命令）を見る
+                                  「{currentQuestion.entry.word}」全活用（未然から命令）を見る
                                 </button>
                                 <button
                                   type="button"
                                   onClick={handleNextQuestion}
                                   className="min-h-[44px] px-6 rounded-xl bg-[#1F1B18] hover:bg-[#332C27] text-[#FCF9F2] text-xs sm:text-sm font-bold cursor-pointer"
                                 >
-                                  {quizIndex + 1 >= quizDeck.length ? '結果を見る →' : '次の問題へ →'}
+                                  {quizIndex + 1 >= quizDeck.length ? '結果を見る' : '次の問題へ'}
                                 </button>
                               </div>
                             </div>

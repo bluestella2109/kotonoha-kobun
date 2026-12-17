@@ -436,193 +436,28 @@ export const DynamicSkyAccentSvg: React.FC<{
 };
 
 /**
- * 季節（桜・青葉・紅葉・雪梅）の花びら・若葉が前面・遠景の2層で舞う演出＋蛍・瑞雲レイヤー
+ * 静謐な和紙空間に添える控えめな瑞雲コーナー装飾
  */
 export const WaAmbientBackdrop: React.FC = () => {
-  const { theme, seasonMeta, activeTimeMood, isDark } = useAppTheme();
-  const [scrollY, setScrollY] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState<number>(() =>
-    typeof window !== 'undefined' ? Math.max(768, window.innerHeight || 1024) : 1024
-  );
-
-  useEffect(() => {
-    let ticking = false;
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(() => {
-          setScrollY(window.scrollY || 0);
-          ticking = false;
-        });
-      }
-    };
-    const updateHeight = () => {
-      const h = window.innerHeight || document.documentElement?.clientHeight || 1024;
-      setViewportHeight(Math.max(640, h));
-    };
-    updateHeight();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', updateHeight, { passive: true });
-    window.addEventListener('orientationchange', updateHeight, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', updateHeight);
-      window.removeEventListener('orientationchange', updateHeight);
-    };
-  }, []);
-
-  const cloudShift = Math.min(48, scrollY * 0.08);
-  const petalShift = Math.min(64, scrollY * 0.12);
-  const rotateDeg = Math.min(35, scrollY * 0.05);
-  const fallDistancePx = viewportHeight + 140;
-
-  const palette = isDark ? seasonMeta.darkPetalColors : seasonMeta.petalColors;
+  const { theme, seasonMeta, isDark } = useAppTheme();
   const cloudPrimary = isDark ? '#C6A463' : '#8C7B65';
   const cloudSecondary = isDark ? seasonMeta.accentDark : seasonMeta.secondaryLight;
-  const isCalm = theme.effectsIntensity === 'calm';
-  const activeSpecs = isCalm ? FALLING_SPECS.slice(0, 6) : FALLING_SPECS;
-  const distantSpecs = isCalm ? [] : FALLING_SPECS.slice(0, 7);
-  const showFireflies =
-    !isCalm &&
-    (activeTimeMood === 'evening' || activeTimeMood === 'night' || theme.season === 'aoba');
+
+  if (theme.effectsIntensity === 'calm') {
+    return null;
+  }
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 z-[90] overflow-hidden select-none"
-      style={{
-        height: '100dvh',
-        ['--ume-fall-distance' as string]: `${fallDistancePx}px`,
-      }}
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
+      style={{ height: '100dvh' }}
       aria-hidden="true"
     >
-      {/* 遠景・奥行き用 小さめ花びら/結晶パーティクル */}
-      {distantSpecs.map((spec, idx) => {
-        const color = palette[(idx + 2) % palette.length];
-        return (
-          <div
-            key={`far_${spec.id}`}
-            style={{
-              left: `${(spec.leftPct + 7) % 96}%`,
-              top: '-42px',
-              animationDuration: `${spec.durationSec + 7}s`,
-              animationDelay: `${spec.delaySec - 4}s`,
-            }}
-            className={`hidden md:block absolute ${
-              spec.variant === 'a' ? 'animate-ume-fall-b' : 'animate-ume-fall-a'
-            }`}
-          >
-            <div style={{ opacity: isDark ? 0.24 : 0.28, transform: 'scale(0.68)' }}>
-              <SeasonalMotifSvg
-                season={theme.season}
-                kind="petal"
-                className="w-3.5 h-3.5"
-                color={color}
-              />
-            </div>
-          </div>
-        );
-      })}
-
-      {/* 近景 季節の花びら・青葉・紅葉・雪梅吹雪 */}
-      {activeSpecs.map((spec, idx) => {
-        const color = palette[idx % palette.length];
-        return (
-          <div
-            key={spec.id}
-            style={{
-              left: `${spec.leftPct}%`,
-              top: '-48px',
-              animationDuration: `${spec.durationSec}s`,
-              animationDelay: `${spec.delaySec}s`,
-            }}
-            className={`absolute ${
-              spec.variant === 'a' ? 'animate-ume-fall-a' : 'animate-ume-fall-b'
-            } ${spec.id % 3 === 0 ? 'hidden md:block' : ''}`}
-          >
-            <div style={{ opacity: Math.min(0.78, spec.opacity + (isDark ? 0.12 : 0.16)) }}>
-              <SeasonalMotifSvg
-                season={theme.season}
-                kind={spec.kind}
-                className={spec.sizeClass}
-                color={color}
-              />
-            </div>
-          </div>
-        );
-      })}
-
-      {/* 夕暮れ・夜・青葉のホタル / 金粉光粒 */}
-      {showFireflies &&
-        FIREFLY_SPECS.map(f => (
-          <span
-            key={`ff_${f.id}`}
-            style={{
-              left: `${f.leftPct}%`,
-              top: `${f.topPct}%`,
-              animationDelay: `${f.delaySec}s`,
-            }}
-            className="hidden sm:block absolute w-2 h-2 rounded-full bg-[#FDE68A] shadow-[0_0_8px_2px_rgba(253,230,138,0.65)] animate-wa-firefly"
-          />
-        ))}
-
-      {/* 左上の瑞雲＋季節モチーフ */}
-      <div
-        className="absolute top-14 -left-6 opacity-55 animate-wa-cloud"
-        style={{ transform: `translate3d(${cloudShift}px, ${-cloudShift * 0.25}px, 0)` }}
-      >
-        <KumoCloudSvg className="w-36 sm:w-48 h-14" color={cloudPrimary} />
+      <div className="absolute top-16 -left-10 opacity-25">
+        <KumoCloudSvg className="w-36 sm:w-44 h-12" color={cloudPrimary} />
       </div>
-      <div
-        className="absolute top-20 left-2 sm:left-5 animate-wa-ume opacity-60"
-        style={{ transform: `translate3d(0, ${petalShift * 0.3}px, 0) rotate(${rotateDeg}deg)` }}
-      >
-        <SeasonalMotifSvg
-          season={theme.season}
-          kind="blossom"
-          className="w-6 h-6 sm:w-8 sm:h-8"
-          color={palette[0]}
-        />
-      </div>
-
-      {/* 右上の瑞雲＋季節モチーフ */}
-      <div
-        className="absolute top-20 -right-8 opacity-50 animate-wa-cloud-reverse"
-        style={{ transform: `translate3d(${-cloudShift}px, ${cloudShift * 0.2}px, 0)` }}
-      >
-        <KumoCloudSvg className="w-40 sm:w-52 h-14" color={cloudSecondary} />
-      </div>
-      <div
-        className="hidden sm:block absolute top-28 right-5 animate-wa-ume opacity-50"
-        style={{
-          animationDelay: '150ms',
-          transform: `translate3d(0, ${petalShift * 0.45}px, 0) rotate(${-rotateDeg}deg)`,
-        }}
-      >
-        <SeasonalMotifSvg
-          season={theme.season}
-          kind="blossom"
-          className="w-6 h-6"
-          color={palette[1]}
-        />
-      </div>
-
-      {/* 下部コーナーの雲文様 */}
-      <div
-        className="hidden md:block absolute bottom-6 -left-6 opacity-45 animate-wa-cloud"
-        style={{ transform: `translate3d(${cloudShift * 0.5}px, 0, 0)` }}
-      >
-        <KumoCloudSvg className="w-44 h-14" color={isDark ? seasonMeta.accentDark : seasonMeta.accentLight} />
-      </div>
-      <div
-        className="absolute bottom-8 right-3 sm:right-8 opacity-50"
-        style={{ transform: `translate3d(0, ${-petalShift * 0.25}px, 0) rotate(${rotateDeg * 1.2}deg)` }}
-      >
-        <SeasonalMotifSvg
-          season={theme.season}
-          kind="blossom"
-          className="w-7 h-7 sm:w-8 sm:h-8"
-          color={palette[2]}
-        />
+      <div className="hidden md:block absolute bottom-10 -right-8 opacity-20">
+        <KumoCloudSvg className="w-40 h-12" color={cloudSecondary} />
       </div>
     </div>
   );

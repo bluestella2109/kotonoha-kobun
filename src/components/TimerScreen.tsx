@@ -991,7 +991,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
               onClick={goToPreviousWord}
               disabled={currentIndex === 0}
               className="rpg-btn-wood flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg disabled:opacity-30 disabled:pointer-events-none flex flex-col items-center justify-center cursor-pointer"
-              title="前の単語に戻る (←)"
+              title="前の単語に戻る (左矢印キー)"
             >
               <SkipBack className="w-4 h-4 mb-0.5" />
               <span className="text-[11px] font-semibold whitespace-nowrap">前へ</span>
@@ -1000,7 +1000,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             <button
               onClick={advanceToNextWord}
               className="rpg-btn-wood flex-1 sm:flex-initial sm:w-[72px] min-h-[44px] py-2 px-2 rounded-lg flex flex-col items-center justify-center cursor-pointer"
-              title="次の単語へ進む (→)"
+              title="次の単語へ進む (右矢印キー)"
             >
               <SkipForward className="w-4 h-4 mb-0.5" />
               <span className="text-[11px] font-semibold whitespace-nowrap">次へ</span>

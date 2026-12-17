@@ -366,7 +366,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
             {weakWordsList.length}
             <span className="text-xs font-normal text-[#6B635B] ml-1">語</span>
           </div>
-          <div className="text-[11px] text-[#6B635B]">要復習★＋ゲーム誤答を集計</div>
+          <div className="text-[11px] text-[#6B635B]">要復習マーク＋ゲーム誤答を集計</div>
         </div>
 
         <div className="p-3.5 sm:p-4 rounded-xl bg-[#F5F0E6] border border-[#C6A463]/45 space-y-1 shadow-xs">
@@ -870,7 +870,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
 
         {weakWordsList.length === 0 ? (
           <div className="text-xs text-[#6B635B] py-2">
-            まだ苦手単語はありません。「要復習★」を付けた単語やゲームで間違えた単語がここに自動で集約されます。
+            まだ苦手単語はありません。「要復習マーク」を付けた単語やゲームで間違えた単語がここに自動で集約されます。
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -891,7 +891,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
                   <div className="text-[10px] font-mono text-[#B83B2A] font-semibold">
                     {missCount > 0 ? `誤答 ${missCount}回` : ''}
                     {missCount > 0 && isBookmarked ? ' ｜ ' : ''}
-                    {isBookmarked ? '★ 要復習' : ''}
+                    {isBookmarked ? '要復習' : ''}
                   </div>
                 </div>
               </div>

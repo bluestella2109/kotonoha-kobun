@@ -207,7 +207,7 @@ export function getForgettingCurveSummary(params: {
       isDue = true;
       urgencyScore = 900 + missCount * 40 + (isBookmarked ? 45 : 0);
       reasonKind = missCount > 0 ? 'missed' : 'bookmarked';
-      reasonLabel = missCount > 0 ? `誤答 ${missCount}回` : '要復習★';
+      reasonLabel = missCount > 0 ? `誤答 ${missCount}回` : '要復習';
     } else if (rec && rec.nextReviewAt > now) {
       const daysUntil = (rec.nextReviewAt - now) / DAY_MS;
       urgencyScore = isMastered ? 120 - daysUntil * 5 : 260 - daysUntil * 10;

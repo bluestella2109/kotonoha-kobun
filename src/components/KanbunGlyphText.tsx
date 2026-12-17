@@ -19,7 +19,10 @@ const SIZE_CONFIG: Record<
   KanbunGlyphSize,
   {
     cellW: string;
-    cellMinH: string;
+    kanjiBoxPx: number;
+    okuriStartPx: number;
+    okuriCharPx: number;
+    furiCharPx: number;
     punctH: string;
     baseText: string;
     okuriText: string;
@@ -33,71 +36,86 @@ const SIZE_CONFIG: Record<
   }
 > = {
   xs: {
-    cellW: 'w-[2.25rem]',
-    cellMinH: 'min-h-[1.85rem]',
+    cellW: 'w-[2.4rem]',
+    kanjiBoxPx: 26,
+    okuriStartPx: 19,
+    okuriCharPx: 8.5,
+    furiCharPx: 7.5,
     punctH: 'h-[0.95rem]',
     baseText: 'text-[14.5px]',
     okuriText: 'text-[8px]',
     okuriLongText: 'text-[7.5px]',
     kaeriText: 'text-[8px]',
     furiText: 'text-[7.5px]',
-    gapY: 'gap-[2px]',
-    gapCol: 'gap-1',
+    gapY: 'gap-[3px]',
+    gapCol: 'gap-1.5',
     wordGap: 'mt-1',
     longWordGap: 'mt-1.5',
   },
   sm: {
-    cellW: 'w-[2.55rem]',
-    cellMinH: 'min-h-[2.25rem]',
+    cellW: 'w-[2.75rem]',
+    kanjiBoxPx: 30,
+    okuriStartPx: 22,
+    okuriCharPx: 9.5,
+    furiCharPx: 8.5,
     punctH: 'h-[1.1rem]',
     baseText: 'text-[17px]',
     okuriText: 'text-[9px]',
     okuriLongText: 'text-[8px]',
     kaeriText: 'text-[9px]',
     furiText: 'text-[8px]',
-    gapY: 'gap-0.5',
-    gapCol: 'gap-1.5',
+    gapY: 'gap-1',
+    gapCol: 'gap-2',
     wordGap: 'mt-1.5',
     longWordGap: 'mt-2',
   },
   md: {
-    cellW: 'w-[3.2rem]',
-    cellMinH: 'min-h-[2.85rem]',
+    cellW: 'w-[3.4rem]',
+    kanjiBoxPx: 38,
+    okuriStartPx: 28,
+    okuriCharPx: 11.5,
+    furiCharPx: 9.5,
     punctH: 'h-[1.35rem]',
     baseText: 'text-[21px]',
     okuriText: 'text-[10.5px]',
-    okuriLongText: 'text-[9px]',
+    okuriLongText: 'text-[9.5px]',
     kaeriText: 'text-[10.5px]',
     furiText: 'text-[9px]',
-    gapY: 'gap-1',
-    gapCol: 'gap-2.5',
+    gapY: 'gap-1.5',
+    gapCol: 'gap-3',
     wordGap: 'mt-2',
     longWordGap: 'mt-2.5',
   },
   lg: {
-    cellW: 'w-[3.85rem]',
-    cellMinH: 'min-h-[3.4rem]',
+    cellW: 'w-[4.1rem]',
+    kanjiBoxPx: 46,
+    okuriStartPx: 34,
+    okuriCharPx: 12.5,
+    furiCharPx: 10.5,
     punctH: 'h-[1.55rem]',
     baseText: 'text-[25px] sm:text-[27px]',
     okuriText: 'text-[11.5px]',
-    okuriLongText: 'text-[9.5px]',
+    okuriLongText: 'text-[10px]',
     kaeriText: 'text-[11.5px]',
     furiText: 'text-[10px]',
-    gapY: 'gap-1.5',
-    gapCol: 'gap-3',
+    gapY: 'gap-2',
+    gapCol: 'gap-3.5',
     wordGap: 'mt-2',
     longWordGap: 'mt-3',
   },
   xl: {
-    cellW: 'w-[4.35rem]',
-    cellMinH: 'min-h-[3.85rem]',
+    cellW: 'w-[4.6rem]',
+    kanjiBoxPx: 54,
+    okuriStartPx: 40,
+    okuriCharPx: 13.5,
+    furiCharPx: 11,
     punctH: 'h-[1.75rem]',
     baseText: 'text-[29px] sm:text-[33px]',
     okuriText: 'text-[12.5px]',
-    okuriLongText: 'text-[10.5px]',
+    okuriLongText: 'text-[11px]',
     kaeriText: 'text-[12.5px]',
     furiText: 'text-[10.5px]',
-    gapY: 'gap-2',
+    gapY: 'gap-2.5',
     gapCol: 'gap-4',
     wordGap: 'mt-2.5',
     longWordGap: 'mt-3.5',
@@ -142,63 +160,81 @@ const KanbunTokenBox: React.FC<{
     );
   }
 
-  const okuriLen = token.okurigana ? token.okurigana.length : 0;
-  const extraPaddingBottom =
-    okuriLen >= 5 ? 'pb-4 mb-0.5' : okuriLen >= 3 ? 'pb-2.5' : 'pb-0.5';
+  const okuriLen = token.okurigana ? Array.from(token.okurigana).length : 0;
+  const furiLen = token.furigana ? Array.from(token.furigana).length : 0;
+  const kaeriLen = token.kaeriten ? Array.from(token.kaeriten).length : 0;
+
+  // 送り仮名は常に「上揃え」で対象漢字の右下から下向きに伸ばす。
+  // 振り仮名が長い場合はその下から始まるよう開始位置をずらす。
+  const furiReservePx = furiLen > 0 ? furiLen * cfg.furiCharPx + 4 : 0;
+  const okuriTopPx = Math.max(cfg.okuriStartPx, furiReservePx);
+  const okuriBottomPx = okuriLen > 0 ? okuriTopPx + okuriLen * cfg.okuriCharPx + 4 : 0;
+  const kaeriBottomPx = kaeriLen > 1 ? cfg.kanjiBoxPx + (kaeriLen - 1) * 8 : cfg.kanjiBoxPx;
+  const totalTokenMinH = Math.max(cfg.kanjiBoxPx, okuriBottomPx, kaeriBottomPx);
 
   return (
     <div
-      className={`relative ${cfg.cellW} ${cfg.cellMinH} ${extraPaddingBottom} ${wordGapClass} flex items-center justify-center shrink-0`}
-      style={{ writingMode: 'horizontal-tb' }}
+      className={`relative ${cfg.cellW} ${wordGapClass} flex flex-col items-center justify-start shrink-0`}
+      style={{ writingMode: 'horizontal-tb', minHeight: `${totalTokenMinH}px` }}
     >
-      {/* Furigana (top-right) */}
-      {token.furigana && !hideOkurigana && (
-        <span
-          className={`absolute top-0 right-0.5 ${cfg.furiText} font-sans font-semibold text-[#5C544B] dark:text-[#C2B8AA] leading-none pointer-events-none select-none whitespace-nowrap`}
-          style={{ writingMode: 'vertical-rl', textOrientation: 'upright' }}
-        >
-          {token.furigana}
-        </span>
-      )}
-
-      {/* Main Character */}
-      <span
-        className={`font-mincho font-bold leading-none -translate-y-[2px] ${cfg.baseText} ${
-          token.isPlaceholder
-            ? 'text-[#1E3F5A] dark:text-[#93C5FD]'
-            : 'text-[#1F1B18] dark:text-[#F4EFE6]'
-        }`}
-        style={
-          token.base === '〜' || token.base === '～'
-            ? { writingMode: 'vertical-rl', textOrientation: 'mixed' }
-            : undefined
-        }
+      {/* 上部漢字枠（高さ固定：漢字・右上振り仮名・左下返点を配置） */}
+      <div
+        className="relative w-full flex items-center justify-center shrink-0"
+        style={{ height: `${cfg.kanjiBoxPx}px` }}
       >
-        {token.base}
-      </span>
+        {/* 振り仮名：対象文字の右上（上揃え） */}
+        {token.furigana && !hideOkurigana && (
+          <span
+            className={`absolute top-0 right-0.5 ${cfg.furiText} font-sans font-semibold text-[#5C544B] dark:text-[#C2B8AA] leading-[0.95] pointer-events-none select-none whitespace-nowrap`}
+            style={{ writingMode: 'vertical-rl', textOrientation: 'upright' }}
+          >
+            {token.furigana}
+          </span>
+        )}
 
-      {/* 返点：対象文字の左下 */}
-      {token.kaeriten && !hideKaeriten && (
+        {/* 白文（本文）漢字 */}
         <span
-          aria-label={`返点 ${token.kaeriten}`}
-          className={`absolute bottom-0.5 left-1 ${cfg.kaeriText} text-[#1E3F5A] dark:text-[#93C5FD] select-none pointer-events-none`}
+          className={`font-mincho font-bold leading-none ${cfg.baseText} ${
+            token.isPlaceholder
+              ? 'text-[#1E3F5A] dark:text-[#93C5FD]'
+              : 'text-[#1F1B18] dark:text-[#F4EFE6]'
+          }`}
+          style={
+            token.base === '〜' || token.base === '～'
+              ? { writingMode: 'vertical-rl', textOrientation: 'mixed' }
+              : undefined
+          }
         >
-          {renderKaeritenChars(token.kaeriten)}
+          {token.base}
         </span>
-      )}
 
-      {/* 送り仮名：対象文字の右下 */}
+        {/* 返点：対象文字の左下 */}
+        {token.kaeriten && !hideKaeriten && (
+          <span
+            aria-label={`返点 ${token.kaeriten}`}
+            className={`absolute bottom-0 left-1 ${cfg.kaeriText} text-[#1E3F5A] dark:text-[#93C5FD] select-none pointer-events-none`}
+          >
+            {renderKaeritenChars(token.kaeriten)}
+          </span>
+        )}
+      </div>
+
+      {/* 送り仮名：対象文字の右下から上揃えで下方へ配置（文字数に応じて白文側の間隔を自動拡張） */}
       {token.okurigana && (
         <span
           aria-label={`送り仮名 ${token.okurigana}`}
-          className={`absolute bottom-0.5 right-0.5 ${
+          className={`absolute right-0.5 ${
             okuriLen >= 4 ? cfg.okuriLongText : cfg.okuriText
-          } font-bold leading-[0.98] tracking-tight transition-opacity select-none whitespace-nowrap ${
+          } font-bold leading-[1.02] tracking-tight transition-opacity select-none whitespace-nowrap ${
             hideOkurigana
               ? 'opacity-0'
               : 'text-[#B83B2A] dark:text-[#FCA5A5]'
           }`}
-          style={{ writingMode: 'vertical-rl', textOrientation: 'upright' }}
+          style={{
+            top: `${okuriTopPx}px`,
+            writingMode: 'vertical-rl',
+            textOrientation: 'upright',
+          }}
         >
           {token.okurigana}
         </span>

@@ -503,7 +503,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
               <div className="space-y-3 flex-1">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-semibold text-[#5C544B] block mb-1">① 単語</label>
+                    <label className="text-[11px] font-semibold text-[#5C544B] block mb-1">単語</label>
                     <input
                       type="text"
                       value={editWordInput}
@@ -513,7 +513,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-semibold text-[#5C544B] block mb-1">② 漢字等</label>
+                    <label className="text-[11px] font-semibold text-[#5C544B] block mb-1">漢字等</label>
                     <input
                       type="text"
                       value={editKanjiInput}
@@ -526,7 +526,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
 
                 <div>
                   <label className="text-[11px] font-semibold text-[#5C544B] block mb-1">
-                    ③ 品詞・④ 活用の種類（ボタンで選択）
+                    品詞・活用の種類（ボタンで選択）
                   </label>
                   <PosConjugationWizard
                     partOfSpeech={editPosInput}
@@ -541,7 +541,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
 
                 <div>
                   <label className="text-[11px] font-semibold text-[#5C544B] block mb-1">
-                    ⑤ 意味（番号別入力・太字チェック）
+                    意味（番号別入力・太字チェック）
                   </label>
                   <MeaningListEditor
                     meanings={editMeaningsInput}
@@ -551,7 +551,7 @@ export const AdminDebugPanel: React.FC<AdminDebugPanelProps> = ({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-semibold text-[#5C544B] block mb-1">⑥ 備考・補足</label>
+                  <label className="text-[11px] font-semibold text-[#5C544B] block mb-1">備考・補足</label>
                   <input
                     type="text"
                     value={editNotesInput}

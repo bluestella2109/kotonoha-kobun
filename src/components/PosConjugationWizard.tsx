@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Check, Edit3 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, Edit3 } from 'lucide-react';
 import {
   POS_WIZARD_OPTIONS,
   VERB_ROW_PREFIXES,
@@ -88,7 +88,7 @@ export const PosConjugationWizard: React.FC<PosConjugationWizardProps> = ({
           >
             1. 品詞を選ぶ
           </button>
-          <span className="text-[#B8AFA0]">→</span>
+          <ChevronRight className="w-3.5 h-3.5 text-[#B8AFA0]" />
           <button
             type="button"
             disabled={!partOfSpeech}
@@ -101,7 +101,7 @@ export const PosConjugationWizard: React.FC<PosConjugationWizardProps> = ({
           >
             2. 活用の種類を選ぶ
           </button>
-          <span className="text-[#B8AFA0]">→</span>
+          <ChevronRight className="w-3.5 h-3.5 text-[#B8AFA0]" />
           <span
             className={`px-2 py-0.5 rounded font-semibold ${
               step === 'done'
@@ -272,14 +272,14 @@ export const PosConjugationWizard: React.FC<PosConjugationWizardProps> = ({
                 type="text"
                 value={partOfSpeech}
                 onChange={e => onChange(e.target.value, conjugation)}
-                placeholder="③ 品詞 (例: 動, 形, 名)"
+                placeholder="品詞 (例: 動, 形, 名)"
                 className="h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-md px-2.5 text-xs text-[#1F1B18]"
               />
               <input
                 type="text"
                 value={conjugation}
                 onChange={e => onChange(partOfSpeech, e.target.value)}
-                placeholder="④ 活用の種類 (例: カ行四段)"
+                placeholder="活用の種類 (例: カ行四段)"
                 className="h-9 bg-[#F5F0E6] border border-[#CFC5B0] rounded-md px-2.5 text-xs text-[#1F1B18]"
               />
             </div>

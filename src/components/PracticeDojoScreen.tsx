@@ -1194,7 +1194,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       return '太字意味限定かるたを出題するには、編集画面またはスプレッドシートで **太字** に設定された単語が必要です。';
     }
     if (mode === 'reverse_quiz' && reverseDeck.length === 0) {
-      return '現代語→古語 逆引きクイズを出題するには、意味が入力された単語が全体で4語以上必要です。';
+      return '現代語から古語 逆引きクイズを出題するには、意味が入力された単語が全体で4語以上必要です。';
     }
     if (mode === 'polysemy_quiz' && polyDeck.length === 0) {
       return '多義語全意味当て切りモードには、意味が2つ以上登録された単語が1語以上必要です。';
@@ -1407,7 +1407,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     : '自己最高：未挑戦'}
                 </span>
                 <span className="text-xs sm:text-sm font-bold text-[#B83B2A] whitespace-nowrap">
-                  お店に入る →
+                  お店に入る
                 </span>
               </div>
             </button>
@@ -1423,7 +1423,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   recordLabel: `最高連勝：${bestKarutaComboRecord}連勝`,
                   icon: Sparkles,
                   iconBg: 'bg-[#B83B2A] text-[#FCF9F2]',
-                  actionText: 'かるたを始める →',
+                  actionText: 'かるたを始める',
                   actionColor: 'text-[#B83B2A]',
                   disabled: quizDeck.length === 0,
                 },
@@ -1435,20 +1435,20 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   recordLabel: `歴代最高：${bestTimeAttackRecord}点`,
                   icon: Zap,
                   iconBg: 'bg-[#B46914] text-[#FCF9F2]',
-                  actionText: '60秒疾風へ →',
+                  actionText: '60秒疾風へ',
                   actionColor: 'text-[#B46914]',
                   disabled: validAllForRush.length < 4,
                 },
                 {
                   id: 'memory' as DojoMode,
                   title: '神経衰弱',
-                  subtitle: 'MEMORY QUEST · 古語×意味 札合',
+                  subtitle: 'MEMORY QUEST · 古語と意味の札合',
                   desc: '裏返った12枚の札から「古文単語」と「現代語訳」のペアを揃える記憶パズルです。',
                   recordLabel:
                     bestMemoryRecord !== null ? `最速記録：${bestMemoryRecord}秒` : '最速記録：未挑戦',
                   icon: Grid2x2,
                   iconBg: 'bg-[#2F5D46] text-[#FCF9F2]',
-                  actionText: '神経衰弱を始める →',
+                  actionText: '神経衰弱を始める',
                   actionColor: 'text-[#2F5D46]',
                   disabled: memoryCards.length < 4,
                 },
@@ -1460,7 +1460,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   recordLabel: `対象札：${words.length}枚`,
                   icon: Layers,
                   iconBg: 'bg-[#1E3F5A] text-[#FCF9F2]',
-                  actionText: 'めくり札を始める →',
+                  actionText: 'めくり札を始める',
                   actionColor: 'text-[#1E3F5A]',
                   disabled: words.length === 0,
                 },
@@ -1529,7 +1529,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   },
                   {
                     id: 'reverse_quiz' as DojoMode,
-                    title: '現代語→古語 逆引き',
+                    title: '現代語から古語 逆引き',
                     badge: '逆引き4択',
                     desc: '現代語訳のヒントから元の古文単語を当てます。想起力と実戦力を鍛えます。',
                     icon: ArrowRightLeft,
@@ -1577,7 +1577,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         <p className="text-xs text-[#5C544B] leading-relaxed">{spec.desc}</p>
                       </div>
                       <div className={`text-xs font-bold text-right relative z-10 ${spec.actionColor}`}>
-                        特訓を始める →
+                        特訓を始める
                       </div>
                     </button>
                   );
@@ -1651,7 +1651,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         <p className="text-xs text-[#5C544B] leading-relaxed">{spec.desc}</p>
                       </div>
                       <div className={`text-xs font-bold text-right relative z-10 ${spec.actionColor}`}>
-                        挑戦する →
+                        挑戦する
                       </div>
                     </button>
                   );
@@ -1861,7 +1861,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                             : 'text-[#B83B2A]'
                         }`}
                       >
-                        {currentQuestion.choices[selectedChoiceIdx].isCorrect ? '◎ お見事！正解' : '✕ 惜しい！'}
+                        {currentQuestion.choices[selectedChoiceIdx].isCorrect ? 'お見事！正解' : '惜しい！'}
                       </span>
                       <button
                         type="button"
@@ -1886,7 +1886,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       onClick={handleNextQuestion}
                       className="min-h-[42px] px-5 py-2 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold cursor-pointer"
                     >
-                      {quizIndex + 1 < quizDeck.length ? '次の問題へ →' : '結果を見る →'}
+                      {quizIndex + 1 < quizDeck.length ? '次の問題へ' : '結果を見る'}
                     </button>
                   </div>
                 )}
@@ -2066,8 +2066,8 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         }`}
                       >
                         {currentBoldQuestion.choices[boldSelectedIdx].isCorrect
-                          ? '◎ 重要意味を即答！'
-                          : '✕ 惜しい！'}
+                          ? '重要意味を即答！'
+                          : '惜しい！'}
                       </span>
                       <button
                         type="button"
@@ -2092,7 +2092,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       onClick={handleNextBoldQuestion}
                       className="min-h-[42px] px-5 py-2 rounded-xl bg-[#8C2A1C] hover:bg-[#701F14] text-[#FCF9F2] text-xs font-bold cursor-pointer"
                     >
-                      {boldQuizIndex + 1 < boldQuizDeck.length ? '次の問題へ →' : '結果を見る →'}
+                      {boldQuizIndex + 1 < boldQuizDeck.length ? '次の問題へ' : '結果を見る'}
                     </button>
                   </div>
                 )}
@@ -2110,7 +2110,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
               <div>
                 <div className="inline-block px-2 py-0.5 rounded bg-[#F3EFFA] border border-[#4C327A]/30 text-[10px] font-bold text-[#4C327A] mb-1">
-                  現代語 → 古文単語
+                  現代語から古文単語
                 </div>
                 <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
                   逆引きクイズ 稽古完了
@@ -2193,7 +2193,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 <div className="flex items-center justify-between px-1 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="px-2 py-0.5 rounded bg-[#4C327A] text-[#FCF9F2] text-[10px] font-bold">
-                      現代語 → 古語
+                      現代語から古語
                     </span>
                     <span className="font-mono font-semibold text-[#5C544B]">
                       正解 <strong className="text-[#2F5D46]">{reverseCorrectCount}</strong>
@@ -2324,8 +2324,8 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         }`}
                       >
                         {currentReverseQuestion.choices[reverseSelectedIdx].isCorrect
-                          ? `◎ 正解！「${currentReverseQuestion.target.word}」`
-                          : `✕ 正解は「${currentReverseQuestion.target.word}」`}
+                          ? `正解！「${currentReverseQuestion.target.word}」`
+                          : `正解は「${currentReverseQuestion.target.word}」`}
                       </span>
                       <button
                         type="button"
@@ -2350,7 +2350,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       onClick={handleNextReverseQuestion}
                       className="min-h-[42px] px-5 py-2 rounded-xl bg-[#4C327A] hover:bg-[#3A2460] text-[#FCF9F2] text-xs font-bold cursor-pointer"
                     >
-                      {reverseIndex + 1 < reverseDeck.length ? '次の問題へ →' : '結果を見る →'}
+                      {reverseIndex + 1 < reverseDeck.length ? '次の問題へ' : '結果を見る'}
                     </button>
                   </div>
                 )}
@@ -2496,15 +2496,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     if (polySubmitted) {
                       if (opt.isTrue && isSelected) {
                         cardCls = 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F] ring-2 ring-[#2F5D46]/30';
-                        badgeText = '◎ 正解';
+                        badgeText = '正解';
                         badgeCls = 'bg-[#2F5D46] text-[#FCF9F2]';
                       } else if (opt.isTrue && !isSelected) {
                         cardCls = 'bg-[#FEF3C7] border-[#B46914] text-[#78350F]';
-                        badgeText = '△ 見落とし';
+                        badgeText = '見落とし';
                         badgeCls = 'bg-[#B46914] text-[#FCF9F2]';
                       } else if (!opt.isTrue && isSelected) {
                         cardCls = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
-                        badgeText = '✕ 誤選択';
+                        badgeText = '誤選択';
                         badgeCls = 'bg-[#B83B2A] text-[#FCF9F2]';
                       } else {
                         cardCls = 'bg-[#F5F0E6]/60 border-[#E5DEC9] text-[#8C8378] opacity-70';
@@ -2554,8 +2554,8 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         }`}
                       >
                         {polyCurrentExactMatch
-                          ? '◎ 完全制覇！すべての意味を当てました'
-                          : '✕ 一部見落とし・誤選択があります'}
+                          ? '完全制覇！すべての意味を当てました'
+                          : '一部見落とし・誤選択があります'}
                       </span>
                       <button
                         type="button"
@@ -2580,7 +2580,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       onClick={handleNextPolyQuestion}
                       className="min-h-[42px] px-5 py-2 rounded-xl bg-[#0F766E] hover:bg-[#0D5E58] text-[#FCF9F2] text-xs font-bold cursor-pointer"
                     >
-                      {polyIndex + 1 < polyDeck.length ? '次の多義語へ →' : '結果を見る →'}
+                      {polyIndex + 1 < polyDeck.length ? '次の多義語へ' : '結果を見る'}
                     </button>
                   </div>
                 )}
@@ -2606,11 +2606,11 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               <div className="grid grid-cols-3 gap-2 text-xs">
                 <div className="p-2.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
                   <div className="text-[10px] text-[#6B635B]">3連勝〜</div>
-                  <div className="font-mono font-bold text-[#B46914] mt-0.5">×1.5倍</div>
+                  <div className="font-mono font-bold text-[#B46914] mt-0.5">倍率 1.5倍</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
                   <div className="text-[10px] text-[#6B635B]">6連勝〜</div>
-                  <div className="font-mono font-bold text-[#B83B2A] mt-0.5">×2.0倍</div>
+                  <div className="font-mono font-bold text-[#B83B2A] mt-0.5">倍率 2.0倍</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
                   <div className="text-[10px] text-[#6B635B]">現在の最高</div>

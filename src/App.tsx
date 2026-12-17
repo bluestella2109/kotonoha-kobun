@@ -109,7 +109,14 @@ import {
   getInitialKanbunPatterns,
   getInitialOkijiEntries,
 } from './utils/kanbunSheets';
-import { WaAmbientBackdrop, WaTouchRippleLayer } from './components/JapaneseDecorations';
+import {
+  getInitialHyakuninPoems,
+  getHyakuninLastSyncTimestamp,
+  fetchHyakuninPoemsFromSheet,
+  fetchHyakuninFromGas,
+} from './utils/hyakuninSheets';
+import { HyakuninPoem } from './data/hyakuninIsshuData';
+import { WaAmbientBackdrop } from './components/JapaneseDecorations';
 import { WaCutinOverlay } from './components/WaCutinOverlay';
 import { AmbientBgmPlayer } from './components/AmbientBgmPlayer';
 import { triggerWaCutin } from './utils/cutin';
@@ -220,7 +227,17 @@ export default function App() {
     examplesUrl: string | null;
     kanbunUrl: string | null;
     okijiUrl: string | null;
+    hyakuninUrl: string | null;
   } | null>(null);
+
+  // Hyakunin Isshu Sheet & GAS Sync State
+  const [hyakuninPoems, setHyakuninPoems] = useState<HyakuninPoem[]>(() =>
+    getInitialHyakuninPoems()
+  );
+  const [isSyncingHyakunin, setIsSyncingHyakunin] = useState(false);
+  const [lastHyakuninSyncTime, setLastHyakuninSyncTime] = useState<number | null>(() =>
+    getHyakuninLastSyncTimestamp()
+  );
 
   // Kanbun Patterns & Okiji Sheet Sync State
   const [kanbunPatterns, setKanbunPatterns] = useState<KanbunPatternEntry[]>(() =>
@@ -422,6 +439,7 @@ export default function App() {
             examplesUrl: tabs.examplesUrl,
             kanbunUrl: tabs.kanbunUrl,
             okijiUrl: tabs.okijiUrl,
+            hyakuninUrl: tabs.hyakuninUrl,
           });
           if (tabs.wordsUrl) csvSourceUrl = tabs.wordsUrl;
         } catch {
@@ -537,6 +555,7 @@ export default function App() {
                   examplesUrl: tabs.examplesUrl,
                   kanbunUrl: tabs.kanbunUrl,
                   okijiUrl: tabs.okijiUrl,
+                  hyakuninUrl: tabs.hyakuninUrl,
                 });
                 if (tabs.examplesUrl) {
                   const exCsv = await fetchRealtimeJodoshiExamplesSheet(tabs.examplesUrl);
@@ -571,6 +590,7 @@ export default function App() {
             examplesUrl: tabs.examplesUrl,
             kanbunUrl: tabs.kanbunUrl,
             okijiUrl: tabs.okijiUrl,
+            hyakuninUrl: tabs.hyakuninUrl,
           });
           if (tabs.jodoshiUrl) targetJodoshiCsv = tabs.jodoshiUrl;
           targetExamplesCsv = tabs.examplesUrl;
@@ -665,6 +685,7 @@ export default function App() {
         examplesUrl: tabs.examplesUrl,
         kanbunUrl: tabs.kanbunUrl,
         okijiUrl: tabs.okijiUrl,
+        hyakuninUrl: tabs.hyakuninUrl,
       });
       if (tabs.wordsUrl) {
         saveConfiguredSheetUrl(tabs.wordsUrl);
@@ -694,6 +715,7 @@ export default function App() {
             examplesUrl: tabs.examplesUrl,
             kanbunUrl: tabs.kanbunUrl,
             okijiUrl: tabs.okijiUrl,
+            hyakuninUrl: tabs.hyakuninUrl,
           });
           if (!targetPatternsUrl && tabs.kanbunUrl) targetPatternsUrl = tabs.kanbunUrl;
           if (!targetOkijiUrl && tabs.okijiUrl) targetOkijiUrl = tabs.okijiUrl;
@@ -765,6 +787,93 @@ export default function App() {
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, [handleSyncKanbun]);
+
+  // Hyakunin Isshu Google Sheets / GAS Sync Handler
+  const handleSyncHyakunin = useCallback(
+    async (isManual = true) => {
+      let targetHyakuninUrl = discoveredTabs?.hyakuninUrl || '';
+      const activeUnifiedUrl = (unifiedSheetUrl || DEFAULT_UNIFIED_SHEET_URL).trim();
+
+      if (!targetHyakuninUrl && activeUnifiedUrl) {
+        try {
+          const tabs = await discoverPublishedSheetTabs(activeUnifiedUrl);
+          setDiscoveredTabs(tabs);
+          if (tabs.hyakuninUrl) targetHyakuninUrl = tabs.hyakuninUrl;
+        } catch {
+          // ignore tab discovery failure
+        }
+      }
+
+      if (isManual) setIsSyncingHyakunin(true);
+      try {
+        if (targetHyakuninUrl) {
+          const res = await fetchHyakuninPoemsFromSheet(targetHyakuninUrl);
+          if (res.poems && res.poems.length > 0) {
+            setHyakuninPoems(res.poems);
+            setLastHyakuninSyncTime(res.timestamp);
+            if (isManual) {
+              setSyncFeedback(`百人一首シートから ${res.poems.length}首 を同期しました。`);
+              setTimeout(() => setSyncFeedback(null), 3500);
+            }
+            return;
+          }
+        }
+
+        if (isValidGasWebAppUrl(gasUrl)) {
+          const res = await fetchHyakuninFromGas(gasUrl);
+          if (res.supported && res.poems && res.poems.length > 0) {
+            setHyakuninPoems(res.poems);
+            setLastHyakuninSyncTime(res.timestamp);
+            if (isManual) {
+              setSyncFeedback(`GAS連携から百人一首 ${res.poems.length}首 を同期しました。`);
+              setTimeout(() => setSyncFeedback(null), 3500);
+            }
+            return;
+          }
+        }
+
+        if (isManual) {
+          setSyncFeedback('百人一首シートが見つかりませんでした。内蔵データを使用します。');
+          setTimeout(() => setSyncFeedback(null), 3500);
+        }
+      } catch (err) {
+        console.warn('Hyakunin spreadsheet fetch error:', err);
+        if (isManual) {
+          setSyncFeedback('百人一首シートの取得に失敗しました。内蔵データを使用します。');
+          setTimeout(() => setSyncFeedback(null), 4000);
+        }
+      } finally {
+        if (isManual) setIsSyncingHyakunin(false);
+      }
+    },
+    [discoveredTabs, unifiedSheetUrl, gasUrl]
+  );
+
+  useEffect(() => {
+    void handleSyncHyakunin(false);
+  }, [handleSyncHyakunin]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void handleSyncHyakunin(false);
+      }
+    }, POLL_INTERVAL_MS);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      void handleSyncHyakunin(false);
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [handleSyncHyakunin]);
 
   const handleOpenSettings = useCallback((tab: SettingsTabId = 'display') => {
     setSettingsTab(tab);
@@ -1677,16 +1786,16 @@ export default function App() {
 
   return (
     <div className="min-h-screen washi-canvas text-[#1F1B18] selection:bg-[#B83B2A] selection:text-[#FCF9F2] antialiased relative">
-      {/* Subtle Traditional Japanese Ambient, Touch & Cut-in Animations */}
+      {/* Subtle Traditional Japanese Ambient & Cut-in Animations */}
       <WaAmbientBackdrop />
-      <WaTouchRippleLayer />
       <WaCutinOverlay soundEnabled={settings.soundEnabled} soundVolume={settings.soundVolume} />
       <AmbientBgmPlayer
         compactBottomOffset={view === 'timer' || (view === 'dojo' && dojoMode === 'sushida')}
         hasBottomNav={showMobileNav}
       />
 
-      {view === 'home' && (
+      <div key={view} className="animate-wa-page-slide min-h-screen flex flex-col flex-1">
+        {view === 'home' && (
         <HomeScreen
           settings={settings}
           words={masterWords}
@@ -1835,6 +1944,10 @@ export default function App() {
 
       {view === 'hyakunin' && (
         <HyakuninIsshuScreen
+          poems={hyakuninPoems}
+          onSyncHyakunin={() => handleSyncHyakunin(true)}
+          isSyncingHyakunin={isSyncingHyakunin}
+          hasSheetUrl={Boolean(discoveredTabs?.hyakuninUrl || isValidGasWebAppUrl(gasUrl))}
           onBackToHome={() => setView('home')}
           onOpenWordbook={handleOpenWordbook}
           onOpenKanbun={() => setView('kanbun')}
@@ -1914,6 +2027,7 @@ export default function App() {
           discoveredTabs={discoveredTabs}
         />
       )}
+      </div>
 
       {syncFeedback && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[80] bg-[#1F1B18] text-[#FCF9F2] text-xs px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2 max-w-[92vw]">

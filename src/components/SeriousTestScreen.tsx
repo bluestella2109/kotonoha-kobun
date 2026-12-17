@@ -182,9 +182,8 @@ function getPromptMeaningsText(word: WordItem): string {
       ? word.meanings
       : parseMeaningEntries(word.meaning || '');
   if (entries.length > 0) {
-    const circled = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
     return entries
-      .map((e, idx) => `${circled[idx] || `${idx + 1}.`}${e.text.replace(/\*\*/g, '')}`)
+      .map((e, idx) => `${idx + 1}. ${e.text.replace(/\*\*/g, '')}`)
       .join('　');
   }
   return word.meaning.replace(/\*\*/g, '') || '—';
@@ -970,7 +969,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
               <h1 className="font-mincho text-sm sm:text-lg font-bold text-[#1F1B18] truncate">
                 {subject === 'jodoshi'
                   ? '助動詞 本格確認テスト（例文・記述）'
-                  : '本格確認テスト（古→現・現→古）'}
+                  : '本格確認テスト（古文・現代語の双方向）'}
               </h1>
             </div>
           </div>
@@ -1019,7 +1018,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                 }`}
               >
                 <FileCheck2 className="w-4 h-4 text-[#1E3F5A] shrink-0" />
-                <span>古文単語（古→現・現→古）</span>
+                <span>古文単語（古文・現代語の双方向）</span>
               </button>
               <button
                 type="button"
@@ -1045,8 +1044,8 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                 </h2>
                 <p className="text-xs text-[#5C544B] mt-1">
                   {subject === 'jodoshi'
-                    ? '例文の下線部の助動詞について、①文脈での意味・②基本形（終止形）・③活用形の3点を記述で答える実戦試験です。'
-                    : 'ゲーム演出を排した、集中型の確認テストです。「語→意味（古→現）」と「意味→語（現→古）」に対応しています。'}
+                    ? '例文の下線部の助動詞について、文脈での意味・基本形（終止形）・活用形の3点を記述で答える実戦試験です。'
+                    : 'ゲーム演出を排した、集中型の確認テストです。「語から意味（古文から現代語）」と「意味から語（現代語から古語）」に対応しています。'}
                 </p>
               </div>
               <div className="px-3 py-2 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] text-xs font-mono tabular-nums text-[#1F1B18] shrink-0">
@@ -1311,23 +1310,23 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                 <div className="space-y-2">
                   <label className="text-xs font-mincho font-bold text-[#1F1B18] flex items-center gap-1.5">
                     <ArrowLeftRight className="w-3.5 h-3.5 text-[#B83B2A]" />
-                    <span>出題方向（古→現・現→古）</span>
+                    <span>出題方向（古文と現代語の双方向）</span>
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {[
                       {
                         id: 'word_to_meaning' as TestDirection,
-                        title: '語 → 意味（古→現）',
+                        title: '語から意味（古文から現代語）',
                         desc: '見出し語から訳・意味を答える',
                       },
                       {
                         id: 'meaning_to_word' as TestDirection,
-                        title: '意味 → 語（現→古）',
+                        title: '意味から語（現代語から古語）',
                         desc: '訳・意味から見出し語を答える',
                       },
                       {
                         id: 'mixed' as TestDirection,
-                        title: '混合出題（古→現＋現→古）',
+                        title: '混合出題（古文と現代語の両方）',
                         desc: '両方向を交互・ランダムに出題',
                       },
                     ].map(opt => (
@@ -1533,7 +1532,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                       onChange={e => setShowKanjiHint(e.target.checked)}
                       className="w-4 h-4 accent-[#B83B2A]"
                     />
-                    <span>語→意味の問題で漢字・品詞を併記する</span>
+                    <span>語から意味の問題で漢字・品詞を併記する</span>
                   </label>
 
                   <label className="flex items-center gap-2 cursor-pointer">
@@ -1677,7 +1676,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-[#1F1B18]">
-                    ① 文脈での意味
+                    第1問 文脈での意味
                   </label>
                   <input
                     ref={jodoshiMeaningInputRef}
@@ -1708,7 +1707,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-[#1F1B18]">
-                    ② 基本形（終止形）
+                    第2問 基本形（終止形）
                   </label>
                   <input
                     ref={jodoshiBaseInputRef}
@@ -1739,7 +1738,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
 
                 <div className="space-y-1.5">
                   <label className="block text-xs font-bold text-[#1F1B18]">
-                    ③ 活用形
+                    第3問 活用形
                   </label>
                   <input
                     ref={jodoshiConjInputRef}
@@ -1806,24 +1805,24 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                           <div className="p-2.5 rounded-lg bg-[#FCF9F2] border border-[#DDD4C0]">
-                            <div className="text-[10px] text-[#6B635B]">① 文脈での意味</div>
+                            <div className="text-[10px] text-[#6B635B]">第1問 文脈での意味</div>
                             <div className="font-bold text-[#1F1B18] mt-0.5">{ex.contextMeaning}</div>
-                            <div className={res.meaningOk ? 'text-[#2F5D46] text-[11px]' : 'text-[#B83B2A] text-[11px]'}>
-                              {res.meaningOk ? '○ 正解' : `× 入力: ${res.userAnswer.meaning || '未記入'}`}
+                            <div className={res.meaningOk ? 'text-[#2F5D46] text-[11px] font-semibold' : 'text-[#B83B2A] text-[11px] font-semibold'}>
+                              {res.meaningOk ? '正解' : `誤答（入力: ${res.userAnswer.meaning || '未記入'}）`}
                             </div>
                           </div>
                           <div className="p-2.5 rounded-lg bg-[#FCF9F2] border border-[#DDD4C0]">
-                            <div className="text-[10px] text-[#6B635B]">② 基本形</div>
+                            <div className="text-[10px] text-[#6B635B]">第2問 基本形</div>
                             <div className="font-bold text-[#1F1B18] mt-0.5">{ex.baseForm}</div>
-                            <div className={res.baseFormOk ? 'text-[#2F5D46] text-[11px]' : 'text-[#B83B2A] text-[11px]'}>
-                              {res.baseFormOk ? '○ 正解' : `× 入力: ${res.userAnswer.baseForm || '未記入'}`}
+                            <div className={res.baseFormOk ? 'text-[#2F5D46] text-[11px] font-semibold' : 'text-[#B83B2A] text-[11px] font-semibold'}>
+                              {res.baseFormOk ? '正解' : `誤答（入力: ${res.userAnswer.baseForm || '未記入'}）`}
                             </div>
                           </div>
                           <div className="p-2.5 rounded-lg bg-[#FCF9F2] border border-[#DDD4C0]">
-                            <div className="text-[10px] text-[#6B635B]">③ 活用形</div>
+                            <div className="text-[10px] text-[#6B635B]">第3問 活用形</div>
                             <div className="font-bold text-[#1F1B18] mt-0.5">{ex.conjugationForm}</div>
-                            <div className={res.conjugationFormOk ? 'text-[#2F5D46] text-[11px]' : 'text-[#B83B2A] text-[11px]'}>
-                              {res.conjugationFormOk ? '○ 正解' : `× 入力: ${res.userAnswer.conjugationForm || '未記入'}`}
+                            <div className={res.conjugationFormOk ? 'text-[#2F5D46] text-[11px] font-semibold' : 'text-[#B83B2A] text-[11px] font-semibold'}>
+                              {res.conjugationFormOk ? '正解' : `誤答（入力: ${res.userAnswer.conjugationForm || '未記入'}）`}
                             </div>
                           </div>
                         </div>
@@ -1911,8 +1910,8 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                   </span>
                   <span className="px-2 py-0.5 rounded bg-[#F5F0E6] border border-[#DDD4C0] text-[11px] font-bold text-[#1E3F5A]">
                     {currentQuestion.direction === 'word_to_meaning'
-                      ? '語 → 意味（古→現）'
-                      : '意味 → 語（現→古）'}
+                      ? '語から意味（古文から現代語）'
+                      : '意味から語（現代語から古語）'}
                   </span>
                 </div>
 
@@ -2258,7 +2257,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
               {/* 3-Part Breakdown */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                 <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex items-center justify-between">
-                  <span className="font-bold text-[#1F1B18]">① 意味 正答率</span>
+                  <span className="font-bold text-[#1F1B18]">意味の正答率</span>
                   <span className="font-mono font-bold text-[#7A3540] tabular-nums">
                     {jodoshiSummaryStats.meaningOkCount}/{jodoshiSummaryStats.total}（
                     {jodoshiSummaryStats.total > 0
@@ -2268,7 +2267,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex items-center justify-between">
-                  <span className="font-bold text-[#1F1B18]">② 基本形 正答率</span>
+                  <span className="font-bold text-[#1F1B18]">基本形の正答率</span>
                   <span className="font-mono font-bold text-[#1E3F5A] tabular-nums">
                     {jodoshiSummaryStats.baseOkCount}/{jodoshiSummaryStats.total}（
                     {jodoshiSummaryStats.total > 0
@@ -2278,7 +2277,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex items-center justify-between">
-                  <span className="font-bold text-[#1F1B18]">③ 活用形 正答率</span>
+                  <span className="font-bold text-[#1F1B18]">活用形の正答率</span>
                   <span className="font-mono font-bold text-[#2F5D46] tabular-nums">
                     {jodoshiSummaryStats.conjOkCount}/{jodoshiSummaryStats.total}（
                     {jodoshiSummaryStats.total > 0
@@ -2394,30 +2393,30 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                           <div className="p-2.5 rounded-lg bg-[#FCF9F2] border border-[#DDD4C0]">
-                            <div className="text-[10px] text-[#6B635B]">① 文脈での意味</div>
+                            <div className="text-[10px] text-[#6B635B]">第1問 文脈での意味</div>
                             <div className="font-bold text-[#1F1B18]">正答：{ex.contextMeaning}</div>
                             <div className={item.meaningOk ? 'text-[#2F5D46] font-semibold' : 'text-[#B83B2A] font-semibold'}>
                               {item.meaningOk
-                                ? `○ 解答：${item.userAnswer.meaning}`
-                                : `× 解答：${item.userAnswer.meaning || '未記入'}`}
+                                ? `正解（解答：${item.userAnswer.meaning}）`
+                                : `誤答（解答：${item.userAnswer.meaning || '未記入'}）`}
                             </div>
                           </div>
                           <div className="p-2.5 rounded-lg bg-[#FCF9F2] border border-[#DDD4C0]">
-                            <div className="text-[10px] text-[#6B635B]">② 基本形</div>
+                            <div className="text-[10px] text-[#6B635B]">第2問 基本形</div>
                             <div className="font-bold text-[#1F1B18]">正答：{ex.baseForm}</div>
                             <div className={item.baseFormOk ? 'text-[#2F5D46] font-semibold' : 'text-[#B83B2A] font-semibold'}>
                               {item.baseFormOk
-                                ? `○ 解答：${item.userAnswer.baseForm}`
-                                : `× 解答：${item.userAnswer.baseForm || '未記入'}`}
+                                ? `正解（解答：${item.userAnswer.baseForm}）`
+                                : `誤答（解答：${item.userAnswer.baseForm || '未記入'}）`}
                             </div>
                           </div>
                           <div className="p-2.5 rounded-lg bg-[#FCF9F2] border border-[#DDD4C0]">
-                            <div className="text-[10px] text-[#6B635B]">③ 活用形</div>
+                            <div className="text-[10px] text-[#6B635B]">第3問 活用形</div>
                             <div className="font-bold text-[#1F1B18]">正答：{ex.conjugationForm}</div>
                             <div className={item.conjugationFormOk ? 'text-[#2F5D46] font-semibold' : 'text-[#B83B2A] font-semibold'}>
                               {item.conjugationFormOk
-                                ? `○ 解答：${item.userAnswer.conjugationForm}`
-                                : `× 解答：${item.userAnswer.conjugationForm || '未記入'}`}
+                                ? `正解（解答：${item.userAnswer.conjugationForm}）`
+                                : `誤答（解答：${item.userAnswer.conjugationForm || '未記入'}）`}
                             </div>
                           </div>
                         </div>
@@ -2496,7 +2495,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                   {summaryStats.w2mTotal > 0 && (
                     <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex items-center justify-between">
-                      <span className="font-bold text-[#1F1B18]">語 → 意味（古→現）正答率</span>
+                      <span className="font-bold text-[#1F1B18]">語から意味（古文から現代語）正答率</span>
                       <span className="font-mono font-bold text-[#1E3F5A]">
                         {summaryStats.w2mCorrect}/{summaryStats.w2mTotal}（
                         {Math.round((summaryStats.w2mCorrect / summaryStats.w2mTotal) * 100)}%）
@@ -2505,7 +2504,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                   )}
                   {summaryStats.m2wTotal > 0 && (
                     <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex items-center justify-between">
-                      <span className="font-bold text-[#1F1B18]">意味 → 語（現→古）正答率</span>
+                      <span className="font-bold text-[#1F1B18]">意味から語（現代語から古語）正答率</span>
                       <span className="font-mono font-bold text-[#2F5D46]">
                         {summaryStats.m2wCorrect}/{summaryStats.m2wTotal}（
                         {Math.round((summaryStats.m2wCorrect / summaryStats.m2wTotal) * 100)}%）
@@ -2594,7 +2593,7 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                               Q{item.question.index + 1} (No.{item.question.word.id})
                             </span>
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#F5F0E6] border border-[#DDD4C0] text-[#5C544B]">
-                              {item.question.direction === 'word_to_meaning' ? '古→現' : '現→古'}
+                              {item.question.direction === 'word_to_meaning' ? '古文から現代語' : '現代語から古語'}
                             </span>
                           </div>
 

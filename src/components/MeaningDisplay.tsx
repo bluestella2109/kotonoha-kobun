@@ -51,8 +51,8 @@ export const MeaningDisplay: React.FC<MeaningDisplayProps> = ({
               entry.isBold ? 'font-bold text-[#1F1B18]' : 'font-normal text-[#3B332C]'
             }`}
           >
-            <span className="text-[#B83B2A] font-semibold mr-0.5">
-              {getCircledNumber(originalIndex)}
+            <span className="inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] px-1 rounded-sm bg-[#B83B2A] text-white text-[10px] font-bold mr-1 align-baseline">
+              {originalIndex + 1}
             </span>
             <span>{entry.text}</span>
           </span>
@@ -76,8 +76,8 @@ export const MeaningDisplay: React.FC<MeaningDisplayProps> = ({
               : 'font-normal text-[#3B332C]'
           }`}
         >
-          <span className="text-[#B83B2A] font-semibold shrink-0">
-            {getCircledNumber(originalIndex)}
+          <span className="inline-flex items-center justify-center min-w-[1.1rem] h-[1.1rem] px-1 rounded-sm bg-[#B83B2A] text-white text-[10px] font-bold shrink-0">
+            {originalIndex + 1}
           </span>
           <span>{entry.text}</span>
         </span>

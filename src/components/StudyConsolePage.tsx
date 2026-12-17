@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
   Play,
   Settings,
   Clock,
@@ -551,7 +552,10 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     </div>
                   </div>
                 </div>
-                <span className="text-[11px] font-bold text-[#B83B2A] shrink-0">遊ぶ →</span>
+                <span className="text-[11px] font-bold text-[#B83B2A] shrink-0 flex items-center gap-1">
+                  <span>遊ぶ</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </span>
               </button>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -639,7 +643,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                 >
                   <ArrowLeftRight className="w-4 h-4 text-[#1E3F5A] shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-[11px] font-bold text-[#1F1B18] truncate">現代語→古語 逆引き</div>
+                    <div className="text-[11px] font-bold text-[#1F1B18] truncate">現代語から古語 逆引き</div>
                     <div className="text-[10px] text-[#1E3F5A] truncate">意味から元の古語を当てる</div>
                   </div>
                 </button>

@@ -615,7 +615,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
         bonusSec > 0
           ? `+¥${solvedOrder.priceYen} (+${bonusSec}秒!)`
           : isGoldPlate
-            ? `+¥${solvedOrder.priceYen} ✨金皿`
+            ? `+¥${solvedOrder.priceYen} 金皿ボーナス`
             : `+¥${solvedOrder.priceYen}`,
         isGoldPlate || bonusSec > 0 || nextEarnedYen >= course.entryFeeYen
       );
@@ -1005,7 +1005,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     if (!currentOrder) return '';
     const target = currentOrder.primaryTarget;
     if (hintPolicy === 'always' && !manualHintRevealed && progress < 0.65) {
-      return `${target.slice(0, 1)}${'◯'.repeat(Math.max(0, target.length - 1))}（${target.length}文字）`;
+      return `頭「${target.slice(0, 1)}…」全${target.length}文字`;
     }
     return `頭「${target.slice(0, Math.min(2, target.length))}…」全${target.length}字`;
   }, [currentOrder, hintPolicy, manualHintRevealed, progress]);
@@ -1950,10 +1950,10 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                 <div className="px-6 py-3 rounded-2xl bg-[#7F1D1D]/95 text-white border-2 border-[#FCA5A5] shadow-2xl text-center animate-wa-rise">
                   <div className="text-xs text-[#FCA5A5] font-black tracking-wider">
                     {plateResolution.reason === 'wrong'
-                      ? '✖ 不正解！'
+                      ? '不正解！'
                       : plateResolution.reason === 'skip'
-                        ? '⏭ 見送り'
-                        : '⏱ 時間切れ！'}
+                        ? '見送り'
+                        : '時間切れ！'}
                   </div>
                   <div className="font-mincho text-lg sm:text-xl font-black mt-0.5">
                     {plateResolution.answerText}

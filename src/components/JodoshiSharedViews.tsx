@@ -1,4 +1,5 @@
 import React from 'react';
+import { Minus } from 'lucide-react';
 import { JodoshiConjugations, JodoshiEntry, JodoshiMeaningItem } from '../data/jodoshiData';
 
 export interface ConjugationRowDef {
@@ -24,6 +25,19 @@ function toVerticalGlyphText(raw: string): string {
     .replace(/\(/g, '（')
     .replace(/\)/g, '）')
     .trim();
+}
+
+function renderVerticalTextOrNone(text: string, cls: string) {
+  if (!text || text === '◯' || text === '○' || text === '-' || text === 'なし') {
+    return <Minus className="w-3.5 h-3.5 text-[#8C8378] opacity-55 inline-block" aria-label="なし" />;
+  }
+  return (
+    <span
+      className={`wa-vertical-nowrap inline-block font-mincho font-semibold leading-none tracking-normal align-middle ${cls}`}
+    >
+      {text}
+    </span>
+  );
 }
 
 /**
@@ -83,11 +97,7 @@ export const VerticalConjugationCell: React.FC<{
   if (!isSplit) {
     return (
       <div className="w-full text-center py-0.5">
-        <span
-          className={`wa-vertical-nowrap inline-block font-mincho font-semibold leading-none tracking-normal align-middle ${singleTextCls}`}
-        >
-          {rightText}
-        </span>
+        {renderVerticalTextOrNone(rightText, singleTextCls)}
       </div>
     );
   }
@@ -97,11 +107,7 @@ export const VerticalConjugationCell: React.FC<{
       {/* Visual LEFT track: right of '/' OR 〈...〉 */}
       <div className="text-center min-w-[0.9rem]">
         {leftText ? (
-          <span
-            className={`wa-vertical-nowrap inline-block font-mincho font-semibold leading-none tracking-normal align-middle ${splitTextCls}`}
-          >
-            {leftText}
-          </span>
+          renderVerticalTextOrNone(leftText, splitTextCls)
         ) : (
           <span className="invisible select-none text-[10px]" aria-hidden="true">
             あ
@@ -112,11 +118,7 @@ export const VerticalConjugationCell: React.FC<{
       {/* Visual RIGHT track: left of '/' OR main form before 〈...〉 */}
       <div className="text-center min-w-[0.9rem]">
         {rightText ? (
-          <span
-            className={`wa-vertical-nowrap inline-block font-mincho font-semibold leading-none tracking-normal align-middle ${splitTextCls}`}
-          >
-            {rightText}
-          </span>
+          renderVerticalTextOrNone(rightText, splitTextCls)
         ) : (
           <span className="invisible select-none text-[10px]" aria-hidden="true">
             あ
@@ -251,13 +253,21 @@ export const JodoshiMeaningLines: React.FC<{
         >
           <div>
             <span
+              className={`inline-flex items-center justify-center min-w-[1.2rem] h-[1.2rem] px-1 rounded-sm text-xs font-bold mr-1.5 align-baseline ${
+                m.isBold
+                  ? 'bg-[#B83B2A] text-white'
+                  : 'bg-[#8C2A1C] text-white'
+              }`}
+            >
+              {idx + 1}
+            </span>
+            <span
               className={`${titleCls} ${
                 m.isBold
                   ? 'font-extrabold text-[#B83B2A] dark:text-[#FF9E8E]'
                   : 'font-bold text-[#8C2A1C] dark:text-[#F09A8C]'
               }`}
             >
-              {m.number}
               {m.label}
             </span>
             {m.gloss && (

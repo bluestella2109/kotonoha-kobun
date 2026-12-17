@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -729,8 +730,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 <button
                   onClick={() => setSearchQuery('')}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[#6B635B] hover:text-[#1F1B18] cursor-pointer"
+                  aria-label="検索をクリア"
                 >
-                  ✕
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
@@ -1074,7 +1076,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   { id: 'all' as const, label: '全図鑑' },
                   { id: 'discovered' as const, label: '発見済' },
                   { id: 'undiscovered' as const, label: '未発見' },
-                  { id: 'mythic' as const, label: '秘伝★4' },
+                  { id: 'mythic' as const, label: '秘伝（四級）' },
                 ].map(tab => (
                   <button
                     key={tab.id}
@@ -1397,7 +1399,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         #{String(item.id).padStart(3, '0')}
                       </span>
                       <span className={`text-[10px] font-semibold ${isVeiled ? 'text-[#E5B85C]' : 'text-[#8C2A1C]'}`}>
-                        · {rarity.stars === 4 ? '秘伝' : `★${rarity.stars}`} · {element.kanji}
+                        · {rarity.stars === 4 ? '秘伝' : `${rarity.stars}級`} · {element.kanji}
                       </span>
                     </div>
 
@@ -1796,7 +1798,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         isSelected ? 'text-[#B83B2A] font-semibold' : 'hover:text-[#1F1B18]'
                       }`}
                     >
-                      {isSelected ? '✓ 選択中' : '選択して個別学習'}
+                      {isSelected ? '選択中' : '選択して個別学習'}
                     </button>
                     <button
                       type="button"
@@ -1806,7 +1808,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       }}
                       className="text-[#1E3F5A] hover:text-[#B83B2A] transition-colors flex items-center gap-1 font-semibold cursor-pointer"
                     >
-                      <span>ここから10語 →</span>
+                      <span>ここから10語</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -1895,16 +1898,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
         const isBookmarked = bookmarks.has(current.id);
         const memo = personalMemos[current.id];
 
-        return (
+        return createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1614]/70 backdrop-blur-xs"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#1A1614]/70 backdrop-blur-xs"
             onClick={() => setShowFlashDrill(false)}
           >
             <div
               className="w-full max-w-xl rpg-frame rounded-3xl p-5 sm:p-7 space-y-4 animate-tanzaku-unfold relative"
               onClick={e => e.stopPropagation()}
             >
-              <RpgCornerOrnaments />
 
               <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#C6A463]/40 relative z-10">
                 <div className="flex items-center gap-2">
@@ -1931,7 +1933,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           : 'text-[#5C544B]'
                       }`}
                     >
-                      古語→意味
+                      古語から意味
                     </button>
                     <button
                       type="button"
@@ -1945,7 +1947,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           : 'text-[#5C544B]'
                       }`}
                     >
-                      意味→古語
+                      意味から古語
                     </button>
                   </div>
 
@@ -2060,11 +2062,12 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 </div>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
 
-      {/* Word Detail Entry Modal with Prev/Next & Personal Memo */}
+      {/* Word Detail Fullscreen Window with Prev/Next & Personal Memo */}
       {detailWord && (() => {
         const rarity = getWordRarityInfo(detailWord);
         const element = getWordElementInfo(detailWord);
@@ -2077,89 +2080,88 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           ? `記憶段階 Lv.${Math.min(5, memState.hitStreak + 1)}`
           : '初発見・未定着';
 
-        return (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1614]/65 backdrop-blur-xs"
-            onClick={() => setDetailWord(null)}
-          >
-            <div
-              className={`w-full ${
-                detailWord.relatedForms && detailWord.relatedForms.length > 0
-                  ? 'max-w-3xl'
-                  : 'max-w-lg'
-              } rpg-frame rounded-3xl p-5 sm:p-7 space-y-4 animate-tanzaku-unfold max-h-[90dvh] overflow-y-auto relative`}
-              onClick={e => e.stopPropagation()}
-            >
-              <RpgCornerOrnaments />
-
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#C6A463]/40 relative z-10 flex-wrap">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-bold text-[#1F1B18] tabular-nums">
+        return createPortal(
+          <div className="fixed inset-0 z-[100] w-screen h-[100dvh] bg-[#FAF6EE] dark:bg-[#191512] text-[#1F1B18] flex flex-col overflow-hidden animate-wa-page-slide">
+            {/* Fullscreen Window Sticky Header */}
+            <header className="shrink-0 rpg-header-bar px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 sm:gap-3 flex-wrap min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setDetailWord(null)}
+                  className="rpg-btn-wood min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>単語一覧へ</span>
+                </button>
+                <div className="flex items-center gap-2 flex-wrap text-xs">
+                  <span className="font-mono font-bold text-[#1F1B18] tabular-nums">
                     秘録 #{String(detailWord.id).padStart(3, '0')}
                   </span>
-                  <span className="text-xs font-bold text-[#8C2A1C]">
-                    · {rarity.badgeText}
+                  <span className="font-bold text-[#8C2A1C]">{rarity.badgeText}</span>
+                  <span className="font-mincho text-[#6B635B] hidden sm:inline">
+                    {element.label} ｜ {getKobunPart(detailWord.id)?.shortName}
                   </span>
-                  <span className="text-xs font-mincho text-[#6B635B]">
-                    · {element.label} · {getKobunPart(detailWord.id)?.shortName}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1">
-                  {filteredWords.length > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => handleStepDetail(-1)}
-                        className="min-h-[34px] px-2 py-1 rounded-lg hover:bg-[#EFE8D8] text-[#5C544B] text-xs font-medium flex items-center gap-0.5 cursor-pointer"
-                        title="前の単語"
-                      >
-                        <ArrowLeft className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">前</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleStepDetail(1)}
-                        className="min-h-[34px] px-2 py-1 rounded-lg hover:bg-[#EFE8D8] text-[#5C544B] text-xs font-medium flex items-center gap-0.5 cursor-pointer"
-                        title="次の単語"
-                      >
-                        <span className="hidden sm:inline">次</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setDetailWord(null)}
-                    className="min-h-[34px] min-w-[34px] p-1.5 rounded-lg hover:bg-[#EFE8D8] text-[#5C544B] cursor-pointer flex items-center justify-center"
-                    aria-label="閉じる"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
                 </div>
               </div>
 
-              {/* Status Strip */}
-              <div className="grid grid-cols-3 gap-2 text-center relative z-10">
-                <div className="p-2 rounded-xl bg-[#F5F0E6] border border-[#D4CBB8]">
-                  <div className="text-[10px] text-[#6B635B]">習得状態</div>
-                  <div className="font-mincho text-xs font-bold text-[#2F5D46] mt-0.5">{masteryRankLabel}</div>
-                </div>
-                <div className="p-2 rounded-xl bg-[#F5F0E6] border border-[#D4CBB8]">
-                  <div className="text-[10px] text-[#6B635B]">語義数</div>
-                  <div className="font-mono text-xs font-bold text-[#1E3F5A] mt-0.5 tabular-nums">
-                    {(detailWord.meanings?.length || 1)}義
-                  </div>
-                </div>
-                <div className="p-2 rounded-xl bg-[#F5F0E6] border border-[#D4CBB8]">
-                  <div className="text-[10px] text-[#6B635B]">誤答回数</div>
-                  <div className="font-mono text-xs font-bold text-[#8C2A1C] mt-0.5 tabular-nums">
-                    {gameStats.wordMissCounts[detailWord.id] || 0}回
-                  </div>
-                </div>
+              <div className="flex items-center gap-1.5">
+                {filteredWords.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleStepDetail(-1)}
+                      className="rpg-btn-wood min-h-[38px] px-2.5 py-1 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      title="前の単語"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">前の単語</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStepDetail(1)}
+                      className="rpg-btn-wood min-h-[38px] px-2.5 py-1 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      title="次の単語"
+                    >
+                      <span className="hidden sm:inline">次の単語</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDetailWord(null)}
+                  className="min-h-[38px] min-w-[38px] p-1.5 rounded-xl hover:bg-[#EFE8D8] text-[#5C544B] cursor-pointer flex items-center justify-center"
+                  aria-label="閉じる"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
+            </header>
 
-              <div className="relative z-10">
+            {/* Fullscreen Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-5 sm:py-8">
+              <div className="max-w-4xl mx-auto space-y-5 pb-10">
+                {/* Status Strip */}
+                <div className="grid grid-cols-3 gap-2.5 text-center">
+                  <div className="p-3 rounded-2xl bg-[#FCF9F2] border border-[#D4CBB8]">
+                    <div className="text-[11px] text-[#6B635B]">習得状態</div>
+                    <div className="font-mincho text-xs sm:text-sm font-bold text-[#2F5D46] mt-0.5">{masteryRankLabel}</div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-[#FCF9F2] border border-[#D4CBB8]">
+                    <div className="text-[11px] text-[#6B635B]">語義数</div>
+                    <div className="font-mono text-xs sm:text-sm font-bold text-[#1E3F5A] mt-0.5 tabular-nums">
+                      {(detailWord.meanings?.length || 1)}義
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-[#FCF9F2] border border-[#D4CBB8]">
+                    <div className="text-[11px] text-[#6B635B]">誤答回数</div>
+                    <div className="font-mono text-xs sm:text-sm font-bold text-[#8C2A1C] mt-0.5 tabular-nums">
+                      {gameStats.wordMissCounts[detailWord.id] || 0}回
+                    </div>
+                  </div>
+                </div>
+
+              <div className="p-5 sm:p-6 rounded-2xl bg-[#FCF9F2] border border-[#D4CBB8]">
                 <WordWithRelatedDisplay
                   word={detailWord}
                   showMeanings
@@ -2170,7 +2172,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 />
               </div>
 
-              <div className="relative z-10">
+              <div>
                 <WordKnowledgeCard
                   word={detailWord}
                   allWords={words}
@@ -2179,7 +2181,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               </div>
 
               {/* Personal Study Memo Editor */}
-              <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#D4CBB8] space-y-2 relative z-10">
+              <div className="p-4 rounded-2xl bg-[#FCF9F2] border border-[#D4CBB8] space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-[#1F1B18] flex items-center gap-1.5">
                     <StickyNote className="w-3.5 h-3.5 text-[#B46914]" />
@@ -2192,9 +2194,9 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 <textarea
                   value={memoDraft}
                   onChange={e => setMemoDraft(e.target.value)}
-                  rows={2}
+                  rows={3}
                   placeholder="覚え方や例文のメモを残せます..."
-                  className="w-full rounded-lg bg-[#FCF9F2] border border-[#CFC5B0] px-2.5 py-1.5 text-xs text-[#1F1B18] placeholder-[#8C8378] focus:outline-none focus:border-[#1E3F5A] resize-y"
+                  className="w-full rounded-xl bg-[#FAF6EE] border border-[#CFC5B0] px-3 py-2 text-xs sm:text-sm text-[#1F1B18] placeholder-[#8C8378] focus:outline-none focus:border-[#1E3F5A] resize-y"
                 />
                 <div className="flex items-center justify-end gap-2">
                   {memoDraft && (
@@ -2215,21 +2217,20 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   <button
                     type="button"
                     onClick={handleSaveMemo}
-                    className="px-3 py-1 rounded-lg bg-[#1E3F5A] hover:bg-[#163046] text-[#FCF9F2] text-[11px] font-bold cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-lg bg-[#1E3F5A] hover:bg-[#163046] text-[#FCF9F2] text-xs font-bold cursor-pointer"
                   >
                     メモを保存
                   </button>
                 </div>
               </div>
 
-              <RpgCrestDivider />
-
-              <div className="flex flex-wrap items-center justify-between gap-2 relative z-10">
+              {/* Footer Actions */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#D4CBB8]">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleToggleBookmark(detailWord.id)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                    className={`min-h-[40px] px-3.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
                       isBookmarked
                         ? 'bg-[#FEF3C7] border-[#D97706] text-[#92400E]'
                         : 'rpg-btn-wood text-[#5C544B]'
@@ -2241,7 +2242,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => handleToggleMastered(detailWord.id)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                    className={`min-h-[40px] px-3.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
                       isMastered
                         ? 'bg-[#2F5D46] border-[#1D402E] text-[#FCF9F2]'
                         : 'rpg-btn-wood text-[#5C544B]'
@@ -2259,14 +2260,16 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     setDetailWord(null);
                     onStartWithRange(id, Math.max(id, Math.min(maxWordId, id + 9)));
                   }}
-                  className="min-h-[36px] px-4 py-1.5 rounded-xl rpg-btn-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[40px] px-5 py-1.5 rounded-xl rpg-btn-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5 fill-current" />
                   <span>ここから10語稽古</span>
                 </button>
               </div>
+              </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
     </div>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   BookOpen,
@@ -578,8 +579,8 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
   return (
     <div className="min-h-screen washi-canvas text-[#1F1B18] flex flex-col select-none relative z-10 pb-20 md:pb-4">
       {/* Fullscreen Chart Overlay (matching JodoshiScreen) */}
-      {isChartFullscreen && (
-        <div className="fixed inset-0 z-50 h-[100dvh] w-screen bg-[#FCF9F2] dark:bg-[#1A1614] flex flex-col overflow-hidden">
+      {isChartFullscreen && createPortal(
+        <div className="fixed inset-0 z-[100] h-[100dvh] w-screen bg-[#FCF9F2] dark:bg-[#1A1614] flex flex-col overflow-hidden">
           <div className="shrink-0 px-2.5 sm:px-4 py-1.5 border-b border-[#D4CBB8] bg-[#FCF9F2]/95 dark:bg-[#221D1A]/95 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1 flex-wrap text-[11px]">
               <button
@@ -654,7 +655,8 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
           <div className="flex-1 min-h-0 flex flex-col p-1.5 sm:p-2 overflow-hidden">
             {activeTab === 'patterns' ? renderPatternsTable(true) : renderOkijiTable(true)}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Top Sticky Header (matching JodoshiScreen) */}
@@ -772,8 +774,8 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
 
           <div className="text-[11px] text-[#5C544B] font-mono tabular-nums">
             {activeTab === 'patterns'
-              ? `表示 ${filteredPatterns.length}/${patterns.length}句法 ｜ ← 右から左へ読み進みます`
-              : `全${okijiList.length}種 ｜ ← 右から左へ・タップで詳細`}
+              ? `表示 ${filteredPatterns.length}/${patterns.length}句法 ｜ 右から左へ読み進みます`
+              : `全${okijiList.length}種 ｜ 右から左へ・タップで詳細`}
           </div>
         </div>
       </header>
@@ -880,9 +882,9 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
       </main>
 
       {/* Detail Modal for Kanbun Pattern */}
-      {selectedPattern && (
+      {selectedPattern && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1614]/65 backdrop-blur-xs"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#1A1614]/65 backdrop-blur-xs"
           onClick={() => setSelectedPattern(null)}
         >
           <div
@@ -957,13 +959,14 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Detail Modal for Okiji */}
-      {selectedOkiji && (
+      {selectedOkiji && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1A1614]/65 backdrop-blur-xs"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#1A1614]/65 backdrop-blur-xs"
           onClick={() => setSelectedOkiji(null)}
         >
           <div
@@ -1015,7 +1018,8 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

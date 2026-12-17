@@ -80,7 +80,7 @@ export function classifyWordMastery(
     reasonLabel = `誤答 ${missCount}回`;
   } else if (isBookmarked && !isMastered) {
     status = 'review';
-    reasonLabel = '苦手印★';
+    reasonLabel = '要復習マーク';
   } else if (isOverdue) {
     status = missCount > 0 ? 'weak' : 'review';
     reasonLabel = missCount > 0 ? `期日到来・誤答${missCount}回` : '忘却曲線 要復習';

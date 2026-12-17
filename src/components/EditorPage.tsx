@@ -531,7 +531,7 @@ export const EditorPage: React.FC<EditorPageProps> = ({
     e.preventDefault();
     const cleanedMeanings = formMeanings.filter(m => m.text.trim().length > 0);
     if (!formWord.trim() || cleanedMeanings.length === 0) {
-      setFormError('「① 単語」と「⑤ 意味（1つ以上）」は必須です。');
+      setFormError('「単語」と「意味（1つ以上）」は必須です。');
       return;
     }
 
@@ -1010,10 +1010,10 @@ export const EditorPage: React.FC<EditorPageProps> = ({
         {/* Clean 4-Tab Switcher */}
         <div className="max-w-7xl mx-auto mt-2.5 flex items-center gap-1.5 overflow-x-auto">
           {[
-            { id: 'words', label: '① 単語の追加・編集', icon: BookOpen },
-            { id: 'jodoshi', label: '② 助動詞の追加・編集', icon: TableProperties },
-            { id: 'gas_sync', label: '③ GAS自動同期・ロゴ', icon: FileSpreadsheet },
-            { id: 'system', label: '④ システム・点検', icon: Sliders },
+            { id: 'words', label: '1. 単語の追加・編集', icon: BookOpen },
+            { id: 'jodoshi', label: '2. 助動詞の追加・編集', icon: TableProperties },
+            { id: 'gas_sync', label: '3. GAS自動同期・ロゴ', icon: FileSpreadsheet },
+            { id: 'system', label: '4. システム・点検', icon: Sliders },
           ].map(tab => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -1210,7 +1210,7 @@ export const EditorPage: React.FC<EditorPageProps> = ({
                   </div>
 
                   <div className="sm:col-span-5 space-y-1">
-                    <label className="text-xs font-bold text-[#5C544B] block">① 単語（必須）</label>
+                    <label className="text-xs font-bold text-[#5C544B] block">単語（必須）</label>
                     <input
                       type="text"
                       value={formWord}
@@ -1221,7 +1221,7 @@ export const EditorPage: React.FC<EditorPageProps> = ({
                   </div>
 
                   <div className="sm:col-span-4 space-y-1">
-                    <label className="text-xs font-bold text-[#5C544B] block">② 漢字等</label>
+                    <label className="text-xs font-bold text-[#5C544B] block">漢字等</label>
                     <input
                       type="text"
                       value={formKanji}
@@ -1232,10 +1232,10 @@ export const EditorPage: React.FC<EditorPageProps> = ({
                   </div>
                 </div>
 
-                {/* ③ 品詞・④ 活用の種類 (Button Wizard) */}
+                {/* 品詞・活用の種類 (Button Wizard) */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-[#5C544B] block">
-                    ③ 品詞・④ 活用の種類（ボタン選択）
+                    品詞・活用の種類（ボタン選択）
                   </label>
                   <PosConjugationWizard
                     partOfSpeech={formPos}
@@ -1247,17 +1247,17 @@ export const EditorPage: React.FC<EditorPageProps> = ({
                   />
                 </div>
 
-                {/* ⑤ 意味（丸付き番号・太字チェック） */}
+                {/* 意味（太字チェック可） */}
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-[#5C544B] block">
-                    ⑤ 意味（丸付き番号・番号ごとに太字チェック可）
+                    意味（番号別入力・太字チェック可）
                   </label>
                   <MeaningListEditor meanings={formMeanings} onChange={setFormMeanings} />
                 </div>
 
-                {/* ⑥ 備考・補足 */}
+                {/* 備考・補足 */}
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-[#5C544B] block">⑥ 備考・補足</label>
+                  <label className="text-xs font-bold text-[#5C544B] block">備考・補足</label>
                   <input
                     type="text"
                     value={formNotes}
@@ -1525,7 +1525,7 @@ export const EditorPage: React.FC<EditorPageProps> = ({
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="text-xs font-bold text-[#5C544B]">
-                      活用表（未然形→命令形）
+                      活用表（未然形から命令形）
                     </label>
                     <span className="text-[11px] text-[#6B635B]">
                       「/」で左右分割（例: ざら/(ず)）、〈〉で左列別形（例: む〈ん〉）
@@ -2106,15 +2106,15 @@ export const EditorPage: React.FC<EditorPageProps> = ({
                   className="text-xs font-bold text-[#1E3F5A] hover:underline flex items-center gap-1.5 cursor-pointer"
                 >
                   <Code2 className="w-4 h-4" />
-                  <span>{showGasTemplate ? '▲ GAS設定手順とコードを閉じる' : '▼ 初めての方：スプレッドシートへのGAS設定手順とコードを表示'}</span>
+                  <span>{showGasTemplate ? 'GAS設定手順とコードを閉じる' : '初めての方：スプレッドシートへのGAS設定手順とコードを表示'}</span>
                 </button>
 
                 {showGasTemplate && (
                   <div className="mt-3 p-4 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] space-y-3 text-xs text-[#2F2824]">
                     <ol className="list-decimal list-inside space-y-1 leading-relaxed">
-                      <li>対象のスプレッドシートを開き、上部メニューの <strong>「拡張機能」→「Apps Script」</strong> を開きます。</li>
+                      <li>対象のスプレッドシートを開き、上部メニューの <strong>「拡張機能」から「Apps Script」</strong> を開きます。</li>
                       <li>下の「コードをコピー」を押して、エディタ内の既存コードをすべて消して貼り付けます（保存 Ctrl+S）。</li>
-                      <li>右上の <strong>「デプロイ」→「新しいデプロイ」</strong> から種類「ウェブアプリ」を選択します。</li>
+                      <li>右上の <strong>「デプロイ」から「新しいデプロイ」</strong> から種類「ウェブアプリ」を選択します。</li>
                       <li>次のユーザーとして実行：<strong>「自分」</strong>、アクセスできるユーザー：<strong>「全員」</strong> にし、発行されたURLを上の欄に貼り付けて保存します。</li>
                     </ol>
                     <div className="flex justify-end">

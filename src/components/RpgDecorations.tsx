@@ -14,7 +14,7 @@ export const RpgCornerOrnaments: React.FC<{
       aria-hidden="true"
     >
       <path d="M2 14 V4 Q2 2 4 2 H14" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <circle cx="5.5" cy="5.5" r="1.4" fill="currentColor" />
+      <path d="M5 10 V5 H10" fill="none" stroke="currentColor" strokeWidth="1.2" />
     </svg>
     <svg
       viewBox="0 0 24 24"
@@ -22,7 +22,7 @@ export const RpgCornerOrnaments: React.FC<{
       aria-hidden="true"
     >
       <path d="M10 2 H20 Q22 2 22 4 V14" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <circle cx="18.5" cy="5.5" r="1.4" fill="currentColor" />
+      <path d="M14 5 H19 V10" fill="none" stroke="currentColor" strokeWidth="1.2" />
     </svg>
     <svg
       viewBox="0 0 24 24"
@@ -30,7 +30,7 @@ export const RpgCornerOrnaments: React.FC<{
       aria-hidden="true"
     >
       <path d="M2 10 V20 Q2 22 4 22 H14" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <circle cx="5.5" cy="18.5" r="1.4" fill="currentColor" />
+      <path d="M5 14 V19 H10" fill="none" stroke="currentColor" strokeWidth="1.2" />
     </svg>
     <svg
       viewBox="0 0 24 24"
@@ -38,13 +38,13 @@ export const RpgCornerOrnaments: React.FC<{
       aria-hidden="true"
     >
       <path d="M10 22 H20 Q22 22 22 20 V10" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <circle cx="18.5" cy="18.5" r="1.4" fill="currentColor" />
+      <path d="M14 19 H19 V14" fill="none" stroke="currentColor" strokeWidth="1.2" />
     </svg>
   </>
 );
 
 /**
- * 金箔と菱紋によるRPG見出し装飾ライン
+ * 金箔と和風ラインによるRPG見出し装飾ライン
  */
 export const RpgCrestDivider: React.FC<{
   label?: string;
@@ -53,13 +53,11 @@ export const RpgCrestDivider: React.FC<{
   <div className={`flex items-center gap-2.5 ${className}`} aria-hidden={!label}>
     <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#C6A463]/70 to-[#C6A463]" />
     <div className="flex items-center gap-1.5 shrink-0">
-      <span className="w-1.5 h-1.5 rotate-45 bg-[#C6A463] inline-block" />
       {label && (
         <span className="font-mincho text-[11px] font-bold tracking-[0.22em] text-[#8C2A1C] dark:text-[#E5B85C]">
           {label}
         </span>
       )}
-      <span className="w-1.5 h-1.5 rotate-45 bg-[#C6A463] inline-block" />
     </div>
     <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent via-[#C6A463]/70 to-[#C6A463]" />
   </div>

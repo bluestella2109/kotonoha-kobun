@@ -489,7 +489,7 @@ export const TypingDojoMode: React.FC<TypingDojoModeProps> = ({
                 onClick={handleNext}
                 className="w-full min-h-[46px] rounded-xl bg-[#1F1B18] hover:bg-[#332C27] text-[#FCF9F2] text-sm font-bold cursor-pointer"
               >
-                {index + 1 >= deck.length ? '結果を見る →' : '次の問題へ →'}
+                {index + 1 >= deck.length ? '結果を見る' : '次の問題へ'}
               </button>
             </div>
           )}
