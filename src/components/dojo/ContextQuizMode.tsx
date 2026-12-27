@@ -4,7 +4,6 @@ import {
   CheckCircle,
   XCircle,
   Trophy,
-  Flame,
   RotateCcw,
   BookOpen,
 } from 'lucide-react';
@@ -23,12 +22,14 @@ import { buildContextQuizDeck, getWordKnowledge } from '../../utils/wordKnowledg
 import { PartOfSpeechBadge } from '../PartOfSpeechBadge';
 import { WordWithRelatedDisplay } from '../WordWithRelatedDisplay';
 import { StampCelebrationOverlay, StampCelebrationData } from '../StampCelebrationOverlay';
+import { QuizStageFrame } from './QuizStageFrame';
 
 interface ContextQuizModeProps {
   words: WordItem[];
   allWords: WordItem[];
   settings: TimerSettings;
   onExitToHome: () => void;
+  onBackToSelect?: () => void;
 }
 
 export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
@@ -36,6 +37,7 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
   allWords,
   settings,
   onExitToHome,
+  onBackToSelect,
 }) => {
   const [deckSeed, setDeckSeed] = useState(1);
   const [index, setIndex] = useState(0);
@@ -67,7 +69,7 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
     return (
       <>
         <span>{excerpt.slice(0, idx)}</span>
-        <mark className="px-1.5 py-0.5 rounded bg-[#B83B2A]/18 dark:bg-[#F06D52]/25 text-[#8C2A1C] dark:text-[#F7A394] font-bold underline decoration-[#B83B2A] decoration-2 underline-offset-4">
+        <mark className="px-1.5 py-0.5 rounded bg-[var(--wa-season-soft)] dark:bg-[#4A252B] text-[var(--wa-season-accent-deep)] dark:text-[#F6B4BC] font-bold underline decoration-[var(--wa-season-accent)] decoration-2 underline-offset-4">
           {targetForm}
         </mark>
         <span>{excerpt.slice(idx + targetForm.length)}</span>
@@ -92,14 +94,14 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
         playHyoshigiSound(settings.soundVolume, 2);
         triggerWaCutin({
           sealText: nextCombo >= 6 ? '名読' : '見事',
-          title: `${nextCombo}連続 文脈読破！`,
-          subtitle: '古文の情景が鮮やかに浮かぶ',
-          tone: nextCombo >= 6 ? 'gold' : 'indigo',
+          title: `${nextCombo}連続 文脈正解！`,
+          subtitle: '古文の流れから意味をしっかり掴めています',
+          tone: nextCombo >= 6 ? 'gold' : 'crimson',
         });
         setStamp({
           id: Date.now(),
           sealText: nextCombo >= 6 ? '名読' : '見事',
-          label: `${nextCombo}連続 文脈読破！`,
+          label: `${nextCombo}連続 文脈正解！`,
           tone: nextCombo >= 6 ? 'gold' : 'crimson',
         });
       }
@@ -128,8 +130,8 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
         playDojoFanfareSound(settings.soundVolume);
         setStamp({
           id: Date.now(),
-          sealText: '文豪',
-          label: '文脈読解 修了！',
+          sealText: '修了',
+          label: '文脈クイズ 完了！',
           subLabel: `${correctCount}/${deck.length} 問正解`,
           tone: 'gold',
         });
@@ -154,13 +156,15 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
 
   if (deck.length === 0) {
     return (
-      <div className="w-full max-w-md wa-card rounded-2xl p-7 text-center space-y-4 animate-tanzaku-unfold">
-        <ScrollText className="w-10 h-10 text-[#9E9382] mx-auto" />
-        <h2 className="font-mincho text-lg font-bold">文脈クイズを作成できる単語がありません</h2>
+      <div className="w-full max-w-md wa-deck-card rounded-2xl p-7 text-center space-y-4 animate-tanzaku-unfold">
+        <ScrollText className="w-10 h-10 text-[var(--wa-ink-muted)] mx-auto" />
+        <h2 className="font-mincho text-lg font-bold text-[var(--wa-ink)]">
+          文脈クイズを作成できる単語がありません
+        </h2>
         <button
           type="button"
           onClick={onExitToHome}
-          className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#B83B2A] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+          className="wa-tactile-cta wa-tactile-cta--enji min-h-[46px] px-6 py-2.5 text-xs cursor-pointer"
         >
           ホームへ戻る
         </button>
@@ -171,28 +175,28 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
   if (finished) {
     const rate = Math.round((correctCount / Math.max(1, deck.length)) * 100);
     return (
-      <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-tanzaku-unfold">
+      <div className="w-full max-w-md wa-deck-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-tanzaku-unfold">
         <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#6B3FA0] text-[#FCF9F2] shadow-md">
+        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--wa-season-accent)] text-[#FDFBF6] shadow-sm">
           <Trophy className="w-8 h-8" />
         </div>
         <div>
-          <h2 className="font-mincho text-2xl font-bold">古文一節・文脈クイズ 完了</h2>
-          <p className="text-xs text-[#5C544B] mt-1">
+          <h2 className="font-mincho text-2xl font-bold text-[var(--wa-ink)]">文脈クイズ 完了</h2>
+          <p className="text-xs text-[var(--wa-ink-muted)] mt-1">
             正答率 {rate}% ・ 最高 {bestCombo} 連勝
           </p>
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-xs">
-          <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-            <div className="text-[#6B635B]">正解数</div>
-            <div className="font-mono text-2xl font-bold text-[#2F5D46] tabular-nums">
+          <div className="p-3.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+            <div className="text-[var(--wa-ink-muted)]">正解数</div>
+            <div className="font-mono text-2xl font-bold text-[var(--wa-success)] tabular-nums mt-0.5">
               {correctCount} / {deck.length}
             </div>
           </div>
-          <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-            <div className="text-[#6B635B]">最高連勝</div>
-            <div className="font-mono text-2xl font-bold text-[#B83B2A] tabular-nums">
+          <div className="p-3.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+            <div className="text-[var(--wa-ink-muted)]">最高連勝</div>
+            <div className="font-mono text-2xl font-bold text-[var(--wa-season-accent)] tabular-nums mt-0.5">
               {bestCombo} 連勝
             </div>
           </div>
@@ -202,7 +206,7 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
           <button
             type="button"
             onClick={restart}
-            className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            className="flex-1 wa-tactile-choice min-h-[46px] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>もう一度</span>
@@ -210,7 +214,7 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
           <button
             type="button"
             onClick={onExitToHome}
-            className="flex-1 min-h-[44px] rounded-xl bg-[#B83B2A] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+            className="flex-1 wa-tactile-cta wa-tactile-cta--enji min-h-[46px] text-xs cursor-pointer"
           >
             ホームへ
           </button>
@@ -219,135 +223,166 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
     );
   }
 
+  const isAnswered = pickedIdx !== null;
+  const isPickedCorrect = isAnswered && currentQ?.choices[pickedIdx]?.isCorrect;
+  const progressPct = ((index + (isAnswered ? 1 : 0)) / Math.max(1, deck.length)) * 100;
+
   return (
-    <div className="w-full max-w-xl space-y-4 animate-tanzaku-unfold my-auto">
+    <>
       <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
-
-      <div className="flex items-center justify-between text-xs px-1">
-        <span className="font-mincho font-bold text-[#6B3FA0] dark:text-[#C5A3F0] flex items-center gap-1.5">
-          <ScrollText className="w-4 h-4" />
-          <span>一節の文脈から意味を選ぶ</span>
-        </span>
-        <div className="flex items-center gap-2 font-mono">
-          <span className="px-2.5 py-1 rounded-lg bg-[#FCF9F2] border border-[#DDD4C0]">
-            {index + 1} / {deck.length}
-          </span>
-          {combo >= 2 && (
-            <span className="px-2.5 py-1 rounded-lg bg-[#B83B2A] text-[#FCF9F2] font-bold flex items-center gap-1">
-              <Flame className="w-3.5 h-3.5" />
-              <span>{combo}連勝</span>
-            </span>
-          )}
-        </div>
-      </div>
-
       {currentQ && (
-        <div className="wa-card rounded-2xl p-5 sm:p-7 space-y-4">
-          <div className="flex items-center justify-between gap-2 text-xs text-[#6B635B]">
-            <span className="font-mincho font-bold">【{currentQ.source}】</span>
-            <div className="flex items-center gap-1.5">
-              <span className="font-mono">No.{currentQ.target.id}</span>
-              {currentQ.target.partOfSpeech && (
-                <PartOfSpeechBadge partOfSpeech={currentQ.target.partOfSpeech} size="sm" />
+        <QuizStageFrame
+          progressPct={progressPct}
+          combo={combo}
+          rightMeta={`${index + 1} / ${deck.length}`}
+          onClose={onBackToSelect || onExitToHome}
+          promptBadge={
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--wa-season-accent)]">
+              <ScrollText className="w-3.5 h-3.5" />
+              <span>文脈クイズ ・ {currentQ.source}</span>
+            </div>
+          }
+          promptTitle={`「${currentQ.targetForm}」の文脈に合う意味を選んでください`}
+          footer={
+            isAnswered ? (
+              <div
+                className={`rounded-2xl border p-4 space-y-3 animate-tanzaku-unfold ${
+                  isPickedCorrect
+                    ? 'bg-[var(--wa-success-bg)] border-[var(--wa-success-border)]'
+                    : 'bg-[var(--wa-danger-bg)] border-[var(--wa-danger-border)]'
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  {isPickedCorrect ? (
+                    <CheckCircle className="w-5 h-5 text-[var(--wa-success)] shrink-0 mt-0.5" />
+                  ) : (
+                    <XCircle className="w-5 h-5 text-[var(--wa-danger)] shrink-0 mt-0.5" />
+                  )}
+                  <div className="flex-1 min-w-0 space-y-1 text-xs">
+                    <div
+                      className={`font-mincho font-bold text-sm ${
+                        isPickedCorrect
+                          ? 'text-[var(--wa-success)]'
+                          : 'text-[var(--wa-danger)]'
+                      }`}
+                    >
+                      {isPickedCorrect ? '正解です！' : '正解を確認しましょう'}
+                    </div>
+                    {currentQ.fullTranslation && (
+                      <p className="text-[var(--wa-ink)] leading-relaxed">
+                        <span className="font-bold">現代語訳：</span>
+                        {currentQ.fullTranslation}
+                      </p>
+                    )}
+                    {currentKnowledge?.mnemonic && (
+                      <p className="text-[var(--wa-ink-muted)] leading-relaxed">
+                        <span className="font-bold">覚え方：</span>
+                        {currentKnowledge.mnemonic}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className={`w-full min-h-[48px] wa-tactile-cta text-sm cursor-pointer ${
+                    isPickedCorrect ? 'wa-tactile-cta--green' : 'wa-tactile-cta--enji'
+                  }`}
+                >
+                  {index + 1 >= deck.length ? '結果を見る' : '次の一節へ'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="w-full min-h-[48px] wa-tactile-cta wa-tactile-cta--disabled text-sm"
+              >
+                選択肢をタップして回答
+              </button>
+            )
+          }
+        >
+          {/* Stacked Card Prompt */}
+          <div className="wa-deck-stack">
+            <div
+              key={`${currentQ.target.id}-${index}`}
+              className={`wa-deck-card p-5 sm:p-6 space-y-3.5 ${
+                isAnswered
+                  ? isPickedCorrect
+                    ? 'wa-deck-card--correct'
+                    : 'wa-deck-card--wrong'
+                  : 'wa-deck-card--enter'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--wa-ink-muted)]">
+                <span className="inline-flex items-center gap-1 font-medium">
+                  <BookOpen className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
+                  <span>{currentQ.source}</span>
+                </span>
+                <div className="flex items-center gap-1.5 font-mono">
+                  <span>No.{currentQ.target.id}</span>
+                  {currentQ.target.partOfSpeech && (
+                    <PartOfSpeechBadge partOfSpeech={currentQ.target.partOfSpeech} size="sm" />
+                  )}
+                </div>
+              </div>
+
+              <div className="p-4 sm:p-5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border-subtle)]">
+                <p className="font-mincho text-base sm:text-lg leading-loose text-[var(--wa-ink)]">
+                  {renderHighlightedExcerpt(currentQ.excerpt, currentQ.targetForm)}
+                </p>
+              </div>
+
+              {currentQ.target.relatedForms && currentQ.target.relatedForms.length > 0 && (
+                <div className="p-3 rounded-xl bg-[var(--wa-surface-alt)]/70 border border-[var(--wa-border-subtle)]">
+                  <WordWithRelatedDisplay
+                    word={currentQ.target}
+                    showMeanings={isAnswered}
+                    includeMeaningArea={isAnswered}
+                    showNotes={false}
+                    size="sm"
+                    compactMeaning
+                    centered
+                  />
+                </div>
               )}
             </div>
           </div>
 
-          {/* Classical Scroll Excerpt */}
-          <div className="p-4 sm:p-5 rounded-xl bg-[#F5F0E6] dark:bg-[#25201C] border border-[#D4CBB8] dark:border-[#3E362E]">
-            <p className="font-mincho text-base sm:text-lg leading-loose text-[#1F1B18] dark:text-[#F4EFE6]">
-              {renderHighlightedExcerpt(currentQ.excerpt, currentQ.targetForm)}
-            </p>
-          </div>
-
-          {currentQ.target.relatedForms && currentQ.target.relatedForms.length > 0 && (
-            <div className="p-3 rounded-xl bg-[#FCF9F2] border border-[#DDD4C0]">
-              <WordWithRelatedDisplay
-                word={currentQ.target}
-                showMeanings={pickedIdx !== null}
-                includeMeaningArea={pickedIdx !== null}
-                showNotes={false}
-                size="sm"
-                compactMeaning
-                centered
-              />
-            </div>
-          )}
-
-          <div className="text-xs font-semibold text-[#564E45] dark:text-[#C6BCAD] flex items-center gap-1.5">
-            <BookOpen className="w-3.5 h-3.5 text-[#B32E3C]" />
-            <span>傍線・強調語「{currentQ.targetForm}」の文脈に合う意味はどれか？</span>
-          </div>
-
+          {/* Full-width Tactile Choice Rows */}
           <div className="space-y-2.5">
             {currentQ.choices.map((choice, cIdx) => {
-              const revealed = pickedIdx !== null;
               const isPicked = pickedIdx === cIdx;
-              let cls =
-                'bg-[#FCF9F2] dark:bg-[#1E1A17] border-[#DDD4C0] dark:border-[#3E362E] hover:border-[#B32E3C] text-[#1F1B18] dark:text-[#F4EFE6]';
-              if (revealed) {
-                if (choice.isCorrect) {
-                  cls = 'wa-semantic-success wa-correct-pop font-bold';
-                } else if (isPicked) {
-                  cls = 'wa-semantic-danger wa-wrong-shake';
-                } else {
-                  cls = 'bg-[#F5F0E6] dark:bg-[#25201C] border-[#E5DEC9] dark:border-[#352E27] opacity-55';
-                }
+              let stateClass = '';
+              if (isAnswered) {
+                if (choice.isCorrect) stateClass = 'wa-tactile-choice--correct font-bold';
+                else if (isPicked) stateClass = 'wa-tactile-choice--wrong';
+                else stateClass = 'wa-tactile-choice--dim';
               }
 
               return (
                 <button
                   key={`${choice.text}-${cIdx}`}
                   type="button"
-                  disabled={revealed}
+                  disabled={isAnswered}
                   onClick={() => handleSelect(cIdx)}
-                  className={`w-full min-h-[50px] px-4 py-3 rounded-xl border text-left text-xs sm:text-sm flex items-center justify-between gap-2 transition-all cursor-pointer ${cls}`}
+                  className={`w-full min-h-[54px] px-4 py-3 wa-tactile-choice text-left text-xs sm:text-sm flex items-center justify-between gap-2 cursor-pointer disabled:cursor-default ${stateClass}`}
                 >
-                  <span>
-                    <span className="font-mono text-[10px] opacity-65 mr-2">{cIdx + 1}.</span>
-                    <span>{choice.text}</span>
-                  </span>
-                  {revealed && choice.isCorrect && (
-                    <CheckCircle className="w-4 h-4 shrink-0 text-[#2F5D46]" />
+                  <span className="leading-snug">{choice.text}</span>
+                  {isAnswered && choice.isCorrect && (
+                    <CheckCircle className="w-4 h-4 shrink-0 text-[var(--wa-success)]" />
                   )}
-                  {revealed && !choice.isCorrect && isPicked && (
-                    <XCircle className="w-4 h-4 shrink-0 text-[#B83B2A]" />
+                  {isAnswered && !choice.isCorrect && isPicked && (
+                    <XCircle className="w-4 h-4 shrink-0 text-[var(--wa-danger)]" />
                   )}
                 </button>
               );
             })}
           </div>
-
-          {pickedIdx !== null && (
-            <div className="space-y-3 pt-2 animate-tanzaku-unfold">
-              {(currentQ.fullTranslation || currentKnowledge?.mnemonic) && (
-                <div className="p-3.5 rounded-xl bg-[#FEF8EC] border border-[#E5DEC9] text-xs space-y-1.5">
-                  {currentQ.fullTranslation && (
-                    <p className="text-[#3F3831] leading-relaxed">
-                      <span className="font-bold text-[#92400E]">現代語訳：</span>
-                      {currentQ.fullTranslation}
-                    </p>
-                  )}
-                  {currentKnowledge?.mnemonic && (
-                    <p className="text-[#6B4A12] dark:text-[#EBB862]">
-                      <span className="font-bold">覚え方：</span>
-                      {currentKnowledge.mnemonic}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={handleNext}
-                className="w-full min-h-[46px] rounded-xl bg-[#1F1B18] hover:bg-[#332C27] text-[#FCF9F2] text-sm font-bold cursor-pointer"
-              >
-                {index + 1 >= deck.length ? '結果を見る' : '次の一節へ'}
-              </button>
-            </div>
-          )}
-        </div>
+        </QuizStageFrame>
       )}
-    </div>
+    </>
   );
 };

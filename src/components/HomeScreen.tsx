@@ -112,6 +112,7 @@ interface HomeScreenProps {
   isSyncingSheet?: boolean;
   hasCustomSheetUrl?: boolean;
   onSyncSheet?: () => void;
+  onToggleMenu?: () => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -142,6 +143,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   isSyncingSheet,
   hasCustomSheetUrl,
   onSyncSheet,
+  onToggleMenu,
 }) => {
   const { theme, seasonMeta, activeTimeMood, timeMoodMeta, isDark, setSeason } = useAppTheme();
   const [logoSrc, setLogoSrc] = useState<string>(() => getSiteLogoSrc());
@@ -330,7 +332,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
             <button
               type="button"
-              onClick={() => setIsMenuOpen(true)}
+              onClick={() => {
+                if (onToggleMenu) onToggleMenu();
+                else setIsMenuOpen(true);
+              }}
               className="rpg-btn-wood min-h-[42px] min-w-[42px] px-2.5 sm:px-3 py-1.5 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               aria-label="メニューを開く"
               title="学習メニュー"
@@ -342,12 +347,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </header>
 
-      {/* Slide-Over Hamburger Menu Drawer (Cream & Soft Enji) */}
-      {isMenuOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-[#1B1515]/55 backdrop-blur-xs animate-wa-backdrop-fade">
-          <div className="flex-1" onClick={closeMenuDrawer} aria-hidden="true" />
+      {/* Slide-Over Hamburger Menu Drawer (Cream & Soft Enji) — fallback if onToggleMenu is unused */}
+      {isMenuOpen && !onToggleMenu && (
+        <div className="fixed inset-0 z-50 flex justify-start bg-[#1B1515]/55 backdrop-blur-xs animate-wa-backdrop-fade">
           <nav
-            className="w-80 max-w-[88vw] h-full bg-[var(--wa-surface)] border-l border-[var(--wa-border)] shadow-2xl flex flex-col justify-between p-5 animate-wa-drawer-slide overflow-y-auto"
+            className="w-80 max-w-[88vw] h-full bg-[var(--wa-surface)] border-r border-[var(--wa-border)] shadow-2xl flex flex-col justify-between p-5 animate-wa-drawer-slide overflow-y-auto"
             aria-label="メインメニュー"
           >
             <div className="space-y-4">
@@ -571,6 +575,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <span>{totalWords}語収録</span>
             </div>
           </nav>
+          <div className="flex-1" onClick={closeMenuDrawer} aria-hidden="true" />
         </div>
       )}
 
@@ -657,7 +662,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           aria-label="ことのは時計のご案内"
           className="w-full border-b border-[var(--wa-border)] bg-[var(--wa-surface)] animate-wa-rise relative overflow-hidden"
         >
-          <div className="max-w-7xl mx-auto grid grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:grid-cols-[76px_minmax(0,1.14fr)_minmax(0,0.88fr)_84px] min-h-[400px] sm:min-h-[490px] lg:min-h-[560px] relative">
+          <div className="max-w-7xl mx-auto grid grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] lg:grid-cols-[64px_minmax(0,1.18fr)_minmax(0,0.82fr)] min-h-[400px] sm:min-h-[490px] lg:min-h-[560px] relative">
             {/* Desktop Left Slender Margin & Scroll Cue */}
             <div className="hidden lg:flex flex-col items-center justify-end pb-10 border-r border-[var(--wa-border-subtle)] select-none">
               <button
@@ -685,6 +690,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   className="absolute -inset-y-12 inset-x-0 will-change-transform"
                   style={{
                     transform: `translate3d(0, ${heroParallaxY.toFixed(2)}px, 0) scale(1.12)`,
+                    WebkitTransform: `translate3d(0, ${heroParallaxY.toFixed(2)}px, 0) scale(1.12)`,
                   }}
                 >
                   {!heroImgError ? (
@@ -722,6 +728,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 className="pointer-events-none select-none absolute inset-y-0 left-1 sm:left-3 lg:-left-2 flex items-center will-change-transform"
                 style={{
                   transform: `translate3d(0, ${kineticShiftY.toFixed(2)}px, 0)`,
+                  WebkitTransform: `translate3d(0, ${kineticShiftY.toFixed(2)}px, 0)`,
                 }}
                 aria-hidden="true"
               >
@@ -843,40 +850,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   className="lg:hidden text-[10px] font-num tracking-wider text-[#9E4B54] dark:text-[#D79199] underline underline-offset-4 cursor-pointer whitespace-nowrap"
                 >
                   一覧へ
-                </button>
-              </div>
-            </div>
-
-            {/* Desktop Right Vertical Navigation Rail (IMG_0139 参考) */}
-            <div className="hidden lg:flex flex-col items-center justify-between py-9 border-l border-[var(--wa-border-subtle)] bg-[var(--wa-surface)]">
-              <div className="flex flex-col items-center gap-2">
-                <SiteLogo className="w-9 h-9" />
-                <span className="writing-vertical font-mincho text-[11px] font-bold tracking-[0.22em] text-[var(--wa-ink)]">
-                  ことのは時計
-                </span>
-              </div>
-
-              <div className="flex flex-col items-center gap-6 text-[11px] font-mincho tracking-[0.2em] text-[var(--wa-ink-muted)]">
-                <button
-                  type="button"
-                  onClick={onOpenConsole}
-                  className="writing-vertical py-1 hover:text-[#9E4B54] dark:hover:text-[#EBB5BB] cursor-pointer transition-colors"
-                >
-                  単語タイマー
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenWordbook}
-                  className="writing-vertical py-1 hover:text-[#9E4B54] dark:hover:text-[#EBB5BB] cursor-pointer transition-colors"
-                >
-                  古文単語帳
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenHyakunin || onOpenWordbook}
-                  className="writing-vertical py-1 hover:text-[#9E4B54] dark:hover:text-[#EBB5BB] cursor-pointer transition-colors"
-                >
-                  百人一首
                 </button>
               </div>
             </div>
@@ -1276,6 +1249,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 className="w-full h-[132%] -top-[16%] relative will-change-transform"
                 style={{
                   transform: `translate3d(0, ${rankParallaxY.toFixed(2)}px, 0)`,
+                  WebkitTransform: `translate3d(0, ${rankParallaxY.toFixed(2)}px, 0)`,
                 }}
               >
                 <img

@@ -23,6 +23,7 @@ import {
   ScrollText,
   Check,
   Utensils,
+  Menu,
 } from 'lucide-react';
 import { TimerSettings, WordItem, ScreenDisplayMode, KOBUN_CHAPTERS } from '../types';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
@@ -46,6 +47,7 @@ interface StudyConsolePageProps {
   onClearCustomSelection?: () => void;
   onApplyWordSet?: (set: SavedWordSet, target?: 'apply_only' | 'timer' | 'test' | 'dojo') => void;
   onBackToHome: () => void;
+  onToggleMenu?: () => void;
   onStart: () => void;
   onOpenTest: () => void;
   onOpenJodoshiTest?: () => void;
@@ -73,6 +75,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
   onClearCustomSelection,
   onApplyWordSet,
   onBackToHome,
+  onToggleMenu,
   onStart,
   onOpenTest,
   onOpenJodoshiTest,
@@ -345,15 +348,26 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
       : (isCustomSparseSelection || rangeValidation.isValid) && matchedWordsInRange > 0;
 
   return (
-    <div className="min-h-screen washi-canvas text-[#1F1B18] flex flex-col select-none relative z-10">
+    <div className="min-h-screen washi-canvas text-[var(--wa-ink)] flex flex-col select-none relative z-10">
       {/* Sticky Header */}
-      <header className="sticky top-0 z-30 rpg-header-bar backdrop-blur-md px-3 sm:px-6 py-2.5 sm:py-3">
+      <header className="sticky top-0 z-30 bg-[var(--wa-surface)]/92 border-b border-[var(--wa-border-subtle)] backdrop-blur-md px-3 sm:px-6 py-2.5 sm:py-3">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            {onToggleMenu && (
+              <button
+                type="button"
+                onClick={onToggleMenu}
+                aria-label="メニューを開く"
+                title="学習メニュー"
+                className="min-h-[38px] min-w-[38px] rounded-xl bg-[#211918] hover:bg-[#322624] text-[#F4EAE2] border border-[#C9AE82]/35 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+              >
+                <Menu className="w-4 h-4 text-[#D6B489]" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onBackToHome}
-              className="rpg-btn-wood min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 text-xs font-medium whitespace-nowrap cursor-pointer shrink-0"
+              className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-[var(--wa-ink)] transition-colors flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
               <span>ホーム</span>
@@ -364,7 +378,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
               className="w-7 h-7 sm:w-8 sm:h-8 object-contain bg-transparent shrink-0 drop-shadow-xs"
             />
             <div className="min-w-0">
-              <h1 className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] truncate">
+              <h1 className="font-mincho text-base sm:text-xl font-bold text-[var(--wa-ink)] truncate">
                 単語タイマー
               </h1>
             </div>
@@ -379,7 +393,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                 type="button"
                 onClick={onSyncSheet}
                 disabled={isSyncingSheet}
-                className="rpg-btn-wood min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#2F5D46] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-xs font-semibold text-[#3F6351] dark:text-[#86CE9F] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap transition-colors"
                 title="スプレッドシート最新同期"
               >
                 <RotateCw className={`w-4 h-4 ${isSyncingSheet ? 'animate-spin' : ''}`} />
@@ -390,9 +404,9 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
             <button
               type="button"
               onClick={onOpenWordbook}
-              className="rpg-btn-wood min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-xs font-semibold text-[var(--wa-ink)] flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
             >
-              <BookOpen className="w-4 h-4 text-[#1E3F5A]" />
+              <BookOpen className="w-4 h-4 text-[#5D6B7A] dark:text-[#B5C4D4]" />
               <span className="hidden sm:inline">単語帳</span>
             </button>
 
@@ -400,10 +414,10 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
               <button
                 type="button"
                 onClick={onOpenJodoshi}
-                className="rpg-btn-wood min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#7A3540] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[var(--wa-season-soft)]/70 hover:bg-[var(--wa-season-soft)] border border-[var(--wa-season-accent)]/35 text-xs font-bold text-[#9E4B54] dark:text-[#F09BA4] flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                 title="助動詞の活用表・練習画面を開く"
               >
-                <ScrollText className="w-4 h-4 text-[#9E5B63]" />
+                <ScrollText className="w-4 h-4" />
                 <span className="hidden sm:inline">助動詞</span>
               </button>
             )}
@@ -411,7 +425,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
             <button
               type="button"
               onClick={() => onOpenSettings('display')}
-              className="rpg-btn-wood min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#5C544B] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-xs font-semibold text-[var(--wa-ink-sub)] flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
             >
               <Settings className="w-4 h-4" />
               <span className="hidden sm:inline">設定</span>
@@ -423,23 +437,23 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
       {/* Main Study Console */}
       <main className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 py-5 pb-24 md:py-8 md:pb-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch animate-wa-rise">
-          {/* Left Zone: Urushi & Washi Timepiece + 4 Game Modes */}
-          <section className="lg:col-span-7 rpg-frame rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden">
+          {/* Left Zone: Urushi & Washi Timepiece + Game Launchers */}
+          <section className="lg:col-span-7 wa-card rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <div className="flex items-center gap-1.5 text-xs font-mincho text-[#8C2A1C] tracking-widest mb-1">
+                <div className="flex items-center gap-1.5 text-xs font-mincho text-[#9E4B54] dark:text-[#F09BA4] tracking-widest mb-1">
                   <UmeBlossomSvg className="w-4 h-4 animate-wa-ume" />
-                  <span>古典の響きと韻律を刻む</span>
+                  <span>テンポよく古典をリズム学習</span>
                 </div>
-                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18] tracking-tight">
-                  古文単語 韻律時計
+                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[var(--wa-ink)] tracking-tight">
+                  古文単語タイマー
                 </h2>
-                <p className="text-xs sm:text-sm text-[#5C544B] mt-1 leading-relaxed">
-                  時間と表示方法を選んでタイマー練習やクイズを始められます。
+                <p className="text-xs sm:text-sm text-[var(--wa-ink-sub)] mt-1 leading-relaxed">
+                  時間と表示方法を選んで、自動送りタイマーやゲーム練習を始められます。
                 </p>
               </div>
               <div
-                className="hidden sm:flex writing-vertical text-[11px] font-mincho tracking-[0.35em] text-[#8C8378] border-l border-[#E5DEC9] pl-3 py-1 select-none"
+                className="hidden sm:flex writing-vertical text-[11px] font-mincho tracking-[0.35em] text-[var(--wa-ink-muted)] border-l border-[var(--wa-border-subtle)] pl-3 py-1 select-none"
                 aria-hidden="true"
               >
                 和敬清寂
@@ -448,14 +462,14 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
 
             {/* Display Mode Segmented Control */}
             <div className="space-y-2">
-              <div className="flex items-center gap-1 p-1 bg-[#EFE8D8] rounded-xl border border-[#DDD4C0]">
+              <div className="flex items-center gap-1 p-1 bg-[var(--wa-surface-alt)] rounded-xl border border-[var(--wa-border)]">
                 <button
                   type="button"
                   onClick={() => onDisplayModeChange('word_and_timer')}
                   className={`flex-1 min-h-[42px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     settings.displayMode === 'word_and_timer'
-                      ? 'bg-[#FCF9F2] text-[#1F1B18] shadow-xs border border-[#D4CBB8]'
-                      : 'text-[#5C544B] hover:text-[#1F1B18]'
+                      ? 'bg-[var(--wa-surface)] text-[var(--wa-ink)] shadow-xs border border-[var(--wa-border)]'
+                      : 'text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)]'
                   }`}
                 >
                   <Eye className="w-4 h-4 shrink-0" />
@@ -466,15 +480,15 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   onClick={() => onDisplayModeChange('timer_only')}
                   className={`flex-1 min-h-[42px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     settings.displayMode === 'timer_only'
-                      ? 'bg-[#FCF9F2] text-[#1F1B18] shadow-xs border border-[#D4CBB8]'
-                      : 'text-[#5C544B] hover:text-[#1F1B18]'
+                      ? 'bg-[var(--wa-surface)] text-[var(--wa-ink)] shadow-xs border border-[var(--wa-border)]'
+                      : 'text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)]'
                   }`}
                 >
                   <Clock className="w-4 h-4 shrink-0" />
                   <span>番号タイマー</span>
                 </button>
               </div>
-              <p className="text-[11px] sm:text-xs text-[#6B635B]">
+              <p className="text-[11px] sm:text-xs text-[var(--wa-ink-muted)]">
                 {settings.displayMode === 'word_and_timer'
                   ? '画面に「単語・漢字・品詞・活用・番号付き意味・派生語」とタイマーを表示します。'
                   : '画面にはタイマーと単語番号のみを表示します（お手元の紙の単語帳を使う学習向け）。'}
@@ -505,9 +519,9 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
 
             {/* Quick Interval Selector */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-[#5C544B]">
+              <div className="flex items-center justify-between text-xs text-[var(--wa-ink-sub)]">
                 <span>持ち時間の選択（{settings.unrestrictedTimeRange ? '0.5秒〜60秒' : '5秒〜20秒'}）</span>
-                <span className="font-mono tabular-nums text-[#1F1B18] font-semibold">
+                <span className="font-mono tabular-nums text-[var(--wa-ink)] font-semibold">
                   {settings.intervalSeconds}秒
                 </span>
               </div>
@@ -519,8 +533,8 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     onClick={() => onQuickIntervalChange(sec)}
                     className={`min-h-[42px] py-2 px-2.5 rounded-lg text-xs font-mono tabular-nums font-medium transition-colors cursor-pointer border whitespace-nowrap ${
                       settings.intervalSeconds === sec
-                        ? 'bg-[#1F1B18] text-[#FCF9F2] border-[#1F1B18] font-semibold'
-                        : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#5C544B] hover:text-[#1F1B18] hover:border-[#B8AFA0]'
+                        ? 'bg-[#9E4B54] text-[#FCF9F2] border-[#9E4B54] font-semibold'
+                        : 'bg-[var(--wa-surface-alt)] border-[var(--wa-border)] text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)]'
                     }`}
                   >
                     {sec}.0秒
@@ -529,28 +543,28 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
               </div>
             </div>
 
-            {/* Featured Arcade Game + 4 Interactive Game Launchers */}
-            <div className="pt-3 border-t border-[#E5DEC9] space-y-2.5">
+            {/* Featured Arcade Game + Interactive Game Launchers */}
+            <div className="pt-3 border-t border-[var(--wa-border-subtle)] space-y-2.5">
               <button
                 type="button"
                 onClick={() => onStartDojo('sushida')}
                 disabled={words.length === 0}
-                className="w-full min-h-[50px] px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-[#FDF2F0] via-[#FEF8EC] to-[#FCF9F2] hover:border-[#B83B2A] disabled:opacity-45 border border-[#C68B2C]/70 text-left flex items-center justify-between gap-2.5 cursor-pointer transition-all"
+                className="w-full min-h-[50px] px-3.5 py-2.5 rounded-xl bg-[var(--wa-season-soft)]/75 hover:bg-[var(--wa-season-soft)] disabled:opacity-45 border border-[#9E4B54]/45 text-left flex items-center justify-between gap-2.5 cursor-pointer transition-all"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-lg bg-[#B83B2A] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-[#9E4B54] text-[#FCF9F2] flex items-center justify-center shrink-0">
                     <Utensils className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#1F1B18] truncate">
-                      古文寿司打（回転寿司タイピング）
+                    <div className="text-xs font-bold text-[var(--wa-ink)] truncate">
+                      古文寿司打（タイピング練習）
                     </div>
-                    <div className="text-[10px] text-[#8C2A1C] truncate">
-                      1皿+100円！3,000円の元を取ってお得を目指そう
+                    <div className="text-[10px] text-[#9E4B54] dark:text-[#F09BA4] truncate">
+                      1皿+100円！3,000円を目指してタイピング
                     </div>
                   </div>
                 </div>
-                <span className="text-[11px] font-bold text-[#B83B2A] shrink-0 flex items-center gap-1">
+                <span className="text-[11px] font-bold text-[#9E4B54] dark:text-[#F09BA4] shrink-0 flex items-center gap-1">
                   <span>遊ぶ</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </span>
@@ -561,14 +575,14 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={() => onStartDojo('quiz')}
                   disabled={words.length < 4}
-                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#FDF2F0] hover:bg-[#FCE6E2] disabled:opacity-45 border border-[#B83B2A]/35 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[var(--wa-season-soft)]/55 hover:bg-[var(--wa-season-soft)] disabled:opacity-45 border border-[#9E4B54]/30 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-[#B83B2A] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#9E4B54] text-[#FCF9F2] flex items-center justify-center shrink-0">
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#1F1B18] truncate">かるた四択クイズ</div>
-                    <div className="text-[10px] text-[#8C2A1C] truncate">連勝を狙って10問勝負</div>
+                    <div className="text-xs font-bold text-[var(--wa-ink)] truncate">かるた4択クイズ</div>
+                    <div className="text-[10px] text-[#9E4B54] dark:text-[#F09BA4] truncate">10問連続で意味を選ぶ</div>
                   </div>
                 </button>
 
@@ -576,14 +590,14 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={() => onStartDojo('timeattack')}
                   disabled={words.length < 4}
-                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#FEF8EC] hover:bg-[#FDEFD2] disabled:opacity-45 border border-[#B46914]/35 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#FBF4E8] dark:bg-[#2F261A] hover:bg-[#F5E8D3] dark:hover:bg-[#3A2F20] disabled:opacity-45 border border-[#A86D3A]/35 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-[#B46914] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#A86D3A] text-[#FCF9F2] flex items-center justify-center shrink-0">
                     <Zap className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#1F1B18] truncate">60秒チャレンジ</div>
-                    <div className="text-[10px] text-[#92400E] truncate">連続ボーナスで高得点</div>
+                    <div className="text-xs font-bold text-[var(--wa-ink)] truncate">60秒チャレンジ</div>
+                    <div className="text-[10px] text-[#A86D3A] dark:text-[#E8BA78] truncate">連続正解で高得点</div>
                   </div>
                 </button>
 
@@ -591,14 +605,14 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={() => onStartDojo('memory')}
                   disabled={words.length < 2}
-                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#EEF6F1] hover:bg-[#DFEEE5] disabled:opacity-45 border border-[#2F5D46]/35 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#EEF5F1] dark:bg-[#1B2B23] hover:bg-[#E1EDE6] dark:hover:bg-[#23372D] disabled:opacity-45 border border-[#3F6351]/35 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-[#2F5D46] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#3F6351] text-[#FCF9F2] flex items-center justify-center shrink-0">
                     <Grid2x2 className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#1F1B18] truncate">古文神経衰弱</div>
-                    <div className="text-[10px] text-[#2F5D46] truncate">古語と現代語訳を揃える</div>
+                    <div className="text-xs font-bold text-[var(--wa-ink)] truncate">古文神経衰弱</div>
+                    <div className="text-[10px] text-[#3F6351] dark:text-[#86CE9F] truncate">単語と意味のペアを揃える</div>
                   </div>
                 </button>
 
@@ -606,14 +620,14 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={() => onStartDojo('flashcard')}
                   disabled={words.length === 0}
-                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#F0F4F8] hover:bg-[#E2EAF2] disabled:opacity-45 border border-[#1E3F5A]/30 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
+                  className="min-h-[48px] px-3 py-2.5 rounded-xl bg-[#EEF2F6] dark:bg-[#1F262E] hover:bg-[#E2E8F0] dark:hover:bg-[#28313B] disabled:opacity-45 border border-[#5D6B7A]/35 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
                 >
-                  <div className="w-8 h-8 rounded-lg bg-[#1E3F5A] text-[#FCF9F2] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg bg-[#5D6B7A] text-[#FCF9F2] flex items-center justify-center shrink-0">
                     <Layers className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#1F1B18] truncate">めくり札暗記</div>
-                    <div className="text-[10px] text-[#1E3F5A] truncate">札を裏返して記憶仕分け</div>
+                    <div className="text-xs font-bold text-[var(--wa-ink)] truncate">めくりカード暗記</div>
+                    <div className="text-[10px] text-[#5D6B7A] dark:text-[#B5C4D4] truncate">カードをめくって仕分け</div>
                   </div>
                 </button>
               </div>
@@ -624,12 +638,12 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={() => onStartDojo('bold_quiz')}
                   disabled={totalBoldWords === 0 || words.length < 4}
-                  className="min-h-[42px] px-3 py-2 rounded-xl bg-[#FDF2F0] hover:bg-[#FCE6E2] disabled:opacity-45 border border-[#B83B2A]/35 text-left flex items-center gap-2 cursor-pointer transition-colors"
+                  className="min-h-[42px] px-3 py-2 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-season-soft)]/50 disabled:opacity-45 border border-[var(--wa-border)] text-left flex items-center gap-2 cursor-pointer transition-colors"
                 >
-                  <Target className="w-4 h-4 text-[#B83B2A] shrink-0" />
+                  <Target className="w-4 h-4 text-[#9E4B54] dark:text-[#F09BA4] shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-[11px] font-bold text-[#1F1B18] truncate">太字意味限定かるた</div>
-                    <div className="text-[10px] text-[#8C2A1C] truncate">最頻出の太字意味だけ出題</div>
+                    <div className="text-[11px] font-bold text-[var(--wa-ink)] truncate">大切な意味だけ練習</div>
+                    <div className="text-[10px] text-[var(--wa-ink-muted)] truncate">よく出る太字の意味を出題</div>
                   </div>
                 </button>
 
@@ -637,12 +651,12 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={() => onStartDojo('reverse_quiz')}
                   disabled={words.length < 4}
-                  className="min-h-[42px] px-3 py-2 rounded-xl bg-[#F0F4F8] hover:bg-[#E2EAF2] disabled:opacity-45 border border-[#1E3F5A]/30 text-left flex items-center gap-2 cursor-pointer transition-colors"
+                  className="min-h-[42px] px-3 py-2 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[#EEF2F6] dark:hover:bg-[#232A33] disabled:opacity-45 border border-[var(--wa-border)] text-left flex items-center gap-2 cursor-pointer transition-colors"
                 >
-                  <ArrowLeftRight className="w-4 h-4 text-[#1E3F5A] shrink-0" />
+                  <ArrowLeftRight className="w-4 h-4 text-[#5D6B7A] dark:text-[#B5C4D4] shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-[11px] font-bold text-[#1F1B18] truncate">現代語から古語 逆引き</div>
-                    <div className="text-[10px] text-[#1E3F5A] truncate">意味から元の古語を当てる</div>
+                    <div className="text-[11px] font-bold text-[var(--wa-ink)] truncate">意味から古語を当てる</div>
+                    <div className="text-[10px] text-[var(--wa-ink-muted)] truncate">現代語訳を見て古語を選択</div>
                   </div>
                 </button>
 
@@ -650,22 +664,22 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={() => onStartDojo('polysemy_quiz')}
                   disabled={words.length < 4}
-                  className="min-h-[42px] px-3 py-2 rounded-xl bg-[#EEF6F1] hover:bg-[#DFEEE5] disabled:opacity-45 border border-[#2F5D46]/35 text-left flex items-center gap-2 cursor-pointer transition-colors"
+                  className="min-h-[42px] px-3 py-2 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[#EEF5F1] dark:hover:bg-[#1E2C24] disabled:opacity-45 border border-[var(--wa-border)] text-left flex items-center gap-2 cursor-pointer transition-colors"
                 >
-                  <ListChecks className="w-4 h-4 text-[#2F5D46] shrink-0" />
+                  <ListChecks className="w-4 h-4 text-[#3F6351] dark:text-[#86CE9F] shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-[11px] font-bold text-[#1F1B18] truncate">多義語 全意味当て切り</div>
-                    <div className="text-[10px] text-[#2F5D46] truncate">複数の意味をすべて見抜く</div>
+                    <div className="text-[11px] font-bold text-[var(--wa-ink)] truncate">複数の意味をすべて</div>
+                    <div className="text-[10px] text-[var(--wa-ink-muted)] truncate">複数の意味をぜんぶ見抜く</div>
                   </div>
                 </button>
               </div>
 
               {dailyWord && (
-                <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#DDD4C0] flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="p-3 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex items-center gap-1.5 text-[10px] font-mincho font-bold text-[#8C2A1C]">
+                    <div className="flex items-center gap-1.5 text-[10px] font-mincho font-bold text-[#9E4B54] dark:text-[#F09BA4]">
                       <span>今日の一語</span>
-                      <span className="font-mono text-[#6B635B]">No.{dailyWord.id}</span>
+                      <span className="font-mono text-[var(--wa-ink-muted)]">No.{dailyWord.id}</span>
                     </div>
                     <WordWithRelatedDisplay
                       word={dailyWord}
@@ -682,7 +696,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     <button
                       type="button"
                       onClick={() => setOmikujiRevealed(r => !r)}
-                      className="min-h-[36px] px-2.5 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[11px] font-semibold text-[#1F1B18] cursor-pointer whitespace-nowrap"
+                      className="min-h-[36px] px-2.5 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-surface)] hover:bg-[var(--wa-surface-alt)] text-[11px] font-semibold text-[var(--wa-ink)] cursor-pointer whitespace-nowrap"
                     >
                       {omikujiRevealed ? '隠す' : '意味を見る'}
                     </button>
@@ -693,20 +707,20 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
           </section>
 
           {/* Right Zone: Subject Switcher (Words vs Auxiliary Verbs) + Range + Launch */}
-          <section className="lg:col-span-5 rpg-frame rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden">
+          <section className="lg:col-span-5 wa-card rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden">
             <div className="space-y-4">
               {onStartJodoshiTimer && (
-                <div className="p-1 rounded-xl bg-[#EFE8D8] border border-[#DDD4C0] grid grid-cols-2 gap-1">
+                <div className="p-1 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] grid grid-cols-2 gap-1">
                   <button
                     type="button"
                     onClick={() => setStudySubject('words')}
                     className={`min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                       studySubject === 'words'
-                        ? 'bg-[#FCF9F2] text-[#1F1B18] shadow-xs border border-[#D4CBB8]'
-                        : 'text-[#5C544B] hover:text-[#1F1B18]'
+                        ? 'bg-[var(--wa-surface)] text-[var(--wa-ink)] shadow-xs border border-[var(--wa-border)]'
+                        : 'text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)]'
                     }`}
                   >
-                    <BookOpen className="w-3.5 h-3.5 text-[#1E3F5A]" />
+                    <BookOpen className="w-3.5 h-3.5 text-[#5D6B7A] dark:text-[#B5C4D4]" />
                     <span>古文単語</span>
                   </button>
                   <button
@@ -714,11 +728,11 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     onClick={() => setStudySubject('jodoshi')}
                     className={`min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                       studySubject === 'jodoshi'
-                        ? 'bg-[#FCF9F2] text-[#7A3540] shadow-xs border border-[#9E5B63]/45'
-                        : 'text-[#5C544B] hover:text-[#1F1B18]'
+                        ? 'bg-[var(--wa-surface)] text-[#9E4B54] dark:text-[#F09BA4] shadow-xs border border-[#9E4B54]/45'
+                        : 'text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)]'
                     }`}
                   >
-                    <ScrollText className="w-3.5 h-3.5 text-[#9E5B63]" />
+                    <ScrollText className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#F09BA4]" />
                     <span>助動詞（全{jodoshiEntries.length}語）</span>
                   </button>
                 </div>
@@ -727,14 +741,14 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
               {studySubject === 'jodoshi' && onStartJodoshiTimer ? (
                 <div className="space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="inline-flex p-0.5 rounded-lg bg-[#EFE8D8] border border-[#DDD4C0]">
+                    <div className="inline-flex p-0.5 rounded-lg bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
                       <button
                         type="button"
                         onClick={() => setJodoshiSelectMode('range')}
                         className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
                           jodoshiSelectMode === 'range'
-                            ? 'bg-[#FCF9F2] text-[#7A3540] shadow-xs'
-                            : 'text-[#5C544B] hover:text-[#1F1B18]'
+                            ? 'bg-[var(--wa-surface)] text-[#9E4B54] dark:text-[#F09BA4] shadow-xs'
+                            : 'text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)]'
                         }`}
                       >
                         範囲・接続で選択
@@ -744,22 +758,22 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                         onClick={() => setJodoshiSelectMode('individual')}
                         className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
                           jodoshiSelectMode === 'individual'
-                            ? 'bg-[#FCF9F2] text-[#7A3540] shadow-xs'
-                            : 'text-[#5C544B] hover:text-[#1F1B18]'
+                            ? 'bg-[var(--wa-surface)] text-[#9E4B54] dark:text-[#F09BA4] shadow-xs'
+                            : 'text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)]'
                         }`}
                       >
                         個別に選択 ({selectedJodoshiIds.length})
                       </button>
                     </div>
-                    <div className="text-xs font-mono tabular-nums text-[#7A3540] font-semibold">
+                    <div className="text-xs font-mono tabular-nums text-[#9E4B54] dark:text-[#F09BA4] font-semibold">
                       {filteredJodoshi.length}語 · 約{jodoshiEstMin}分{jodoshiEstSec}秒
                     </div>
                   </div>
 
                   {jodoshiSelectMode === 'range' ? (
                     <>
-                      <div className="pb-3.5 border-b border-[#E5DEC9] space-y-2.5">
-                        <div className="text-xs font-mincho font-semibold text-[#5C544B]">
+                      <div className="pb-3.5 border-b border-[var(--wa-border-subtle)] space-y-2.5">
+                        <div className="text-xs font-mincho font-semibold text-[var(--wa-ink-sub)]">
                           助動詞の出題範囲（全{jodoshiEntries.length}語）
                         </div>
 
@@ -772,7 +786,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                               setJodoshiStartId(v);
                               if (v > jodoshiEndId) setJodoshiEndId(v);
                             }}
-                            className="w-full min-w-0 h-11 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs font-bold text-[#1F1B18] outline-none"
+                            className="w-full min-w-0 h-11 bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] rounded-lg px-2.5 text-xs font-bold text-[var(--wa-ink)] outline-none"
                           >
                             {jodoshiEntries.map(item => (
                               <option key={item.id} value={item.id}>
@@ -781,7 +795,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                             ))}
                           </select>
 
-                          <span className="text-xs font-bold text-[#6B635B]">〜</span>
+                          <span className="text-xs font-bold text-[var(--wa-ink-muted)]">〜</span>
 
                           <select
                             aria-label="助動詞の終了"
@@ -791,7 +805,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                               setJodoshiEndId(v);
                               if (v < jodoshiStartId) setJodoshiStartId(v);
                             }}
-                            className="w-full min-w-0 h-11 bg-[#F5F0E6] border border-[#CFC5B0] rounded-lg px-2.5 text-xs font-bold text-[#1F1B18] outline-none"
+                            className="w-full min-w-0 h-11 bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] rounded-lg px-2.5 text-xs font-bold text-[var(--wa-ink)] outline-none"
                           >
                             {jodoshiEntries.map(item => (
                               <option key={item.id} value={item.id}>
@@ -803,7 +817,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                       </div>
 
                       <div className="space-y-2">
-                        <div className="text-xs font-mincho font-semibold text-[#5C544B]">
+                        <div className="text-xs font-mincho font-semibold text-[var(--wa-ink-sub)]">
                           接続グループから範囲選択
                         </div>
                         <div className="grid grid-cols-2 gap-2">
@@ -830,8 +844,8 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                                   preset.span ? 'col-span-2' : ''
                                 } ${
                                   isSelected
-                                    ? 'bg-[#7A3540] text-[#FCF9F2] border-[#7A3540]'
-                                    : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#1F1B18] hover:border-[#9E5B63]'
+                                    ? 'bg-[#9E4B54] text-[#FCF9F2] border-[#9E4B54]'
+                                    : 'bg-[var(--wa-surface-alt)] border-[var(--wa-border)] text-[var(--wa-ink)] hover:border-[#9E4B54]'
                                 }`}
                               >
                                 <span>{preset.label}</span>
@@ -847,21 +861,21 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   ) : (
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-mincho font-semibold text-[#5C544B]">
+                        <span className="font-mincho font-semibold text-[var(--wa-ink-sub)]">
                           学習する助動詞をタップで選択
                         </span>
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => setSelectedJodoshiIds(jodoshiEntries.map(e => e.id))}
-                            className="px-2 py-1 rounded border border-[#CFC5B0] bg-[#F5F0E6] text-[11px] font-semibold cursor-pointer"
+                            className="px-2 py-1 rounded border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] text-[var(--wa-ink)] text-[11px] font-semibold cursor-pointer"
                           >
                             全選択
                           </button>
                           <button
                             type="button"
                             onClick={() => setSelectedJodoshiIds([])}
-                            className="px-2 py-1 rounded border border-[#CFC5B0] bg-[#F5F0E6] text-[11px] font-semibold cursor-pointer"
+                            className="px-2 py-1 rounded border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] text-[var(--wa-ink)] text-[11px] font-semibold cursor-pointer"
                           >
                             解除
                           </button>
@@ -877,8 +891,8 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                               onClick={() => toggleJodoshiId(item.id)}
                               className={`min-h-[38px] px-2 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-between gap-1 cursor-pointer transition-colors ${
                                 checked
-                                  ? 'bg-[#7A3540] border-[#7A3540] text-[#FCF9F2]'
-                                  : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#1F1B18] hover:border-[#9E5B63]'
+                                  ? 'bg-[#9E4B54] border-[#9E4B54] text-[#FCF9F2]'
+                                  : 'bg-[var(--wa-surface-alt)] border-[var(--wa-border)] text-[var(--wa-ink)] hover:border-[#9E4B54]'
                               }`}
                             >
                               <span className="truncate font-mincho">
@@ -895,7 +909,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     </div>
                   )}
 
-                  <p className="text-[11px] text-[#6B635B] leading-relaxed">
+                  <p className="text-[11px] text-[var(--wa-ink-muted)] leading-relaxed">
                     タイマー中は各助動詞の意味・縦書き活用表（基本形から未然形・命令形）・覚え方を表示します。
                   </p>
                 </div>
@@ -916,12 +930,12 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   )}
 
                   {isCustomSparseSelection && customSessionWordIds && (
-                    <div className="p-3 rounded-xl bg-[#F0F4F8] border border-[#1E3F5A]/45 flex items-center justify-between gap-2">
+                    <div className="p-3 rounded-xl bg-[#EEF2F6] dark:bg-[#1F262E] border border-[#5D6B7A]/40 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-[11px] font-bold text-[#1E3F5A]">
-                          飛び番・指定単語セットを適用中（{matchedWordsInRange}語）
+                        <div className="text-[11px] font-bold text-[#5D6B7A] dark:text-[#B5C4D4]">
+                          指定した単語セットを適用中（{matchedWordsInRange}語）
                         </div>
-                        <div className="text-[11px] font-mono tabular-nums text-[#1F1B18] mt-0.5 break-words">
+                        <div className="text-[11px] font-mono tabular-nums text-[var(--wa-ink)] mt-0.5 break-words">
                           {formatCompactWordIds(customSessionWordIds)} · 約{estMin}分{estSec}秒
                         </div>
                       </div>
@@ -929,7 +943,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                         <button
                           type="button"
                           onClick={onClearCustomSelection}
-                          className="min-h-[30px] px-2.5 py-1 rounded-lg border border-[#1E3F5A]/40 bg-[#FCF9F2] hover:bg-[#E2EAF2] text-[11px] font-semibold text-[#1E3F5A] shrink-0 cursor-pointer"
+                          className="min-h-[30px] px-2.5 py-1 rounded-lg border border-[#5D6B7A]/40 bg-[var(--wa-surface)] hover:bg-[var(--wa-surface-alt)] text-[11px] font-semibold text-[#5D6B7A] dark:text-[#B5C4D4] shrink-0 cursor-pointer"
                         >
                           通常範囲へ
                         </button>
@@ -938,12 +952,12 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   )}
 
                   {/* Direct Number Input Bar */}
-                  <div className="pb-4 border-b border-[#E5DEC9] space-y-3">
+                  <div className="pb-4 border-b border-[var(--wa-border-subtle)] space-y-3">
                     <div className="flex items-center justify-between">
-                      <div className="text-xs font-mincho font-semibold text-[#5C544B]">
+                      <div className="text-xs font-mincho font-semibold text-[var(--wa-ink-sub)]">
                         {isCustomSparseSelection ? '連続範囲の指定（上書き用）' : '出題範囲（番号直接入力）'}
                       </div>
-                      <div className="text-xs font-mono tabular-nums text-[#5C544B]">
+                      <div className="text-xs font-mono tabular-nums text-[var(--wa-ink-sub)]">
                         {isCustomSparseSelection || rangeValidation.isValid
                           ? `${matchedWordsInRange}語 · 約${estMin}分${estSec}秒`
                           : '入力要確認'}
@@ -952,49 +966,49 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
 
                     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                       <div
-                        className={`flex items-center gap-1.5 bg-[#F5F0E6] border rounded-lg px-2.5 h-11 transition-colors ${
+                        className={`flex items-center gap-1.5 bg-[var(--wa-surface-alt)] border rounded-lg px-2.5 h-11 transition-colors ${
                           !rangeValidation.isValid
-                            ? 'border-[#B83B2A] ring-1 ring-[#B83B2A]/25'
-                            : 'border-[#CFC5B0] focus-within:border-[#1E3F5A]'
+                            ? 'border-[#9E4B54] ring-1 ring-[#9E4B54]/25'
+                            : 'border-[var(--wa-border)] focus-within:border-[#9E4B54]'
                         }`}
                       >
-                        <span className="text-[11px] font-mono text-[#6B635B] shrink-0">No.</span>
+                        <span className="text-[11px] font-mono text-[var(--wa-ink-muted)] shrink-0">No.</span>
                         <input
                           type="text"
                           inputMode="numeric"
                           aria-label="開始番号"
                           value={rangeStartInput}
                           onChange={e => handleStartInputChange(e.target.value)}
-                          className="w-full bg-transparent text-[#1F1B18] font-mono font-bold text-sm outline-none tabular-nums"
+                          className="w-full bg-transparent text-[var(--wa-ink)] font-mono font-bold text-sm outline-none tabular-nums"
                         />
                       </div>
 
-                      <span className="text-xs font-bold text-[#6B635B]">〜</span>
+                      <span className="text-xs font-bold text-[var(--wa-ink-muted)]">〜</span>
 
                       <div
-                        className={`flex items-center gap-1.5 bg-[#F5F0E6] border rounded-lg px-2.5 h-11 transition-colors ${
+                        className={`flex items-center gap-1.5 bg-[var(--wa-surface-alt)] border rounded-lg px-2.5 h-11 transition-colors ${
                           !rangeValidation.isValid
-                            ? 'border-[#B83B2A] ring-1 ring-[#B83B2A]/25'
-                            : 'border-[#CFC5B0] focus-within:border-[#1E3F5A]'
+                            ? 'border-[#9E4B54] ring-1 ring-[#9E4B54]/25'
+                            : 'border-[var(--wa-border)] focus-within:border-[#9E4B54]'
                         }`}
                       >
-                        <span className="text-[11px] font-mono text-[#6B635B] shrink-0">No.</span>
+                        <span className="text-[11px] font-mono text-[var(--wa-ink-muted)] shrink-0">No.</span>
                         <input
                           type="text"
                           inputMode="numeric"
                           aria-label="終了番号"
                           value={rangeEndInput}
                           onChange={e => handleEndInputChange(e.target.value)}
-                          className="w-full bg-transparent text-[#1F1B18] font-mono font-bold text-sm outline-none tabular-nums"
+                          className="w-full bg-transparent text-[var(--wa-ink)] font-mono font-bold text-sm outline-none tabular-nums"
                         />
                       </div>
                     </div>
 
                     {/* Contradiction Alert */}
                     {!rangeValidation.isValid && (
-                      <div className="p-3 rounded-lg bg-[#FDF2F0] border border-[#B83B2A]/40 text-[#8C2A1C] text-[11px] space-y-2">
+                      <div className="p-3 rounded-lg bg-[var(--wa-season-soft)] border border-[#9E4B54]/40 text-[#9E4B54] dark:text-[#F09BA4] text-[11px] space-y-2">
                         <div className="flex items-start gap-2">
-                          <AlertTriangle className="w-3.5 h-3.5 text-[#B83B2A] shrink-0 mt-0.5" />
+                          <AlertTriangle className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#F09BA4] shrink-0 mt-0.5" />
                           <span className="leading-snug">{rangeValidation.error}</span>
                         </div>
                         <div className="flex items-center gap-2">
@@ -1002,7 +1016,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                             <button
                               type="button"
                               onClick={handleSwapRange}
-                              className="min-h-[34px] px-2.5 py-1 rounded bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] font-semibold flex items-center gap-1 cursor-pointer"
+                              className="min-h-[34px] px-2.5 py-1 rounded bg-[#9E4B54] hover:bg-[#873E46] text-[#FCF9F2] font-semibold flex items-center gap-1 cursor-pointer"
                             >
                               <ArrowRightLeft className="w-3 h-3" />
                               <span>開始と終了を入替</span>
@@ -1012,7 +1026,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                             <button
                               type="button"
                               onClick={handleClampRange}
-                              className="min-h-[34px] px-2.5 py-1 rounded bg-[#1F1B18] text-[#FCF9F2] font-semibold cursor-pointer"
+                              className="min-h-[34px] px-2.5 py-1 rounded bg-[#211918] text-[#FCF9F2] font-semibold cursor-pointer"
                             >
                               1〜{maxAllowedId}の範囲に補正
                             </button>
@@ -1022,7 +1036,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     )}
 
                     {rangeValidation.isValid && matchedWordsInRange === 0 && (
-                      <div className="p-2.5 rounded-lg bg-[#F5F0E6] border border-[#DDD4C0] text-[11px] text-[#5C544B]">
+                      <div className="p-2.5 rounded-lg bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] text-[11px] text-[var(--wa-ink-sub)]">
                         この範囲には現在まだ単語が登録されていません（収録: {totalWords > 0 ? `No.1〜${maxWordId}` : '0語'}）。
                       </div>
                     )}
@@ -1031,14 +1045,14 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   {/* Chapters vs Slices */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="inline-flex p-0.5 rounded-lg bg-[#EFE8D8] border border-[#DDD4C0]">
+                      <div className="inline-flex p-0.5 rounded-lg bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
                         <button
                           type="button"
                           onClick={() => setRangePickerTab('chapter')}
                           className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors ${
                             rangePickerTab === 'chapter'
-                              ? 'bg-[#FCF9F2] text-[#1F1B18] font-semibold shadow-xs'
-                              : 'text-[#5C544B] hover:text-[#1F1B18]'
+                              ? 'bg-[var(--wa-surface)] text-[var(--wa-ink)] font-semibold shadow-xs'
+                              : 'text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)]'
                           }`}
                         >
                           <Layers className="w-3.5 h-3.5" />
@@ -1049,8 +1063,8 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                           onClick={() => setRangePickerTab('slice')}
                           className={`min-h-[34px] px-2.5 py-1 rounded-md text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors ${
                             rangePickerTab === 'slice'
-                              ? 'bg-[#FCF9F2] text-[#1F1B18] font-semibold shadow-xs'
-                              : 'text-[#5C544B] hover:text-[#1F1B18]'
+                              ? 'bg-[var(--wa-surface)] text-[var(--wa-ink)] font-semibold shadow-xs'
+                              : 'text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)]'
                           }`}
                         >
                           <Hash className="w-3.5 h-3.5" />
@@ -1061,7 +1075,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenSettings('range')}
-                        className="text-[11px] text-[#1E3F5A] hover:underline cursor-pointer font-medium"
+                        className="text-[11px] text-[#9E4B54] dark:text-[#F09BA4] hover:underline cursor-pointer font-semibold"
                       >
                         詳細設定へ
                       </button>
@@ -1084,23 +1098,23 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                                 ch.id === 'ch7' ? 'col-span-2' : ''
                               } ${
                                 isSelected
-                                  ? 'bg-[#1E3F5A] text-[#FCF9F2] border-[#1E3F5A]'
-                                  : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#1F1B18] hover:border-[#B8AFA0]'
+                                  ? 'bg-[#9E4B54] text-[#FCF9F2] border-[#9E4B54]'
+                                  : 'bg-[var(--wa-surface-alt)] border-[var(--wa-border)] text-[var(--wa-ink)] hover:border-[#9E4B54]/60'
                               }`}
                             >
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="font-mincho text-xs font-bold shrink-0">{ch.shortName}</span>
-                                <span className={`text-[10px] font-mono tabular-nums ${isSelected ? 'text-[#CBD5E1]' : 'text-[#6B635B]'}`}>
+                                <span className={`text-[10px] font-mono tabular-nums ${isSelected ? 'text-[#F4E6E7]' : 'text-[var(--wa-ink-muted)]'}`}>
                                   {ch.start}〜{ch.end}
                                 </span>
                               </div>
                               <span
                                 className={`text-[10px] font-mono tabular-nums shrink-0 ${
                                   isSelected
-                                    ? 'text-[#E2E8F0]'
+                                    ? 'text-[#FCF9F2]'
                                     : ch.count > 0
-                                    ? 'text-[#2F5D46] font-semibold'
-                                    : 'text-[#9E9382]'
+                                    ? 'text-[#3F6351] dark:text-[#86CE9F] font-semibold'
+                                    : 'text-[var(--wa-ink-muted)]'
                                 }`}
                               >
                                 {ch.count}語
@@ -1124,8 +1138,8 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                               }}
                               className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-mono tabular-nums transition-colors border whitespace-nowrap cursor-pointer ${
                                 isSelected
-                                  ? 'bg-[#1F1B18] text-[#FCF9F2] border-[#1F1B18] font-semibold'
-                                  : 'bg-[#F5F0E6] border-[#DDD4C0] text-[#5C544B] hover:text-[#1F1B18] hover:border-[#B8AFA0]'
+                                  ? 'bg-[#9E4B54] text-[#FCF9F2] border-[#9E4B54] font-semibold'
+                                  : 'bg-[var(--wa-surface-alt)] border-[var(--wa-border)] text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)] hover:border-[#9E4B54]/60'
                               }`}
                             >
                               {sec.label}
@@ -1140,7 +1154,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
             </div>
 
             {/* Primary Actions */}
-            <div className="pt-4 border-t border-[#E5DEC9] space-y-2.5">
+            <div className="pt-4 border-t border-[var(--wa-border-subtle)] space-y-2.5">
               {studySubject === 'jodoshi' && onStartJodoshiTimer ? (
                 <button
                   type="button"
@@ -1156,7 +1170,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     )
                   }
                   disabled={!canStartStudy}
-                  className="rpg-btn-primary w-full min-h-[52px] py-3.5 px-6 rounded-xl disabled:opacity-45 disabled:pointer-events-none font-bold text-base flex items-center justify-center gap-3 cursor-pointer"
+                  className="wa-tactile-cta wa-tactile-cta--enji w-full min-h-[52px] py-3.5 px-6 rounded-xl disabled:opacity-45 disabled:pointer-events-none font-bold text-base flex items-center justify-center gap-3 cursor-pointer"
                 >
                   <Play className="w-5 h-5 fill-current" />
                   <span className="font-mincho tracking-wider text-lg">
@@ -1168,7 +1182,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={onStart}
                   disabled={!canStartStudy}
-                  className="rpg-btn-primary w-full min-h-[52px] py-3.5 px-6 rounded-xl disabled:opacity-45 disabled:pointer-events-none font-bold text-base flex items-center justify-center gap-3 cursor-pointer"
+                  className="wa-tactile-cta wa-tactile-cta--enji w-full min-h-[52px] py-3.5 px-6 rounded-xl disabled:opacity-45 disabled:pointer-events-none font-bold text-base flex items-center justify-center gap-3 cursor-pointer"
                 >
                   <Play className="w-5 h-5 fill-current" />
                   <span className="font-mincho tracking-wider text-lg">
@@ -1189,7 +1203,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     <button
                       type="button"
                       onClick={onOpenJodoshi}
-                      className="rpg-btn-wood min-h-[44px] py-2 px-3 rounded-xl text-[#7A3540] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--wa-season-soft)]/70 hover:bg-[var(--wa-season-soft)] border border-[#9E4B54]/35 text-[#9E4B54] dark:text-[#F09BA4] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <ScrollText className="w-4 h-4 shrink-0" />
                       <span>助動詞 活用表・練習へ</span>
@@ -1199,10 +1213,10 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     <button
                       type="button"
                       onClick={onOpenJodoshiTest}
-                      className="rpg-btn-wood min-h-[44px] py-2 px-3 rounded-xl text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-[var(--wa-ink)] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
-                      <FileCheck2 className="w-4 h-4 shrink-0" />
-                      <span>助動詞 本格確認テスト</span>
+                      <FileCheck2 className="w-4 h-4 shrink-0 text-[#5D6B7A] dark:text-[#B5C4D4]" />
+                      <span>助動詞 確認テスト</span>
                     </button>
                   )}
                 </div>
@@ -1213,20 +1227,20 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={onStartExamTimer}
                   disabled={totalBoldWords === 0}
-                  className="rpg-btn-wood min-h-[44px] py-2 px-3 rounded-xl disabled:opacity-45 text-[#8C2A1C] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--wa-season-soft)]/55 hover:bg-[var(--wa-season-soft)] border border-[#9E4B54]/30 disabled:opacity-45 text-[#9E4B54] dark:text-[#F09BA4] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                 >
-                  <Target className="w-4 h-4 text-[#B83B2A] shrink-0" />
+                  <Target className="w-4 h-4 shrink-0" />
                   <span>
-                    試験直前（太字のみ{totalBoldWords > 0 ? ` ${rangedBoldWords > 0 ? rangedBoldWords : totalBoldWords}語` : ''}）
+                    大切な意味だけ{totalBoldWords > 0 ? ` ${rangedBoldWords > 0 ? rangedBoldWords : totalBoldWords}語` : ''}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onStartTodayReview10('timer')}
                   disabled={words.length === 0}
-                  className="rpg-btn-wood min-h-[44px] py-2 px-3 rounded-xl disabled:opacity-45 text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] disabled:opacity-45 text-[var(--wa-ink)] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                 >
-                  <CalendarCheck className="w-4 h-4 shrink-0" />
+                  <CalendarCheck className="w-4 h-4 shrink-0 text-[#3F6351] dark:text-[#86CE9F]" />
                   <span>今日の復習10語{dueCount > 0 ? `（要復習${dueCount}）` : ''}</span>
                 </button>
               </div>
@@ -1236,24 +1250,24 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   type="button"
                   onClick={onOpenTest}
                   disabled={words.length === 0}
-                  className="rpg-btn-wood min-h-[44px] py-2.5 px-2.5 rounded-xl disabled:opacity-45 text-[#1E3F5A] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] py-2.5 px-2.5 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] disabled:opacity-45 text-[var(--wa-ink)] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                 >
-                  <FileCheck2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>本格テスト</span>
+                  <FileCheck2 className="w-3.5 h-3.5 shrink-0 text-[#9E4B54] dark:text-[#F09BA4]" />
+                  <span>確認テスト</span>
                 </button>
                 <button
                   type="button"
                   onClick={onOpenWordbook}
-                  className="rpg-btn-wood min-h-[44px] py-2.5 px-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] py-2.5 px-2.5 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-[var(--wa-ink)] text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors"
                 >
                   古文単語帳
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenSettings('display')}
-                  className="rpg-btn-wood min-h-[44px] py-2.5 px-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] py-2.5 px-2.5 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-[var(--wa-ink-sub)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                 >
-                  <Settings className="w-3.5 h-3.5 text-[#5C544B]" />
+                  <Settings className="w-3.5 h-3.5" />
                   <span>詳細設定</span>
                 </button>
               </div>

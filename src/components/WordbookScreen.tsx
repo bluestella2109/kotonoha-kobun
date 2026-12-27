@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -18,23 +18,20 @@ import {
   LayoutGrid,
   List,
   CalendarCheck,
-  ScrollText,
   Shuffle,
   StickyNote,
-  ChevronDown,
-  ChevronUp,
   ChevronLeft,
   ChevronRight,
-  Home,
   Clock,
-  Feather,
-  Compass,
   BarChart3,
-  Settings,
-  Gamepad2,
   Bookmark,
   Utensils,
   HelpCircle,
+  Menu,
+  Sparkles,
+  Layers,
+  AlertCircle,
+  RotateCcw,
 } from 'lucide-react';
 import { WordItem, TimerSettings, KOBUN_CHAPTERS, getKobunPart } from '../types';
 import {
@@ -71,6 +68,29 @@ import { DojoMode } from './PracticeDojoScreen';
 type WordbookListStyle = 'grid' | 'list';
 type WordbookSortMode = 'id' | 'kana' | 'miss' | 'due' | 'unmastered';
 type RedSheetTarget = 'meaning' | 'word';
+type PageSizeOption = 10 | 20 | 30 | 50 | 100 | 'all';
+
+const PAGE_SIZE_STORAGE_KEY = 'kobuntimer_wordbook_page_size_v1';
+const PAGE_SIZE_OPTIONS: Array<{ value: PageSizeOption; label: string }> = [
+  { value: 10, label: '10件' },
+  { value: 20, label: '20件' },
+  { value: 30, label: '30件' },
+  { value: 50, label: '50件' },
+  { value: 100, label: '100件' },
+  { value: 'all', label: 'すべて' },
+];
+
+function loadSavedPageSize(): PageSizeOption {
+  try {
+    const raw = localStorage.getItem(PAGE_SIZE_STORAGE_KEY);
+    if (raw === 'all') return 'all';
+    const num = Number(raw);
+    if (num === 10 || num === 20 || num === 30 || num === 50 || num === 100) return num;
+  } catch {
+    // ignore storage errors
+  }
+  return 20;
+}
 
 interface WordbookScreenProps {
   words: WordItem[];
@@ -89,6 +109,7 @@ interface WordbookScreenProps {
   onOpenKanbun?: () => void;
   onOpenAnalytics?: () => void;
   onOpenSettings?: () => void;
+  onToggleMenu?: () => void;
   isSyncingSheet?: boolean;
   hasCustomSheetUrl?: boolean;
   onSyncSheet?: () => void;
@@ -110,14 +131,17 @@ function formatStudyHours(seconds: number): string {
   return `${(total / 3600).toFixed(1)}時間`;
 }
 
-/** Delicate corner seigaiha wave pattern SVG for hero card & sidebar */
+function formatRelativeDate(timestamp?: number): string {
+  if (!timestamp) return '未学習';
+  const diffDays = Math.floor((Date.now() - timestamp) / 86_400_000);
+  if (diffDays <= 0) return '今日';
+  if (diffDays === 1) return '昨日';
+  return `${diffDays}日前`;
+}
+
+/** Delicate corner seigaiha wave pattern SVG for hero card */
 const SeigaihaCornerSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 220 120"
-    fill="none"
-    aria-hidden="true"
-    className={className}
-  >
+  <svg viewBox="0 0 220 120" fill="none" aria-hidden="true" className={className}>
     {[0, 44, 88, 132, 176].map((cx, i) => (
       <g key={i} stroke="currentColor" strokeWidth="1">
         <circle cx={cx} cy={120} r={42} />
@@ -137,15 +161,9 @@ const SeigaihaCornerSvg: React.FC<{ className?: string }> = ({ className = '' })
   </svg>
 );
 
-/** Subtle plum blossom branch accent for top-right canvas edge (IMG_0108参考) */
+/** Subtle plum blossom branch accent for top-right canvas edge */
 const PlumBranchDecorSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 560 220"
-    fill="none"
-    aria-hidden="true"
-    className={className}
-  >
-    {/* Golden mist bands */}
+  <svg viewBox="0 0 560 220" fill="none" aria-hidden="true" className={className}>
     <path
       d="M120 76h195c14 0 14 14 0 14H205c-14 0-14 14 0 14h110"
       stroke="#C9AE82"
@@ -158,7 +176,6 @@ const PlumBranchDecorSvg: React.FC<{ className?: string }> = ({ className = '' }
       strokeWidth="1.2"
       opacity="0.38"
     />
-    {/* Branch */}
     <path
       d="M560 10C495 36 446 66 392 84c-38 12-78 14-126 30"
       stroke="#6B4D42"
@@ -173,7 +190,6 @@ const PlumBranchDecorSvg: React.FC<{ className?: string }> = ({ className = '' }
       strokeLinecap="round"
       opacity="0.45"
     />
-    {/* Soft-Enji & Cream Blossoms */}
     {[
       { x: 486, y: 34, r: 11, c: '#A8555E' },
       { x: 432, y: 54, r: 10, c: '#B86A73' },
@@ -201,7 +217,6 @@ const PlumBranchDecorSvg: React.FC<{ className?: string }> = ({ className = '' }
         <circle cx="0" cy="0" r={f.r * 0.25} fill="#E4C88D" />
       </g>
     ))}
-    {/* Floating petals */}
     <ellipse cx="242" cy="128" rx="6" ry="3.2" fill="#C4747D" opacity="0.55" transform="rotate(-24 242 128)" />
     <ellipse cx="386" cy="148" rx="5.5" ry="2.8" fill="#C4747D" opacity="0.48" transform="rotate(18 386 148)" />
     <ellipse cx="186" cy="162" rx="4.5" ry="2.5" fill="#B86A73" opacity="0.4" transform="rotate(-12 186 162)" />
@@ -218,13 +233,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   onStartSelectedWords,
   onStartDojoWithWords,
   onStartTodayReview10,
-  onOpenJodoshi,
-  onOpenConsole,
-  onOpenDojo,
-  onOpenHyakunin,
-  onOpenKanbun,
-  onOpenAnalytics,
-  onOpenSettings,
+  onToggleMenu,
   isSyncingSheet,
   hasCustomSheetUrl,
   onSyncSheet,
@@ -236,18 +245,19 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const [selectedPos, setSelectedPos] = useState<'all' | PosCategory>('all');
   const [showFilterDrawer, setShowFilterDrawer] = useState(false);
   const [showWordSetPanel, setShowWordSetPanel] = useState(false);
-  const [showCardList, setShowCardList] = useState(false);
   const [listStyle, setListStyle] = useState<WordbookListStyle>('grid');
+  const [pageSize, setPageSize] = useState<PageSizeOption>(() => loadSavedPageSize());
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [sortMode, setSortMode] = useState<WordbookSortMode>('id');
   const [isRedSheetMode, setIsRedSheetMode] = useState(false);
   const [redSheetTarget, setRedSheetTarget] = useState<RedSheetTarget>('meaning');
   const [revealedWordIds, setRevealedWordIds] = useState<Set<number>>(new Set());
 
-  const [activeIndex, setActiveIndex] = useState(0);
   const [detailWord, setDetailWord] = useState<WordItem | null>(null);
   const [memoDraft, setMemoDraft] = useState('');
   const [memoSavedToast, setMemoSavedToast] = useState(false);
+  const detailScrollRef = useRef<HTMLDivElement | null>(null);
 
   const [bookmarks, setBookmarks] = useState<Set<number>>(() => getWordBookmarks());
   const [mastered, setMastered] = useState<Set<number>>(() => getMasteredWords());
@@ -280,6 +290,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     words.length > 0 ? Math.round((mastered.size / words.length) * 100) : 0;
 
   useEffect(() => {
+    try {
+      localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(pageSize));
+    } catch {
+      // ignore storage errors
+    }
+  }, [pageSize]);
+
+  useEffect(() => {
     if (detailWord) {
       setMemoDraft(personalMemos[detailWord.id] || '');
       setMemoSavedToast(false);
@@ -293,13 +311,19 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     window.setTimeout(() => setToastMessage(null), 2400);
   };
 
-  const openWordDetail = (item: WordItem) => {
-    markWordDiscovered(item.id);
-    if (settings.soundEnabled) {
-      playCardFlipSound(Math.min(0.55, settings.soundVolume));
-    }
-    setDetailWord(item);
-  };
+  const openWordDetail = useCallback(
+    (item: WordItem) => {
+      markWordDiscovered(item.id);
+      if (settings.soundEnabled) {
+        playCardFlipSound(Math.min(0.55, settings.soundVolume));
+      }
+      setDetailWord(item);
+      if (detailScrollRef.current) {
+        detailScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [settings.soundEnabled, settings.soundVolume]
+  );
 
   const handleToggleBookmark = (id: number) => {
     toggleWordBookmark(id);
@@ -466,58 +490,73 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     sortMode,
   ]);
 
-  // Keep activeIndex in range when filter changes
+  // Reset to page 1 when filters or page size change
   useEffect(() => {
-    setActiveIndex(prev => {
-      if (filteredWords.length === 0) return 0;
-      return Math.min(prev, filteredWords.length - 1);
-    });
-  }, [filteredWords.length]);
+    setCurrentPage(1);
+  }, [searchQuery, statusFilter, chapterFilter, selectedPos, sortMode, pageSize, appliedWordSet]);
 
-  const currentWord = filteredWords[activeIndex] ?? null;
-
-  const stepCard = useCallback(
-    (delta: -1 | 1) => {
-      if (filteredWords.length <= 1) return;
-      if (settings.soundEnabled) {
-        playCardFlipSound(Math.min(0.45, settings.soundVolume));
-      }
-      setActiveIndex(prev => (prev + delta + filteredWords.length) % filteredWords.length);
-    },
-    [filteredWords.length, settings.soundEnabled, settings.soundVolume]
+  const effectivePageSize = pageSize === 'all' ? Math.max(1, filteredWords.length) : pageSize;
+  const totalPages = Math.max(1, Math.ceil(filteredWords.length / effectivePageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStartIdx = (safePage - 1) * effectivePageSize;
+  const pageItems = useMemo(
+    () =>
+      pageSize === 'all'
+        ? filteredWords
+        : filteredWords.slice(pageStartIdx, pageStartIdx + pageSize),
+    [filteredWords, pageSize, pageStartIdx]
   );
 
-  const handleJumpRandom = () => {
-    if (filteredWords.length <= 1) return;
-    let nextIdx = activeIndex;
-    while (nextIdx === activeIndex) {
+  const detailWordIndex = useMemo(() => {
+    if (!detailWord) return -1;
+    return filteredWords.findIndex(w => w.id === detailWord.id);
+  }, [detailWord, filteredWords]);
+
+  const handleStepDetail = useCallback(
+    (delta: -1 | 1) => {
+      if (filteredWords.length === 0) return;
+      const baseIdx = detailWordIndex === -1 ? 0 : detailWordIndex;
+      const nextIdx = (baseIdx + delta + filteredWords.length) % filteredWords.length;
+      openWordDetail(filteredWords[nextIdx]);
+    },
+    [detailWordIndex, filteredWords, openWordDetail]
+  );
+
+  const handleJumpRandomDetail = () => {
+    if (filteredWords.length === 0) return;
+    if (filteredWords.length === 1) {
+      openWordDetail(filteredWords[0]);
+      return;
+    }
+    let nextIdx = detailWordIndex;
+    while (nextIdx === detailWordIndex) {
       nextIdx = Math.floor(Math.random() * filteredWords.length);
     }
-    setActiveIndex(nextIdx);
-    if (settings.soundEnabled) {
-      playCardFlipSound(Math.min(0.55, settings.soundVolume));
-    }
     const target = filteredWords[nextIdx];
-    showToast(`#${String(target.id).padStart(3, '0')}「${target.word}」を表示しました`);
+    openWordDetail(target);
+    showToast(`#${String(target.id).padStart(3, '0')}「${target.word}」を開きました`);
   };
 
-  // Keyboard arrow stepping when viewing the hero card stage
+  // Keyboard shortcuts inside detail view
   useEffect(() => {
+    if (!detailWord) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (detailWord) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        stepCard(-1);
+        handleStepDetail(-1);
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        stepCard(1);
+        handleStepDetail(1);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        setDetailWord(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [detailWord, stepCard]);
+  }, [detailWord, handleStepDetail]);
 
   const handleResetFilters = () => {
     setSearchQuery('');
@@ -525,7 +564,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     setChapterFilter('all');
     setSelectedPos('all');
     setSortMode('id');
-    setActiveIndex(0);
+    setCurrentPage(1);
   };
 
   const hasActiveFilters =
@@ -535,12 +574,22 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     selectedPos !== 'all' ||
     sortMode !== 'id';
 
+  const handleSelectAllPage = () => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      pageItems.forEach(w => next.add(w.id));
+      return next;
+    });
+    showToast(`このページの${pageItems.length}語を選択しました`);
+  };
+
   const handleSelectAllFiltered = () => {
     setSelectedIds(prev => {
       const next = new Set(prev);
       filteredWords.forEach(w => next.add(w.id));
       return next;
     });
+    showToast(`表示条件の${filteredWords.length}語を選択しました`);
   };
 
   const handleClearSelection = () => {
@@ -582,1208 +631,959 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
     }
   };
 
-  const detailWordIndex = useMemo(() => {
-    if (!detailWord) return -1;
-    return filteredWords.findIndex(w => w.id === detailWord.id);
-  }, [detailWord, filteredWords]);
-
-  const handleStepDetail = (delta: -1 | 1) => {
-    if (detailWordIndex === -1 || filteredWords.length === 0) return;
-    const nextIdx = (detailWordIndex + delta + filteredWords.length) % filteredWords.length;
-    setActiveIndex(nextIdx);
-    openWordDetail(filteredWords[nextIdx]);
+  const handlePageChange = (page: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, page));
+    setCurrentPage(clamped);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const hideMeanings = isRedSheetMode && redSheetTarget === 'meaning';
   const hideWords = isRedSheetMode && redSheetTarget === 'word';
 
   const statusTabs = [
-    { id: 'all', label: 'すべて' },
-    { id: 'unmastered', label: '未習得' },
-    { id: 'bookmarked', label: '要チェック' },
-    { id: 'mastered', label: '覚えた' },
-    ...(boldWordCount > 0 ? [{ id: 'bold', label: '重要太字' }] : []),
-    ...(memorySummary.dueWords.length > 0 ? [{ id: 'due', label: '復習期日' }] : []),
-    ...(memoCount > 0 ? [{ id: 'memo', label: 'メモ有' }] : []),
+    { id: 'all', label: `すべて (${words.length})` },
+    { id: 'unmastered', label: `未習得 (${unmasteredCount})` },
+    { id: 'bookmarked', label: `要チェック (${bookmarks.size})` },
+    { id: 'mastered', label: `覚えた (${mastered.size})` },
+    ...(boldWordCount > 0 ? [{ id: 'bold', label: `重要太字 (${boldWordCount})` }] : []),
+    ...(memorySummary.dueWords.length > 0
+      ? [{ id: 'due', label: `復習期日 (${memorySummary.dueWords.length})` }]
+      : []),
+    ...(memoCount > 0 ? [{ id: 'memo', label: `メモ有 (${memoCount})` }] : []),
     ...(appliedWordSet ? [{ id: 'wordset', label: appliedWordSet.name }] : []),
-    ...(selectedIds.size > 0 ? [{ id: 'selected', label: `選択(${selectedIds.size})` }] : []),
+    ...(selectedIds.size > 0 ? [{ id: 'selected', label: `選択 (${selectedIds.size})` }] : []),
   ];
 
-  // Progress donut geometry
-  const ringSize = 128;
-  const ringStroke = 10;
-  const ringRadius = (ringSize - ringStroke) / 2;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringDashOffset = ringCircumference * (1 - masteredPercentage / 100);
+  // Build visible page numbers with ellipsis
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+    const items: Array<number | 'dots'> = [1];
+    if (safePage > 3) items.push('dots');
+    const start = Math.max(2, safePage - 1);
+    const end = Math.min(totalPages - 1, safePage + 1);
+    for (let i = start; i <= end; i++) items.push(i);
+    if (safePage < totalPages - 2) items.push('dots');
+    items.push(totalPages);
+    return items;
+  }, [totalPages, safePage]);
 
-  // Desktop left sidebar navigation items (only render items with real handlers)
-  const sidebarItems: Array<{
-    id: string;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    active?: boolean;
-    onClick: () => void;
-  }> = [
-    { id: 'home', label: 'ホーム', icon: Home, onClick: onBackToHome },
-    { id: 'wordbook', label: '単語帳', icon: BookOpen, active: true, onClick: () => {} },
-    ...(onOpenConsole
-      ? [{ id: 'console', label: 'タイマー', icon: Clock, onClick: onOpenConsole }]
-      : []),
-    ...(onOpenDojo
-      ? [{ id: 'dojo', label: 'クイズ・ゲーム', icon: Gamepad2, onClick: onOpenDojo }]
-      : []),
-    ...(onOpenJodoshi
-      ? [{ id: 'jodoshi', label: '助動詞', icon: ScrollText, onClick: onOpenJodoshi }]
-      : []),
-    ...(onOpenHyakunin
-      ? [{ id: 'hyakunin', label: '百人一首', icon: Feather, onClick: onOpenHyakunin }]
-      : []),
-    ...(onOpenKanbun
-      ? [{ id: 'kanbun', label: '漢文', icon: Compass, onClick: onOpenKanbun }]
-      : []),
-    ...(onOpenAnalytics
-      ? [{ id: 'analytics', label: '学習記録', icon: BarChart3, onClick: onOpenAnalytics }]
-      : []),
-    ...(onOpenSettings
-      ? [{ id: 'settings', label: '設定', icon: Settings, onClick: onOpenSettings }]
-      : []),
-  ];
-
-  const currentPosInfo = currentWord
-    ? getPartOfSpeechInfo(currentWord.partOfSpeech, currentWord.conjugation)
-    : null;
-  const isCurrentRevealed = currentWord ? revealedWordIds.has(currentWord.id) : false;
-  const isCurrentMeaningHidden = hideMeanings && !isCurrentRevealed;
-  const isCurrentWordHidden = hideWords && !isCurrentRevealed;
+  const showingFrom = filteredWords.length === 0 ? 0 : pageStartIdx + 1;
+  const showingTo =
+    pageSize === 'all'
+      ? filteredWords.length
+      : Math.min(filteredWords.length, pageStartIdx + pageSize);
 
   return (
-    <div className="min-h-screen washi-canvas text-[#2A2020] dark:text-[#F6EFE6] flex relative z-10 select-none">
-      {/* Desktop Left Dark-Espresso Editorial Rail (IMG_0108参考) */}
-      <aside
-        aria-label="サイドナビゲーション"
-        className="hidden lg:flex w-48 xl:w-52 shrink-0 flex-col bg-[#221A19] dark:bg-[#141010] text-[#F2EAE2] sticky top-0 h-screen overflow-hidden border-r border-[#3B2E2C]"
-      >
-        {/* Crest & Vertical Title */}
-        <button
-          type="button"
-          onClick={onBackToHome}
-          className="pt-7 pb-5 px-4 flex flex-col items-center gap-3 cursor-pointer group"
-        >
-          <UmeBlossomSvg className="w-10 h-10 transition-transform duration-300 group-hover:rotate-12" />
-          <div className="writing-vertical font-mincho text-lg tracking-[0.28em] text-[#F4EAE2] leading-none py-1">
-            ことのは時計
-          </div>
-          <span className="text-[10px] tracking-[0.26em] text-[#B8A699] font-mono">
-            KOTONOHA
-          </span>
-        </button>
+    <div className="min-h-screen washi-canvas text-[#2A2020] dark:text-[#F6EFE6] relative z-10 overflow-x-clip">
+      {/* Decorative Plum Blossom Branch (top-right) */}
+      <PlumBranchDecorSvg className="pointer-events-none select-none absolute top-0 right-0 w-[340px] sm:w-[460px] lg:w-[540px] h-auto z-0 opacity-75 dark:opacity-22" />
 
-        <div className="w-12 h-px bg-[#C9AE82]/35 mx-auto mb-3" aria-hidden="true" />
+      {/* Toast notification */}
+      {toastMessage && (
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[120] px-4 py-2 rounded-full bg-[#2A2020] dark:bg-[#F6EFE6] text-[#FDFBF6] dark:text-[#1B1515] text-xs font-semibold shadow-lg animate-wa-rise max-w-[92vw]">
+          {toastMessage}
+        </div>
+      )}
 
-        {/* Navigation Links */}
-        <nav className="flex-1 flex flex-col gap-0.5 px-2.5 overflow-y-auto">
-          {sidebarItems.map(item => {
-            const Icon = item.icon;
-            return (
+      <main className="relative z-10 w-full max-w-6xl mx-auto px-4 pt-4 pb-32 sm:px-7 sm:pt-6 lg:px-10 lg:pt-8 lg:pb-16 space-y-5">
+        {/* Compact Top Bar: Menu Toggle + Home + Sync + Practice */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            {onToggleMenu && (
               <button
-                key={item.id}
                 type="button"
-                onClick={item.onClick}
-                aria-current={item.active ? 'page' : undefined}
-                className={`w-full min-h-[40px] px-3 py-2 rounded-lg flex items-center gap-2.5 text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
-                  item.active
-                    ? 'bg-[#9E4B54] text-[#FDFBF6] font-semibold shadow-sm'
-                    : 'text-[#D8CBBF] hover:bg-white/8 hover:text-[#FDFBF6]'
-                }`}
+                onClick={onToggleMenu}
+                aria-label="メニューを開く"
+                className="min-h-[38px] px-3 py-1.5 rounded-full bg-[#211918] hover:bg-[#322624] text-[#F4EAE2] text-xs font-medium flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
               >
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    item.active ? 'text-[#FDFBF6]' : 'text-[#C9AE82]'
-                  }`}
-                />
-                <span className="truncate">{item.label}</span>
+                <Menu className="w-4 h-4 text-[#D6B489]" />
+                <span className="hidden sm:inline">メニュー</span>
               </button>
-            );
-          })}
-        </nav>
-
-        {/* Subtle Wave Footer Motif */}
-        <SeigaihaCornerSvg className="w-full h-14 text-[#C9AE82]/22 mt-auto pointer-events-none shrink-0" />
-      </aside>
-
-      {/* Main Cream Washi Workspace */}
-      <div className="flex-1 min-w-0 relative overflow-x-clip flex flex-col">
-        {/* Decorative Plum Blossom Branch (top-right, pointer-events-none) */}
-        <PlumBranchDecorSvg className="pointer-events-none select-none absolute top-0 right-0 w-[340px] sm:w-[460px] lg:w-[540px] h-auto z-0 opacity-80 dark:opacity-22" />
-
-        {/* Toast notification */}
-        {toastMessage && (
-          <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#2A2020] dark:bg-[#F6EFE6] text-[#FDFBF6] dark:text-[#1B1515] text-xs font-semibold shadow-lg animate-wa-rise max-w-[92vw]">
-            {toastMessage}
-          </div>
-        )}
-
-        <main className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 pt-4 pb-32 sm:px-7 sm:pt-7 lg:px-10 lg:pt-8 lg:pb-16 space-y-6">
-          {/* Mobile Compact Top Row */}
-          <div className="flex lg:hidden items-center justify-between gap-2">
+            )}
             <button
               type="button"
               onClick={onBackToHome}
-              className="min-h-[36px] px-3 py-1.5 rounded-full bg-[#FDFBF6]/90 dark:bg-[#231C1B]/90 border border-[#DFD2C5] dark:border-[#433634] text-xs font-medium text-[#2A2020] dark:text-[#F6EFE6] flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[38px] px-3 py-1.5 rounded-full bg-[#FDFBF6]/92 dark:bg-[#231C1B]/92 border border-[#DFD2C5] dark:border-[#433634] text-xs font-medium text-[#2A2020] dark:text-[#F6EFE6] flex items-center gap-1.5 cursor-pointer hover:border-[#9E4B54]/60 transition-colors"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
               <span>ホーム</span>
             </button>
-
-            <div className="flex items-center gap-1.5">
-              {hasCustomSheetUrl && onSyncSheet && (
-                <button
-                  type="button"
-                  onClick={onSyncSheet}
-                  disabled={isSyncingSheet}
-                  className="min-h-[36px] min-w-[36px] rounded-full bg-[#FDFBF6]/90 dark:bg-[#231C1B]/90 border border-[#DFD2C5] dark:border-[#433634] flex items-center justify-center cursor-pointer disabled:opacity-50"
-                  aria-label="スプレッドシートを再読み込み"
-                >
-                  <RotateCw
-                    className={`w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7] ${
-                      isSyncingSheet ? 'animate-spin' : ''
-                    }`}
-                  />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={handleStartPractice}
-                disabled={filteredWords.length === 0 && selectedIds.size === 0}
-                className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#9E4B54] text-[#FDFBF6] text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-40"
-              >
-                <Play className="w-3 h-3 fill-current" />
-                <span>練習</span>
-              </button>
-            </div>
           </div>
 
-          {/* Editorial Title Header + Top-Right Mastery Pill (IMG_0108参考) */}
-          <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex items-baseline gap-3">
-                <h1 className="font-mincho text-3xl sm:text-4xl font-bold tracking-[0.08em] text-[#2A2020] dark:text-[#F6EFE6]">
-                  単語帳
-                </h1>
-                <span className="hidden sm:inline-block w-10 h-px bg-[#9E4B54]/45 align-middle mb-2" />
-              </div>
-              <div className="flex items-center gap-3 text-[11px] tracking-[0.22em] text-[#8E776B] dark:text-[#C9B3A9] font-mono">
-                <span>WORD BOOK</span>
-                <span className="flex-1 max-w-[120px] h-px bg-[#D7C6B8] dark:bg-[#4B3D3A]" />
-              </div>
-              <p className="font-mincho text-xs sm:text-sm text-[#5C4B44] dark:text-[#CBBAB2] pt-0.5">
-                ひとつひとつの言葉が、あなたの力になる。
-              </p>
-            </div>
+          <div className="flex items-center gap-1.5">
+            {hasCustomSheetUrl && onSyncSheet && (
+              <button
+                type="button"
+                onClick={onSyncSheet}
+                disabled={isSyncingSheet}
+                className="min-h-[38px] min-w-[38px] rounded-full bg-[#FDFBF6]/92 dark:bg-[#231C1B]/92 border border-[#DFD2C5] dark:border-[#433634] flex items-center justify-center cursor-pointer disabled:opacity-50"
+                aria-label="スプレッドシートを再読み込み"
+                title="スプレッドシートを再読み込み"
+              >
+                <RotateCw
+                  className={`w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7] ${
+                    isSyncingSheet ? 'animate-spin' : ''
+                  }`}
+                />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleStartPractice}
+              disabled={filteredWords.length === 0 && selectedIds.size === 0}
+              className="min-h-[38px] px-4 py-1.5 rounded-full bg-[#9E4B54] hover:bg-[#873E46] text-[#FDFBF6] text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 shadow-xs transition-colors"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>
+                {selectedIds.size > 0 ? `選択${selectedIds.size}語を練習` : 'この範囲を練習'}
+              </span>
+            </button>
+          </div>
+        </div>
 
-            {/* Right Capsule Progress Meter */}
-            <div className="self-start sm:self-auto bg-[#FDFBF6]/90 dark:bg-[#231C1B]/90 backdrop-blur-xs border border-[#DFD2C5] dark:border-[#433634] rounded-full px-5 py-2.5 shadow-[0_6px_20px_rgba(42,32,32,0.06)] min-w-[235px] sm:min-w-[260px]">
-              <div className="flex items-baseline justify-between gap-3">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-[11px] text-[#665553] dark:text-[#C9B9B5]">習得率</span>
-                  <span className="font-mincho text-2xl font-bold text-[#2A2020] dark:text-[#F6EFE6] tabular-nums leading-none">
-                    {masteredPercentage}%
-                  </span>
-                </div>
-                <span className="text-xs font-mono tabular-nums text-[#665553] dark:text-[#C9B9B5]">
-                  {mastered.size} / {words.length}語
+        {/* Editorial Title Header + Mastery Pill */}
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-baseline gap-3">
+              <h1 className="font-mincho text-3xl sm:text-4xl font-bold tracking-[0.08em] text-[#2A2020] dark:text-[#F6EFE6]">
+                単語帳
+              </h1>
+              <span className="hidden sm:inline-block w-10 h-px bg-[#9E4B54]/45 align-middle mb-2" />
+            </div>
+            <div className="flex items-center gap-3 text-[11px] tracking-[0.22em] text-[#8E776B] dark:text-[#C9B3A9] font-mono">
+              <span>WORD BOOK</span>
+              <span className="flex-1 max-w-[120px] h-px bg-[#D7C6B8] dark:bg-[#4B3D3A]" />
+            </div>
+            <p className="font-mincho text-xs sm:text-sm text-[#5C4B44] dark:text-[#CBBAB2] pt-0.5">
+              単語をタップすると、カード型の詳細画面でくわしく確認できます。
+            </p>
+          </div>
+
+          {/* Right Capsule Progress Meter */}
+          <div className="self-start sm:self-auto bg-[#FDFBF6]/92 dark:bg-[#231C1B]/92 backdrop-blur-xs border border-[#DFD2C5] dark:border-[#433634] rounded-full px-5 py-2.5 shadow-[0_6px_20px_rgba(42,32,32,0.06)] min-w-[235px] sm:min-w-[260px]">
+            <div className="flex items-baseline justify-between gap-3">
+              <div className="flex items-baseline gap-2">
+                <span className="text-[11px] text-[#665553] dark:text-[#C9B9B5]">習得率</span>
+                <span className="font-mincho text-2xl font-bold text-[#2A2020] dark:text-[#F6EFE6] tabular-nums leading-none">
+                  {masteredPercentage}%
                 </span>
               </div>
-              <div className="w-full h-1.5 rounded-full bg-[#ECE2D5] dark:bg-[#3A2E2C] overflow-hidden mt-2">
-                <div
-                  style={{ width: `${masteredPercentage}%` }}
-                  className="h-full rounded-full bg-[#9E4B54] dark:bg-[#E59FA7] transition-all duration-500"
-                />
+              <span className="text-xs font-mono tabular-nums text-[#665553] dark:text-[#C9B9B5]">
+                {mastered.size} / {words.length}語
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[#ECE2D5] dark:bg-[#3A2E2C] overflow-hidden mt-2">
+              <div
+                style={{ width: `${masteredPercentage}%` }}
+                className="h-full rounded-full bg-[#9E4B54] dark:bg-[#E59FA7] transition-all duration-500"
+              />
+            </div>
+          </div>
+        </header>
+
+        {/* Compact Progress Summary & Quick Card-Detail Launch Strip */}
+        <section
+          aria-label="学習概要"
+          className="rounded-2xl bg-[#FDFBF6]/90 dark:bg-[#231C1B]/90 border border-[#DFD2C5] dark:border-[#433634] px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3 shadow-[0_6px_20px_rgba(42,32,32,0.04)]"
+        >
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+            <span className="flex items-center gap-1.5 text-[#5C4B44] dark:text-[#CBBAB2]">
+              <CheckCircle className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
+              <span>覚えた</span>
+              <strong className="font-mono tabular-nums text-[#2A2020] dark:text-[#F6EFE6]">
+                {mastered.size}語
+              </strong>
+            </span>
+            <span className="flex items-center gap-1.5 text-[#5C4B44] dark:text-[#CBBAB2]">
+              <Star className="w-3.5 h-3.5 text-[#9C6526] dark:text-[#E5B87B]" />
+              <span>要チェック</span>
+              <strong className="font-mono tabular-nums text-[#2A2020] dark:text-[#F6EFE6]">
+                {bookmarks.size}語
+              </strong>
+            </span>
+            <span className="flex items-center gap-1.5 text-[#5C4B44] dark:text-[#CBBAB2]">
+              <Clock className="w-3.5 h-3.5 text-[#8E776B] dark:text-[#C9B3A9]" />
+              <span>学習時間</span>
+              <strong className="font-mono tabular-nums text-[#2A2020] dark:text-[#F6EFE6]">
+                {formatStudyHours(profile.totalStudySeconds)}
+              </strong>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {onStartTodayReview10 && words.length > 0 && (
+              <button
+                type="button"
+                onClick={onStartTodayReview10}
+                className="min-h-[34px] px-3 py-1 rounded-full bg-[#F8F3EA] dark:bg-[#1B1515] border border-[#D7C6B6] dark:border-[#433634] hover:border-[#9E4B54]/60 text-xs font-medium text-[#873E46] dark:text-[#F0B8BE] flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <CalendarCheck className="w-3.5 h-3.5" />
+                <span>今日の復習10語</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (filteredWords.length > 0) openWordDetail(filteredWords[0]);
+              }}
+              disabled={filteredWords.length === 0}
+              className="min-h-[34px] px-3.5 py-1 rounded-full bg-[#F7ECEB] dark:bg-[#3A2326] border border-[#9E4B54]/40 hover:border-[#9E4B54] disabled:opacity-40 text-xs font-semibold text-[#873E46] dark:text-[#F0B8BE] flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>カード詳細でめくる</span>
+            </button>
+          </div>
+        </section>
+
+        {/* Horizontal Filter Tabs + Search + Filter + Random Strip */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="inline-flex items-center p-1 rounded-xl bg-[#EFE6DA]/85 dark:bg-[#2A2120]/90 border border-[#DFD2C5] dark:border-[#433634] overflow-x-auto max-w-full">
+            {statusTabs.map((tab, idx) => {
+              const active = statusFilter === tab.id;
+              return (
+                <React.Fragment key={tab.id}>
+                  {idx > 0 && !active && statusFilter !== statusTabs[idx - 1].id && (
+                    <span
+                      className="w-px h-3.5 bg-[#D3C3B5] dark:bg-[#493B39] shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setStatusFilter(tab.id)}
+                    className={`min-h-[34px] px-3 py-1 rounded-lg text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#9E4B54] text-[#FDFBF6] font-semibold shadow-xs'
+                        : 'text-[#564540] dark:text-[#CBBAB2] hover:text-[#2A2020] dark:hover:text-[#F6EFE6]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                </React.Fragment>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+            <div className="relative flex-1 sm:w-56 md:w-64 min-w-[160px]">
+              <Search className="w-3.5 h-3.5 text-[#8E776B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                placeholder="単語・意味・番号で検索..."
+                className="w-full h-9 rounded-full bg-[#F4ECE1]/90 dark:bg-[#241C1B] border border-[#DDD0C3] dark:border-[#433634] pl-9 pr-8 text-xs text-[#2A2020] dark:text-[#F6EFE6] placeholder-[#968277] focus:outline-none focus:border-[#9E4B54] dark:focus:border-[#D79199] transition-colors"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-[#665553] hover:text-[#2A2020] cursor-pointer"
+                  aria-label="検索をクリア"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowFilterDrawer(v => !v)}
+              aria-expanded={showFilterDrawer}
+              className={`h-9 px-3.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                showFilterDrawer ||
+                chapterFilter !== 'all' ||
+                selectedPos !== 'all' ||
+                sortMode !== 'id'
+                  ? 'bg-[#F7ECEB] dark:bg-[#3A2326] border-[#9E4B54] text-[#873E46] dark:text-[#F0B8BE]'
+                  : 'bg-[#FDFBF6]/90 dark:bg-[#241C1B] border-[#DDD0C3] dark:border-[#433634] text-[#4A3B36] dark:text-[#D7C6BE] hover:border-[#9E4B54]/60'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>絞り込み</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleJumpRandomDetail}
+              disabled={filteredWords.length === 0}
+              className="h-9 px-3.5 rounded-full bg-[#FDFBF6]/90 dark:bg-[#241C1B] border border-[#DDD0C3] dark:border-[#433634] hover:border-[#9E4B54]/60 disabled:opacity-40 text-xs font-medium text-[#4A3B36] dark:text-[#D7C6BE] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            >
+              <Shuffle className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
+              <span>ランダム</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Expandable Advanced Filter Drawer */}
+        {showFilterDrawer && (
+          <section
+            aria-label="絞り込み設定"
+            className="rounded-2xl bg-[#FDFBF6]/95 dark:bg-[#231C1B] border border-[#DFD2C5] dark:border-[#433634] p-4 sm:p-5 space-y-4 animate-wa-rise"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              <label className="space-y-1">
+                <span className="text-[#665553] dark:text-[#C9B9B5] font-medium block">章</span>
+                <select
+                  value={chapterFilter}
+                  onChange={e => setChapterFilter(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg bg-[#F8F3EA] dark:bg-[#1B1515] border border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6] focus:outline-none focus:border-[#9E4B54] cursor-pointer"
+                >
+                  <option value="all">すべての章</option>
+                  {KOBUN_CHAPTERS.map(ch => (
+                    <option key={ch.id} value={ch.id}>
+                      {ch.shortName}（{ch.start}〜{ch.end}）
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="space-y-1">
+                <span className="text-[#665553] dark:text-[#C9B9B5] font-medium block">並び順</span>
+                <select
+                  value={sortMode}
+                  onChange={e => setSortMode(e.target.value as WordbookSortMode)}
+                  className="w-full h-9 px-3 rounded-lg bg-[#F8F3EA] dark:bg-[#1B1515] border border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6] focus:outline-none focus:border-[#9E4B54] cursor-pointer"
+                >
+                  <option value="id">番号順</option>
+                  <option value="kana">五十音順</option>
+                  <option value="unmastered">未習得を先頭に</option>
+                  <option value="miss">まちがえやすい順</option>
+                  <option value="due">復習優先順</option>
+                </select>
+              </label>
+
+              <div className="space-y-1">
+                <span className="text-[#665553] dark:text-[#C9B9B5] font-medium block">
+                  赤シート（隠す項目）
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isRedSheetMode && redSheetTarget === 'meaning') {
+                        setIsRedSheetMode(false);
+                      } else {
+                        setIsRedSheetMode(true);
+                        setRedSheetTarget('meaning');
+                        setRevealedWordIds(new Set());
+                      }
+                    }}
+                    className={`flex-1 h-9 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      isRedSheetMode && redSheetTarget === 'meaning'
+                        ? 'bg-[#9E4B54] border-[#9E4B54] text-[#FDFBF6]'
+                        : 'bg-[#F8F3EA] dark:bg-[#1B1515] border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6]'
+                    }`}
+                  >
+                    意味を隠す
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isRedSheetMode && redSheetTarget === 'word') {
+                        setIsRedSheetMode(false);
+                      } else {
+                        setIsRedSheetMode(true);
+                        setRedSheetTarget('word');
+                        setRevealedWordIds(new Set());
+                      }
+                    }}
+                    className={`flex-1 h-9 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      isRedSheetMode && redSheetTarget === 'word'
+                        ? 'bg-[#9E4B54] border-[#9E4B54] text-[#FDFBF6]'
+                        : 'bg-[#F8F3EA] dark:bg-[#1B1515] border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6]'
+                    }`}
+                  >
+                    古語を隠す
+                  </button>
+                </div>
               </div>
             </div>
-          </header>
 
-          {/* Horizontal Filter Tabs + Search + Filter + Random Strip (IMG_0108参考) */}
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-1">
-            {/* Segmented Tab Strip */}
-            <div className="inline-flex items-center p-1 rounded-xl bg-[#EFE6DA]/85 dark:bg-[#2A2120]/90 border border-[#DFD2C5] dark:border-[#433634] overflow-x-auto max-w-full">
-              {statusTabs.map((tab, idx) => {
-                const active = statusFilter === tab.id;
+            <div className="flex items-center gap-1.5 flex-wrap text-xs">
+              <span className="text-[#665553] dark:text-[#C9B9B5] font-medium mr-1">品詞：</span>
+              <button
+                type="button"
+                onClick={() => setSelectedPos('all')}
+                className={`px-2.5 py-1 rounded-md border cursor-pointer transition-colors ${
+                  selectedPos === 'all'
+                    ? 'bg-[#9E4B54] text-[#FDFBF6] border-[#9E4B54] font-semibold'
+                    : 'bg-[#F8F3EA] dark:bg-[#1B1515] border-[#DCCFC5] dark:border-[#433634] text-[#665553] dark:text-[#C9B9B5]'
+                }`}
+              >
+                すべて
+              </button>
+              {POS_LEGEND_ITEMS.map(pos => {
+                const active = selectedPos === pos.id;
                 return (
-                  <React.Fragment key={tab.id}>
-                    {idx > 0 && !active && statusFilter !== statusTabs[idx - 1].id && (
-                      <span
-                        className="w-px h-3.5 bg-[#D3C3B5] dark:bg-[#493B39] shrink-0"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStatusFilter(tab.id);
-                        setActiveIndex(0);
-                      }}
-                      className={`min-h-[34px] px-3.5 py-1 rounded-lg text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                        active
-                          ? 'bg-[#9E4B54] text-[#FDFBF6] font-semibold shadow-xs'
-                          : 'text-[#564540] dark:text-[#CBBAB2] hover:text-[#2A2020] dark:hover:text-[#F6EFE6]'
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  </React.Fragment>
+                  <button
+                    key={pos.id}
+                    type="button"
+                    onClick={() => setSelectedPos(active ? 'all' : pos.id)}
+                    className={`px-2.5 py-1 rounded-md border cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#9E4B54] text-[#FDFBF6] border-[#9E4B54] font-semibold'
+                        : 'bg-[#F8F3EA] dark:bg-[#1B1515] border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6]'
+                    }`}
+                  >
+                    {pos.fullLabel}
+                  </button>
                 );
               })}
             </div>
 
-            {/* Search / Filter / Random Controls */}
-            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-              <div className="relative flex-1 sm:w-56 md:w-64 min-w-[160px]">
-                <Search className="w-3.5 h-3.5 text-[#8E776B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={e => {
-                    setSearchQuery(e.target.value);
-                    setActiveIndex(0);
-                    if (e.target.value.trim()) setShowCardList(true);
-                  }}
-                  placeholder="単語を検索..."
-                  className="w-full h-9 rounded-full bg-[#F4ECE1]/90 dark:bg-[#241C1B] border border-[#DDD0C3] dark:border-[#433634] pl-9 pr-8 text-xs text-[#2A2020] dark:text-[#F6EFE6] placeholder-[#968277] focus:outline-none focus:border-[#9E4B54] dark:focus:border-[#D79199] transition-colors"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-[#665553] hover:text-[#2A2020] cursor-pointer"
-                    aria-label="検索をクリア"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowFilterDrawer(v => !v)}
-                aria-expanded={showFilterDrawer}
-                className={`h-9 px-3.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                  showFilterDrawer || chapterFilter !== 'all' || selectedPos !== 'all' || sortMode !== 'id'
-                    ? 'bg-[#F7ECEB] dark:bg-[#3A2326] border-[#9E4B54] text-[#873E46] dark:text-[#F0B8BE]'
-                    : 'bg-[#FDFBF6]/90 dark:bg-[#241C1B] border-[#DDD0C3] dark:border-[#433634] text-[#4A3B36] dark:text-[#D7C6BE] hover:border-[#9E4B54]/60'
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>絞り込み</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleJumpRandom}
-                disabled={filteredWords.length <= 1}
-                className="h-9 px-3.5 rounded-full bg-[#FDFBF6]/90 dark:bg-[#241C1B] border border-[#DDD0C3] dark:border-[#433634] hover:border-[#9E4B54]/60 disabled:opacity-40 text-xs font-medium text-[#4A3B36] dark:text-[#D7C6BE] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0"
-              >
-                <Shuffle className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
-                <span>ランダム</span>
-              </button>
-
-              {hasCustomSheetUrl && onSyncSheet && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EFE6DB] dark:border-[#362C2B] text-xs">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={onSyncSheet}
-                  disabled={isSyncingSheet}
-                  className="hidden lg:flex h-9 w-9 rounded-full bg-[#FDFBF6]/90 dark:bg-[#241C1B] border border-[#DDD0C3] dark:border-[#433634] hover:border-[#9E4B54]/60 items-center justify-center cursor-pointer disabled:opacity-50 shrink-0"
-                  title="スプレッドシートを再読み込み"
-                >
-                  <RotateCw
-                    className={`w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7] ${
-                      isSyncingSheet ? 'animate-spin' : ''
-                    }`}
-                  />
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="h-px w-full bg-[#E3D6C9] dark:bg-[#3A2E2C]" aria-hidden="true" />
-
-          {/* Expandable Advanced Filter Drawer */}
-          {showFilterDrawer && (
-            <section
-              aria-label="絞り込み設定"
-              className="rounded-2xl bg-[#FDFBF6]/95 dark:bg-[#231C1B] border border-[#DFD2C5] dark:border-[#433634] p-4 sm:p-5 space-y-4 animate-wa-rise"
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                <label className="space-y-1">
-                  <span className="text-[#665553] dark:text-[#C9B9B5] font-medium block">章</span>
-                  <select
-                    value={chapterFilter}
-                    onChange={e => {
-                      setChapterFilter(e.target.value);
-                      setActiveIndex(0);
-                    }}
-                    className="w-full h-9 px-3 rounded-lg bg-[#F8F3EA] dark:bg-[#1B1515] border border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6] focus:outline-none focus:border-[#9E4B54] cursor-pointer"
-                  >
-                    <option value="all">すべての章</option>
-                    {KOBUN_CHAPTERS.map(ch => (
-                      <option key={ch.id} value={ch.id}>
-                        {ch.shortName}（{ch.start}〜{ch.end}）
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="space-y-1">
-                  <span className="text-[#665553] dark:text-[#C9B9B5] font-medium block">
-                    並び順
-                  </span>
-                  <select
-                    value={sortMode}
-                    onChange={e => {
-                      setSortMode(e.target.value as WordbookSortMode);
-                      setActiveIndex(0);
-                    }}
-                    className="w-full h-9 px-3 rounded-lg bg-[#F8F3EA] dark:bg-[#1B1515] border border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6] focus:outline-none focus:border-[#9E4B54] cursor-pointer"
-                  >
-                    <option value="id">番号順</option>
-                    <option value="kana">五十音順</option>
-                    <option value="unmastered">未習得を先頭に</option>
-                    <option value="miss">まちがえやすい順</option>
-                    <option value="due">復習優先順</option>
-                  </select>
-                </label>
-
-                <div className="space-y-1">
-                  <span className="text-[#665553] dark:text-[#C9B9B5] font-medium block">
-                    赤シート（隠す項目）
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isRedSheetMode && redSheetTarget === 'meaning') {
-                          setIsRedSheetMode(false);
-                        } else {
-                          setIsRedSheetMode(true);
-                          setRedSheetTarget('meaning');
-                          setRevealedWordIds(new Set());
-                        }
-                      }}
-                      className={`flex-1 h-9 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
-                        isRedSheetMode && redSheetTarget === 'meaning'
-                          ? 'bg-[#9E4B54] border-[#9E4B54] text-[#FDFBF6]'
-                          : 'bg-[#F8F3EA] dark:bg-[#1B1515] border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6]'
-                      }`}
-                    >
-                      意味を隠す
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (isRedSheetMode && redSheetTarget === 'word') {
-                          setIsRedSheetMode(false);
-                        } else {
-                          setIsRedSheetMode(true);
-                          setRedSheetTarget('word');
-                          setRevealedWordIds(new Set());
-                        }
-                      }}
-                      className={`flex-1 h-9 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
-                        isRedSheetMode && redSheetTarget === 'word'
-                          ? 'bg-[#9E4B54] border-[#9E4B54] text-[#FDFBF6]'
-                          : 'bg-[#F8F3EA] dark:bg-[#1B1515] border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6]'
-                      }`}
-                    >
-                      古語を隠す
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                <span className="text-[#665553] dark:text-[#C9B9B5] font-medium mr-1">品詞：</span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedPos('all')}
-                  className={`px-2.5 py-1 rounded-md border cursor-pointer transition-colors ${
-                    selectedPos === 'all'
-                      ? 'bg-[#9E4B54] text-[#FDFBF6] border-[#9E4B54] font-semibold'
-                      : 'bg-[#F8F3EA] dark:bg-[#1B1515] border-[#DCCFC5] dark:border-[#433634] text-[#665553] dark:text-[#C9B9B5]'
+                  onClick={() => setShowWordSetPanel(v => !v)}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg border font-medium flex items-center gap-1.5 cursor-pointer ${
+                    showWordSetPanel
+                      ? 'bg-[#F7ECEB] dark:bg-[#3A2326] border-[#9E4B54] text-[#873E46] dark:text-[#F0B8BE]'
+                      : 'bg-[#F8F3EA] dark:bg-[#1B1515] border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6]'
                   }`}
                 >
-                  すべて
+                  <Bookmark className="w-3.5 h-3.5" />
+                  <span>マイセット</span>
                 </button>
-                {POS_LEGEND_ITEMS.map(pos => {
-                  const active = selectedPos === pos.id;
-                  return (
-                    <button
-                      key={pos.id}
-                      type="button"
-                      onClick={() => setSelectedPos(active ? 'all' : pos.id)}
-                      className={`px-2.5 py-1 rounded-md border cursor-pointer transition-colors ${
-                        active
-                          ? 'bg-[#9E4B54] text-[#FDFBF6] border-[#9E4B54] font-semibold'
-                          : 'bg-[#F8F3EA] dark:bg-[#1B1515] border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6]'
-                      }`}
-                    >
-                      {pos.fullLabel}
-                    </button>
-                  );
-                })}
+                <button
+                  type="button"
+                  onClick={handleSelectAllPage}
+                  disabled={pageItems.length === 0}
+                  className="min-h-[34px] px-3 py-1 rounded-lg border border-[#DCCFC5] dark:border-[#433634] bg-[#F8F3EA] dark:bg-[#1B1515] text-[#2A2020] dark:text-[#F6EFE6] font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                >
+                  <CheckSquare className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
+                  <span>このページを選択</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSelectAllFiltered}
+                  disabled={filteredWords.length === 0}
+                  className="min-h-[34px] px-3 py-1 rounded-lg border border-[#DCCFC5] dark:border-[#433634] bg-[#F8F3EA] dark:bg-[#1B1515] text-[#2A2020] dark:text-[#F6EFE6] font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                >
+                  <Layers className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
+                  <span>絞り込み全件を選択</span>
+                </button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#EFE6DB] dark:border-[#362C2B] text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowWordSetPanel(v => !v)}
-                    className={`min-h-[34px] px-3 py-1 rounded-lg border font-medium flex items-center gap-1.5 cursor-pointer ${
-                      showWordSetPanel
-                        ? 'bg-[#F7ECEB] dark:bg-[#3A2326] border-[#9E4B54] text-[#873E46] dark:text-[#F0B8BE]'
-                        : 'bg-[#F8F3EA] dark:bg-[#1B1515] border-[#DCCFC5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6]'
-                    }`}
-                  >
-                    <Bookmark className="w-3.5 h-3.5" />
-                    <span>マイセット</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSelectAllFiltered}
-                    disabled={filteredWords.length === 0}
-                    className="min-h-[34px] px-3 py-1 rounded-lg border border-[#DCCFC5] dark:border-[#433634] bg-[#F8F3EA] dark:bg-[#1B1515] text-[#2A2020] dark:text-[#F6EFE6] font-medium flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
-                  >
-                    <CheckSquare className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
-                    <span>表示中をすべて選択</span>
-                  </button>
-                </div>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="text-xs font-semibold text-[#9E4B54] dark:text-[#E59FA7] hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>条件をリセット</span>
+                </button>
+              )}
+            </div>
+          </section>
+        )}
 
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={handleResetFilters}
-                    className="text-xs font-semibold text-[#9E4B54] dark:text-[#E59FA7] hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>条件をリセット</span>
-                  </button>
-                )}
-              </div>
-            </section>
-          )}
-
-          {showWordSetPanel && (
-            <WordSetQuickBar
-              allWords={words}
-              currentRangeStart={
-                filteredWords.length > 0
-                  ? Math.min(...filteredWords.map(w => w.id))
-                  : settings.rangeStart
-              }
-              currentRangeEnd={
-                filteredWords.length > 0
-                  ? Math.max(...filteredWords.map(w => w.id))
-                  : settings.rangeEnd
-              }
-              selectedWordIds={Array.from(selectedIds)}
-              activeWordSetId={appliedWordSet?.id ?? activeWordSetId}
-              onApplyWordSet={(set, target) => {
-                if (target === 'apply_only' || !target) {
-                  setAppliedWordSet(set);
-                  setStatusFilter('wordset');
-                  const resolved = resolveWordSetWords(set, words);
-                  if (set.kind === 'ids' && resolved.length > 0) {
-                    setSelectedIds(new Set(resolved.map(w => w.id)));
-                  }
+        {showWordSetPanel && (
+          <WordSetQuickBar
+            allWords={words}
+            currentRangeStart={
+              filteredWords.length > 0
+                ? Math.min(...filteredWords.map(w => w.id))
+                : settings.rangeStart
+            }
+            currentRangeEnd={
+              filteredWords.length > 0
+                ? Math.max(...filteredWords.map(w => w.id))
+                : settings.rangeEnd
+            }
+            selectedWordIds={Array.from(selectedIds)}
+            activeWordSetId={appliedWordSet?.id ?? activeWordSetId}
+            onApplyWordSet={(set, target) => {
+              if (target === 'apply_only' || !target) {
+                setAppliedWordSet(set);
+                setStatusFilter('wordset');
+                const resolved = resolveWordSetWords(set, words);
+                if (set.kind === 'ids' && resolved.length > 0) {
+                  setSelectedIds(new Set(resolved.map(w => w.id)));
                 }
-                onApplyWordSet?.(set, target);
-              }}
-              allowCreate
-              showLaunchActions
-              title="よく使う単語セット（保存・呼び出し）"
-            />
-          )}
+              }
+              onApplyWordSet?.(set, target);
+            }}
+            allowCreate
+            showLaunchActions
+            title="よく使う単語セット（保存・呼び出し）"
+          />
+        )}
 
-          {/* Main 2-Column Showcase Stage (IMG_0108参考) */}
-          {filteredWords.length === 0 || !currentWord ? (
-            <div className="text-center py-20 px-4 rounded-2xl border border-dashed border-[#DCCFC5] dark:border-[#433634] bg-[#FDFBF6]/80 dark:bg-[#231C1B]/80">
-              <BookOpen className="w-10 h-10 text-[#B4A09B] mx-auto mb-3" />
-              <h3 className="font-mincho text-lg font-bold text-[#2A2020] dark:text-[#F6EFE6]">
-                条件に合う単語が見つかりませんでした
-              </h3>
-              <p className="text-xs text-[#665553] dark:text-[#C9B9B5] mt-1">
-                検索する言葉を変えるか、絞り込みをリセットしてください。
-              </p>
+        {/* List Controls Bar: Result Count + ⑤ Display Count Selector + View Switch + Red Sheet */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 pb-2 border-b border-[#E3D6C9] dark:border-[#3A2E2C]">
+          <div className="flex items-center gap-2 text-xs text-[#5C4B44] dark:text-[#CBBAB2]">
+            <span className="font-mono tabular-nums font-bold text-[#2A2020] dark:text-[#F6EFE6]">
+              全 {filteredWords.length} 語
+            </span>
+            {filteredWords.length > 0 && (
+              <span className="font-mono tabular-nums">
+                （{showingFrom}〜{showingTo}語を表示）
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Display Count Selector (⑤) */}
+            <label className="inline-flex items-center gap-1.5 text-xs text-[#5C4B44] dark:text-[#CBBAB2]">
+              <span className="whitespace-nowrap">表示数</span>
+              <select
+                value={pageSize}
+                onChange={e => {
+                  const val = e.target.value;
+                  setPageSize(val === 'all' ? 'all' : (Number(val) as PageSizeOption));
+                }}
+                aria-label="1ページの表示数"
+                className="h-8 px-2.5 rounded-lg bg-[#FDFBF6] dark:bg-[#231C1B] border border-[#D7C6B6] dark:border-[#433634] text-xs font-mono font-semibold text-[#2A2020] dark:text-[#F6EFE6] focus:outline-none focus:border-[#9E4B54] cursor-pointer"
+              >
+                {PAGE_SIZE_OPTIONS.map(opt => (
+                  <option key={String(opt.value)} value={String(opt.value)}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {/* Quick Red Sheet Toggle */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsRedSheetMode(r => !r);
+                setRevealedWordIds(new Set());
+              }}
+              aria-pressed={isRedSheetMode}
+              className={`h-8 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                isRedSheetMode
+                  ? 'bg-[#9E4B54] border-[#9E4B54] text-[#FDFBF6]'
+                  : 'bg-[#FDFBF6] dark:bg-[#231C1B] border-[#D7C6B6] dark:border-[#433634] text-[#5C4B44] dark:text-[#CBBAB2] hover:border-[#9E4B54]/60'
+              }`}
+            >
+              {isRedSheetMode ? (
+                <EyeOff className="w-3.5 h-3.5" />
+              ) : (
+                <Eye className="w-3.5 h-3.5" />
+              )}
+              <span>赤シート</span>
+            </button>
+
+            {/* Card / List Toggle */}
+            <div className="inline-flex p-0.5 rounded-lg bg-[#EFE6DA] dark:bg-[#2A2120] border border-[#DFD2C5] dark:border-[#433634]">
               <button
                 type="button"
-                onClick={handleResetFilters}
-                className="mt-4 px-5 py-2.5 rounded-full bg-[#9E4B54] hover:bg-[#873E46] text-[#FDFBF6] text-xs font-semibold transition-colors cursor-pointer"
+                onClick={() => setListStyle('grid')}
+                className={`h-7 px-2.5 rounded-md text-xs flex items-center gap-1 cursor-pointer transition-colors ${
+                  listStyle === 'grid'
+                    ? 'bg-[#FDFBF6] dark:bg-[#1B1515] text-[#2A2020] dark:text-[#F6EFE6] font-semibold shadow-xs'
+                    : 'text-[#665553] dark:text-[#C9B9B5]'
+                }`}
               >
-                条件をリセット
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>カード</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setListStyle('list')}
+                className={`h-7 px-2.5 rounded-md text-xs flex items-center gap-1 cursor-pointer transition-colors ${
+                  listStyle === 'list'
+                    ? 'bg-[#FDFBF6] dark:bg-[#1B1515] text-[#2A2020] dark:text-[#F6EFE6] font-semibold shadow-xs'
+                    : 'text-[#665553] dark:text-[#C9B9B5]'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>一覧</span>
               </button>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_242px] gap-6 items-start">
-              {/* LEFT: Centerpiece Word Card Carousel */}
-              <div className="space-y-5 min-w-0">
-                <div className="flex items-center gap-2 sm:gap-4">
-                  {/* Left Flanking Arrow (desktop/tablet) */}
-                  <button
-                    type="button"
-                    onClick={() => stepCard(-1)}
-                    disabled={filteredWords.length <= 1}
-                    aria-label="前のカード"
-                    className="hidden sm:flex w-10 h-10 shrink-0 rounded-full bg-[#FDFBF6]/90 dark:bg-[#231C1B] border border-[#DDD0C3] dark:border-[#433634] hover:border-[#9E4B54]/70 hover:text-[#9E4B54] disabled:opacity-35 items-center justify-center shadow-[0_4px_14px_rgba(42,32,32,0.06)] cursor-pointer transition-colors"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
+          </div>
+        </div>
 
-                  {/* Centerpiece Cream & Soft-Enji Word Card */}
-                  <article
-                    onClick={() => openWordDetail(currentWord)}
-                    className="flex-1 min-w-0 rounded-[22px] bg-gradient-to-br from-[#FDFBF6] via-[#FAF4EA] to-[#F4EBDC] dark:from-[#28201E] dark:via-[#231C1B] dark:to-[#1E1716] border border-[#CBB6A0]/85 dark:border-[#554442] shadow-[0_16px_42px_rgba(42,32,32,0.09)] px-5 py-5 sm:px-9 sm:py-7 min-h-[330px] sm:min-h-[385px] flex flex-col justify-between relative overflow-hidden cursor-pointer transition-transform duration-300 hover:border-[#9E4B54]/55"
-                  >
-                    {/* Delicate Seigaiha Wave Motif in Bottom-Left */}
-                    <SeigaihaCornerSvg className="pointer-events-none absolute -bottom-3 -left-2 w-48 sm:w-56 h-auto text-[#C6B19A]/35 dark:text-[#C6B19A]/12" />
+        {/* Main Word Grid / List */}
+        {filteredWords.length === 0 ? (
+          <div className="text-center py-20 px-4 rounded-2xl border border-dashed border-[#DCCFC5] dark:border-[#433634] bg-[#FDFBF6]/80 dark:bg-[#231C1B]/80">
+            <BookOpen className="w-10 h-10 text-[#B4A09B] mx-auto mb-3" />
+            <h3 className="font-mincho text-lg font-bold text-[#2A2020] dark:text-[#F6EFE6]">
+              条件に合う単語が見つかりませんでした
+            </h3>
+            <p className="text-xs text-[#665553] dark:text-[#C9B9B5] mt-1">
+              検索する言葉を変えるか、絞り込みをリセットしてください。
+            </p>
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="mt-4 px-5 py-2.5 rounded-full bg-[#9E4B54] hover:bg-[#873E46] text-[#FDFBF6] text-xs font-semibold transition-colors cursor-pointer"
+            >
+              条件をリセット
+            </button>
+          </div>
+        ) : listStyle === 'list' ? (
+          <div className="rounded-2xl bg-[#FDFBF6] dark:bg-[#231C1B] border border-[#DFD2C5] dark:border-[#433634] overflow-hidden divide-y divide-[#EFE6DB] dark:divide-[#362C2B] shadow-[0_6px_22px_rgba(42,32,32,0.05)]">
+            {pageItems.map(item => {
+              const isMastered = mastered.has(item.id);
+              const isBookmarked = bookmarks.has(item.id);
+              const isSelected = selectedIds.has(item.id);
+              const isRevealed = revealedWordIds.has(item.id);
+              const isMeaningHidden = hideMeanings && !isRevealed;
+              const isWordHidden = hideWords && !isRevealed;
+              const hasMemo = Boolean(personalMemos[item.id]);
+              const isDue = Boolean(memorySummary.prioritiesById[item.id]?.isDue);
 
-                    {/* Top Meta Bar */}
-                    <div className="relative z-10 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-sm font-mono tabular-nums text-[#5C4B44] dark:text-[#C9B9B5]">
-                        <button
-                          type="button"
-                          onClick={e => {
-                            e.stopPropagation();
-                            handleToggleSelect(currentWord.id);
-                          }}
-                          className={`p-0.5 rounded cursor-pointer transition-colors ${
-                            selectedIds.has(currentWord.id)
-                              ? 'text-[#9E4B54] dark:text-[#E59FA7]'
-                              : 'text-[#B4A09B] hover:text-[#2A2020] dark:hover:text-[#F6EFE6]'
-                          }`}
-                          aria-label={`No.${currentWord.id}を選択`}
-                        >
-                          {selectedIds.has(currentWord.id) ? (
-                            <CheckSquare className="w-4 h-4" />
-                          ) : (
-                            <Square className="w-4 h-4" />
-                          )}
-                        </button>
-                        <span className="font-semibold">
-                          #{String(currentWord.id).padStart(3, '0')}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-xs sm:text-sm font-mincho text-[#5C4B44] dark:text-[#D5C3BB] hidden xs:inline">
-                          古文{currentPosInfo ? `・${currentPosInfo.fullLabel}` : ''}
-                        </span>
-                        <UmeBlossomSvg className="w-5 h-5 shrink-0" petalColor="#9E4B54" />
-                        <div className="flex items-center gap-1 pl-1 border-l border-[#DFD2C5] dark:border-[#433634]">
-                          <button
-                            type="button"
-                            onClick={e => {
-                              e.stopPropagation();
-                              handleToggleBookmark(currentWord.id);
-                            }}
-                            className={`p-1.5 rounded-full transition-colors cursor-pointer ${
-                              bookmarks.has(currentWord.id)
-                                ? 'bg-[#FBF2E4] dark:bg-[#382919] text-[#9C6526] dark:text-[#E5B87B]'
-                                : 'text-[#A6928A] hover:bg-[#F1E6D8] dark:hover:bg-[#322826]'
-                            }`}
-                            title={
-                              bookmarks.has(currentWord.id) ? '要チェックを解除' : '要チェックにする'
-                            }
-                            aria-label="要チェック"
-                          >
-                            <Star
-                              className={`w-4 h-4 ${
-                                bookmarks.has(currentWord.id) ? 'fill-current' : ''
-                              }`}
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={e => {
-                              e.stopPropagation();
-                              handleToggleMastered(currentWord.id);
-                            }}
-                            className={`p-1.5 rounded-full transition-colors cursor-pointer ${
-                              mastered.has(currentWord.id)
-                                ? 'bg-[#F7ECEB] dark:bg-[#3A2326] text-[#9E4B54] dark:text-[#E59FA7]'
-                                : 'text-[#A6928A] hover:bg-[#F1E6D8] dark:hover:bg-[#322826]'
-                            }`}
-                            title={
-                              mastered.has(currentWord.id) ? '覚えたを解除' : '覚えたにする'
-                            }
-                            aria-label="覚えた"
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Center Word Heading */}
-                    <div className="relative z-10 text-center py-6 sm:py-9 space-y-2">
-                      {isCurrentWordHidden ? (
-                        <button
-                          type="button"
-                          onClick={e => {
-                            e.stopPropagation();
-                            handleToggleReveal(currentWord.id);
-                          }}
-                          className="px-5 py-2.5 rounded-full bg-[#F7ECEB] dark:bg-[#3A2326] border border-[#9E4B54]/40 text-[#873E46] dark:text-[#F0B8BE] text-sm font-semibold cursor-pointer"
-                        >
-                          タップして古語を表示
-                        </button>
-                      ) : (
-                        <>
-                          <h2 className="font-mincho text-4xl sm:text-6xl font-bold tracking-[0.06em] text-[#2A2020] dark:text-[#F6EFE6] leading-tight">
-                            {currentWord.word}
-                          </h2>
-                          {(currentWord.kanji || currentWord.conjugation) && (
-                            <p className="text-xs sm:text-sm font-mincho text-[#7B685E] dark:text-[#C5B2AA]">
-                              {[currentWord.kanji, currentWord.conjugation]
-                                .filter(Boolean)
-                                .join(' ／ ')}
-                            </p>
-                          )}
-                        </>
-                      )}
-                    </div>
-
-                    {/* Hairline Divider + Soft-Enji「意味」Label + Meaning */}
-                    <div className="relative z-10 space-y-4">
-                      <div className="flex items-center gap-4">
-                        <div className="flex-1 h-px bg-[#D9C6B2] dark:bg-[#493B38]" />
-                        <button
-                          type="button"
-                          onClick={e => {
-                            e.stopPropagation();
-                            if (hideMeanings) handleToggleReveal(currentWord.id);
-                          }}
-                          className="px-5 py-1 rounded-full bg-[#9E4B54] text-[#FDFBF6] text-xs font-semibold tracking-[0.18em] shadow-xs cursor-pointer"
-                        >
-                          意味
-                        </button>
-                        <div className="flex-1 h-px bg-[#D9C6B2] dark:bg-[#493B38]" />
-                      </div>
-
-                      <div
-                        onClick={e => {
-                          if (hideMeanings) {
-                            e.stopPropagation();
-                            handleToggleReveal(currentWord.id);
-                          }
-                        }}
-                        className="text-center min-h-[56px] flex flex-col items-center justify-center gap-2"
-                      >
-                        {isCurrentMeaningHidden ? (
-                          <span className="px-5 py-2 rounded-full bg-[#F7ECEB] dark:bg-[#3A2326] text-[#873E46] dark:text-[#F0B8BE] text-sm font-medium cursor-pointer">
-                            タップして意味を表示
-                          </span>
-                        ) : (
-                          <>
-                            <div className="font-mincho text-lg sm:text-2xl text-[#2A2020] dark:text-[#F2E9E1] leading-relaxed max-w-xl">
-                              {currentWord.meanings?.length || currentWord.meaning ? (
-                                <MeaningDisplay
-                                  meaning={currentWord.meaning}
-                                  meanings={currentWord.meanings}
-                                  inline
-                                />
-                              ) : (
-                                getPrimaryMeaningSummary(currentWord)
-                              )}
-                            </div>
-                            {personalMemos[currentWord.id] && (
-                              <div className="inline-flex items-center gap-1 text-xs text-[#8A5A23] dark:text-[#E5B87B]">
-                                <StickyNote className="w-3.5 h-3.5 shrink-0" />
-                                <span>{personalMemos[currentWord.id]}</span>
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </article>
-
-                  {/* Right Flanking Arrow (desktop/tablet) */}
-                  <button
-                    type="button"
-                    onClick={() => stepCard(1)}
-                    disabled={filteredWords.length <= 1}
-                    aria-label="次のカード"
-                    className="hidden sm:flex w-10 h-10 shrink-0 rounded-full bg-[#FDFBF6]/90 dark:bg-[#231C1B] border border-[#DDD0C3] dark:border-[#433634] hover:border-[#9E4B54]/70 hover:text-[#9E4B54] disabled:opacity-35 items-center justify-center shadow-[0_4px_14px_rgba(42,32,32,0.06)] cursor-pointer transition-colors"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-                </div>
-
-                {/* Counter & Prev/Next Card Buttons (IMG_0108参考) */}
-                <div className="space-y-4 sm:px-14">
-                  <div className="flex items-center justify-center gap-4">
-                    <div className="w-16 h-px bg-[#D8C7B6] dark:bg-[#493B38]" />
-                    <span className="font-mono tabular-nums text-xs sm:text-sm text-[#5C4B44] dark:text-[#CBBAB2] tracking-wider">
-                      {activeIndex + 1} / {filteredWords.length}
-                    </span>
-                    <div className="w-16 h-px bg-[#D8C7B6] dark:bg-[#493B38]" />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3">
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => openWordDetail(item)}
+                  className="px-3.5 sm:px-5 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-[#F7F0E5] dark:hover:bg-[#2B2220] transition-colors"
+                >
+                  <div className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1">
                     <button
                       type="button"
-                      onClick={() => stepCard(-1)}
-                      disabled={filteredWords.length <= 1}
-                      className="min-h-[40px] px-4 sm:px-5 py-2 rounded-full bg-[#F5ECE0]/90 dark:bg-[#241C1B] border border-[#D7C6B6] dark:border-[#433634] hover:border-[#9E4B54]/60 disabled:opacity-40 text-xs font-medium text-[#3D302B] dark:text-[#EFE4DC] flex items-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <ChevronLeft className="w-4 h-4" />
-                      <span>前のカード</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => openWordDetail(currentWord)}
-                      className="min-h-[40px] px-4 py-2 rounded-full bg-[#FDFBF6]/90 dark:bg-[#241C1B] border border-[#9E4B54]/35 hover:border-[#9E4B54] text-xs font-semibold text-[#873E46] dark:text-[#F0B8BE] cursor-pointer transition-colors whitespace-nowrap"
-                    >
-                      詳細・メモを見る
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => stepCard(1)}
-                      disabled={filteredWords.length <= 1}
-                      className="min-h-[40px] px-4 sm:px-5 py-2 rounded-full bg-[#F5ECE0]/90 dark:bg-[#241C1B] border border-[#D7C6B6] dark:border-[#433634] hover:border-[#9E4B54]/60 disabled:opacity-40 text-xs font-medium text-[#3D302B] dark:text-[#EFE4DC] flex items-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <span>次のカード</span>
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Center Toggle Row: Show List + Red Sheet */}
-                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setShowCardList(v => !v)}
-                      aria-expanded={showCardList}
-                      className="min-h-[38px] px-5 py-1.5 rounded-full bg-[#F4ECE1]/95 dark:bg-[#261E1D] border border-[#D7C6B6] dark:border-[#433634] hover:border-[#9E4B54]/60 text-xs font-medium text-[#3D302B] dark:text-[#EFE4DC] flex items-center gap-1.5 shadow-[0_3px_10px_rgba(42,32,32,0.05)] cursor-pointer transition-colors"
-                    >
-                      <Eye className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
-                      <span>{showCardList ? 'カード一覧を閉じる' : 'カード一覧を表示する'}</span>
-                      {showCardList ? (
-                        <ChevronUp className="w-3.5 h-3.5" />
-                      ) : (
-                        <ChevronDown className="w-3.5 h-3.5" />
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsRedSheetMode(r => !r);
-                        setRevealedWordIds(new Set());
+                      onClick={e => {
+                        e.stopPropagation();
+                        handleToggleSelect(item.id);
                       }}
-                      aria-pressed={isRedSheetMode}
-                      className={`min-h-[38px] px-4 py-1.5 rounded-full border text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
-                        isRedSheetMode
-                          ? 'bg-[#9E4B54] border-[#9E4B54] text-[#FDFBF6]'
-                          : 'bg-[#FDFBF6]/90 dark:bg-[#261E1D] border-[#D7C6B6] dark:border-[#433634] text-[#5C4B44] dark:text-[#CBBAB2] hover:border-[#9E4B54]/60'
+                      className={`p-0.5 cursor-pointer shrink-0 ${
+                        isSelected ? 'text-[#9E4B54]' : 'text-[#B4A09B] hover:text-[#2A2020]'
+                      }`}
+                      aria-label={`No.${item.id}を選択`}
+                    >
+                      {isSelected ? (
+                        <CheckSquare className="w-4 h-4" />
+                      ) : (
+                        <Square className="w-4 h-4" />
+                      )}
+                    </button>
+
+                    <span className="font-mono text-xs text-[#7B685E] w-10 shrink-0 tabular-nums">
+                      #{String(item.id).padStart(3, '0')}
+                    </span>
+
+                    <div
+                      onClick={e => {
+                        if (hideWords) {
+                          e.stopPropagation();
+                          handleToggleReveal(item.id);
+                        }
+                      }}
+                      className={`min-w-[90px] sm:min-w-[138px] shrink-0 ${
+                        isWordHidden
+                          ? 'text-xs font-medium text-[#873E46] dark:text-[#F0B8BE]'
+                          : 'font-mincho text-base sm:text-lg font-bold text-[#2A2020] dark:text-[#F6EFE6]'
+                      } truncate`}
+                    >
+                      {isWordHidden ? 'タップで古語を表示' : item.word}
+                    </div>
+
+                    <div
+                      onClick={e => {
+                        if (hideMeanings) {
+                          e.stopPropagation();
+                          handleToggleReveal(item.id);
+                        }
+                      }}
+                      className={`flex-1 min-w-0 text-xs sm:text-sm truncate ${
+                        isMeaningHidden
+                          ? 'text-[#873E46] dark:text-[#F0B8BE] font-medium'
+                          : 'text-[#5C4B44] dark:text-[#D1C1B9]'
                       }`}
                     >
-                      {isRedSheetMode ? (
-                        <EyeOff className="w-3.5 h-3.5" />
+                      {isMeaningHidden ? (
+                        'タップで意味を表示'
                       ) : (
-                        <Eye className="w-3.5 h-3.5" />
+                        <MeaningDisplay
+                          meaning={item.meaning}
+                          meanings={item.meanings}
+                          inline
+                          compact
+                        />
                       )}
-                      <span>{isRedSheetMode ? '赤シートON' : '赤シート'}</span>
-                    </button>
+                    </div>
                   </div>
-                </div>
-              </div>
 
-              {/* RIGHT:「学習進捗」Progress Card with Circular Donut Ring (IMG_0108参考) */}
-              <aside className="rounded-[22px] bg-[#FDFBF6]/88 dark:bg-[#231C1B]/92 backdrop-blur-xs border border-[#DFD2C5] dark:border-[#433634] p-5 sm:p-6 shadow-[0_10px_28px_rgba(42,32,32,0.06)] flex flex-col items-center gap-4 relative overflow-hidden">
-                {/* Delicate Gold Cloud & Hill Footer Motif */}
-                <svg
-                  viewBox="0 0 240 60"
-                  fill="none"
-                  aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 inset-x-0 w-full h-14 opacity-30 dark:opacity-15"
-                >
-                  <path
-                    d="M0 54Q60 20 120 42T240 28V60H0Z"
-                    fill="#C9AE82"
-                  />
-                </svg>
-
-                <div className="relative z-10 flex items-center gap-1.5 text-sm font-mincho font-bold text-[#2A2020] dark:text-[#F6EFE6]">
-                  <BarChart3 className="w-4 h-4 text-[#9E4B54] dark:text-[#E59FA7]" />
-                  <span>学習進捗</span>
-                </div>
-
-                {/* Circular Donut Progress Ring */}
-                <div className="relative z-10 w-[128px] h-[128px] flex items-center justify-center">
-                  <svg width={ringSize} height={ringSize} className="-rotate-90">
-                    <circle
-                      cx={ringSize / 2}
-                      cy={ringSize / 2}
-                      r={ringRadius}
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={ringStroke}
-                      className="text-[#E7DDD0] dark:text-[#3A2F2D]"
-                    />
-                    <circle
-                      cx={ringSize / 2}
-                      cy={ringSize / 2}
-                      r={ringRadius}
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={ringStroke}
-                      strokeLinecap="round"
-                      strokeDasharray={ringCircumference}
-                      strokeDashoffset={ringDashOffset}
-                      className="text-[#9E4B54] dark:text-[#E59FA7] transition-all duration-700"
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="font-mincho text-2xl font-bold text-[#2A2020] dark:text-[#F6EFE6] tabular-nums leading-none">
-                      {masteredPercentage}%
-                    </span>
-                    <span className="text-[11px] text-[#665553] dark:text-[#C9B9B5] mt-1">
-                      習得率
-                    </span>
-                  </div>
-                </div>
-
-                {/* Real Study Stats */}
-                <div className="relative z-10 w-full space-y-2.5 text-xs pt-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-[#5C4B44] dark:text-[#CBBAB2]">
-                      <BookOpen className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
-                      <span>覚えた単語</span>
-                    </span>
-                    <span className="font-mono tabular-nums font-bold text-[#2A2020] dark:text-[#F6EFE6]">
-                      {mastered.size}語
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-[#5C4B44] dark:text-[#CBBAB2]">
-                      <Star className="w-3.5 h-3.5 text-[#9C6526] dark:text-[#E5B87B]" />
-                      <span>要チェック</span>
-                    </span>
-                    <span className="font-mono tabular-nums font-bold text-[#2A2020] dark:text-[#F6EFE6]">
-                      {bookmarks.size}語
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-[#5C4B44] dark:text-[#CBBAB2]">
-                      <Clock className="w-3.5 h-3.5 text-[#8E776B] dark:text-[#C9B3A9]" />
-                      <span>学習時間</span>
-                    </span>
-                    <span className="font-mono tabular-nums font-bold text-[#2A2020] dark:text-[#F6EFE6]">
-                      {formatStudyHours(profile.totalStudySeconds)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Quick Practice Actions */}
-                <div className="relative z-10 w-full space-y-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={handleStartPractice}
-                    disabled={filteredWords.length === 0 && selectedIds.size === 0}
-                    className="w-full min-h-[40px] rounded-full bg-[#9E4B54] hover:bg-[#873E46] disabled:opacity-40 text-[#FDFBF6] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-xs"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>
-                      {selectedIds.size > 0
-                        ? `選択${selectedIds.size}語を練習`
-                        : 'この範囲を練習'}
-                    </span>
-                  </button>
-
-                  {onStartTodayReview10 && words.length > 0 && (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {isDue && (
+                      <span className="hidden md:inline-flex items-center gap-1 text-[10px] font-medium text-[#9E4B54] dark:text-[#E59FA7]">
+                        <AlertCircle className="w-3 h-3" />
+                        <span>復習</span>
+                      </span>
+                    )}
+                    {hasMemo && (
+                      <StickyNote
+                        className="hidden sm:block w-3.5 h-3.5 text-[#9C6526] dark:text-[#E5B87B]"
+                        aria-label="メモあり"
+                      />
+                    )}
                     <button
                       type="button"
-                      onClick={onStartTodayReview10}
-                      className="w-full min-h-[36px] rounded-full bg-[#FDFBF6]/90 dark:bg-[#1B1515]/90 border border-[#D7C6B6] dark:border-[#433634] hover:border-[#9E4B54]/60 text-[#873E46] dark:text-[#F0B8BE] text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      onClick={e => {
+                        e.stopPropagation();
+                        handleToggleBookmark(item.id);
+                      }}
+                      className={`p-1.5 rounded-full cursor-pointer transition-colors ${
+                        isBookmarked
+                          ? 'text-[#9C6526] dark:text-[#E5B87B] bg-[#FBF2E4] dark:bg-[#382919]'
+                          : 'text-[#B4A09B] hover:bg-[#F1E6D8] dark:hover:bg-[#322826]'
+                      }`}
+                      aria-label="要チェック"
                     >
-                      <CalendarCheck className="w-3.5 h-3.5" />
-                      <span>今日の復習10語</span>
+                      <Star className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={e => {
+                        e.stopPropagation();
+                        handleToggleMastered(item.id);
+                      }}
+                      className={`p-1.5 rounded-full cursor-pointer transition-colors ${
+                        isMastered
+                          ? 'text-[#9E4B54] dark:text-[#E59FA7] bg-[#F7ECEB] dark:bg-[#3A2326]'
+                          : 'text-[#B4A09B] hover:bg-[#F1E6D8] dark:hover:bg-[#322826]'
+                      }`}
+                      aria-label="覚えた"
+                    >
+                      <CheckCircle className="w-4 h-4" />
+                    </button>
+                    <ChevronRight className="w-4 h-4 text-[#C6B4A7] hidden sm:block" />
+                  </div>
                 </div>
-              </aside>
-            </div>
-          )}
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {pageItems.map(item => {
+              const isMastered = mastered.has(item.id);
+              const isBookmarked = bookmarks.has(item.id);
+              const isSelected = selectedIds.has(item.id);
+              const isRevealed = revealedWordIds.has(item.id);
+              const isMeaningHidden = hideMeanings && !isRevealed;
+              const isWordHidden = hideWords && !isRevealed;
+              const hasMemo = Boolean(personalMemos[item.id]);
+              const isBold = hasBoldMeaning(item);
+              const relatedCount = item.relatedForms?.length || 0;
+              const isDue = Boolean(memorySummary.prioritiesById[item.id]?.isDue);
 
-          {/* Expandable Clean Word Grid / List Drawer */}
-          {showCardList && filteredWords.length > 0 && (
-            <section
-              aria-label="単語一覧"
-              className="pt-4 space-y-4 animate-wa-rise"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E3D6C9] dark:border-[#3A2E2C]">
-                <div className="flex items-center gap-2 text-sm font-mincho font-bold text-[#2A2020] dark:text-[#F6EFE6]">
-                  <span>単語一覧</span>
-                  <span className="font-mono text-xs font-normal text-[#665553] dark:text-[#C9B9B5] tabular-nums">
-                    {filteredWords.length}語
-                  </span>
-                </div>
-
-                <div className="inline-flex p-0.5 rounded-lg bg-[#EFE6DA] dark:bg-[#2A2120] border border-[#DFD2C5] dark:border-[#433634]">
-                  <button
-                    type="button"
-                    onClick={() => setListStyle('grid')}
-                    className={`min-h-[30px] px-2.5 py-1 rounded-md text-xs flex items-center gap-1 cursor-pointer transition-colors ${
-                      listStyle === 'grid'
-                        ? 'bg-[#FDFBF6] dark:bg-[#1B1515] text-[#2A2020] dark:text-[#F6EFE6] font-semibold shadow-xs'
-                        : 'text-[#665553] dark:text-[#C9B9B5]'
-                    }`}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                    <span>カード</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setListStyle('list')}
-                    className={`min-h-[30px] px-2.5 py-1 rounded-md text-xs flex items-center gap-1 cursor-pointer transition-colors ${
-                      listStyle === 'list'
-                        ? 'bg-[#FDFBF6] dark:bg-[#1B1515] text-[#2A2020] dark:text-[#F6EFE6] font-semibold shadow-xs'
-                        : 'text-[#665553] dark:text-[#C9B9B5]'
-                    }`}
-                  >
-                    <List className="w-3.5 h-3.5" />
-                    <span>一覧</span>
-                  </button>
-                </div>
-              </div>
-
-              {listStyle === 'list' ? (
-                <div className="rounded-2xl bg-[#FDFBF6] dark:bg-[#231C1B] border border-[#DFD2C5] dark:border-[#433634] overflow-hidden divide-y divide-[#EFE6DB] dark:divide-[#362C2B]">
-                  {filteredWords.map((item, idx) => {
-                    const isActive = idx === activeIndex;
-                    const isMastered = mastered.has(item.id);
-                    const isBookmarked = bookmarks.has(item.id);
-                    const isSelected = selectedIds.has(item.id);
-                    const isRevealed = revealedWordIds.has(item.id);
-                    const isMeaningHidden = hideMeanings && !isRevealed;
-
-                    return (
-                      <div
-                        key={item.id}
-                        className={`px-3.5 py-3 flex items-center justify-between gap-2.5 transition-colors ${
-                          isActive
-                            ? 'bg-[#F7ECEB]/75 dark:bg-[#3A2326]/55'
-                            : 'hover:bg-[#F8F3EA] dark:hover:bg-[#2A2120]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleSelect(item.id)}
-                            className={`p-0.5 cursor-pointer shrink-0 ${
-                              isSelected ? 'text-[#9E4B54]' : 'text-[#B4A09B]'
-                            }`}
-                            aria-label={`No.${item.id}を選択`}
-                          >
-                            {isSelected ? (
-                              <CheckSquare className="w-4 h-4" />
-                            ) : (
-                              <Square className="w-4 h-4" />
-                            )}
-                          </button>
-
-                          <span className="font-mono text-xs text-[#7B685E] w-9 shrink-0 tabular-nums">
-                            #{String(item.id).padStart(3, '0')}
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setActiveIndex(idx);
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className="font-mincho text-base font-bold text-[#2A2020] dark:text-[#F6EFE6] hover:text-[#9E4B54] cursor-pointer text-left truncate min-w-[84px] sm:min-w-[120px]"
-                          >
-                            {item.word}
-                          </button>
-
-                          <div
-                            onClick={() => {
-                              if (hideMeanings) handleToggleReveal(item.id);
-                              else openWordDetail(item);
-                            }}
-                            className={`flex-1 min-w-0 text-xs sm:text-sm truncate cursor-pointer ${
-                              isMeaningHidden
-                                ? 'text-[#873E46] dark:text-[#F0B8BE] font-medium'
-                                : 'text-[#5C4B44] dark:text-[#D1C1B9]'
-                            }`}
-                          >
-                            {isMeaningHidden ? (
-                              'タップで意味を表示'
-                            ) : (
-                              <MeaningDisplay
-                                meaning={item.meaning}
-                                meanings={item.meanings}
-                                inline
-                                compact
-                              />
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleBookmark(item.id)}
-                            className={`p-1.5 rounded-full cursor-pointer ${
-                              isBookmarked ? 'text-[#9C6526]' : 'text-[#B4A09B]'
-                            }`}
-                            aria-label="要チェック"
-                          >
-                            <Star className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleMastered(item.id)}
-                            className={`p-1.5 rounded-full cursor-pointer ${
-                              isMastered ? 'text-[#9E4B54]' : 'text-[#B4A09B]'
-                            }`}
-                            aria-label="覚えた"
-                          >
-                            <CheckCircle className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                  {filteredWords.map((item, idx) => {
-                    const isActive = idx === activeIndex;
-                    const isMastered = mastered.has(item.id);
-                    const isBookmarked = bookmarks.has(item.id);
-                    const isSelected = selectedIds.has(item.id);
-                    const isRevealed = revealedWordIds.has(item.id);
-                    const isMeaningHidden = hideMeanings && !isRevealed;
-
-                    return (
-                      <div
-                        key={item.id}
-                        onClick={() => {
-                          setActiveIndex(idx);
-                          openWordDetail(item);
+              return (
+                <article
+                  key={item.id}
+                  onClick={() => openWordDetail(item)}
+                  className={`group rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#FDFBF6] to-[#F7F0E5] dark:from-[#261E1D] dark:to-[#1F1817] border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-3 relative overflow-hidden ${
+                    isSelected
+                      ? 'border-[#9E4B54] ring-1 ring-[#9E4B54]/30 shadow-md'
+                      : 'border-[#DCCFC0] dark:border-[#433634] hover:border-[#9E4B54]/65 hover:shadow-[0_10px_28px_rgba(42,32,32,0.08)]'
+                  }`}
+                >
+                  {/* Top Row: checkbox + #001 + status icons */}
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#7B685E] dark:text-[#C9B9B5]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          handleToggleSelect(item.id);
                         }}
-                        className={`rounded-2xl p-4 border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
-                          isActive
-                            ? 'bg-[#FDFBF6] dark:bg-[#2A2120] border-[#9E4B54] shadow-sm'
-                            : 'bg-[#FDFBF6]/92 dark:bg-[#231C1B] border-[#DFD2C5] dark:border-[#433634] hover:border-[#9E4B54]/55'
+                        className={`p-0.5 rounded cursor-pointer ${
+                          isSelected ? 'text-[#9E4B54]' : 'text-[#B4A09B] hover:text-[#2A2020]'
+                        }`}
+                        aria-label={`No.${item.id}を選択`}
+                      >
+                        {isSelected ? (
+                          <CheckSquare className="w-4 h-4" />
+                        ) : (
+                          <Square className="w-4 h-4" />
+                        )}
+                      </button>
+                      <span className="tabular-nums font-semibold">
+                        #{String(item.id).padStart(3, '0')}
+                      </span>
+                      {isMastered && (
+                        <span className="font-sans text-[10px] font-semibold text-[#9E4B54] dark:text-[#E59FA7]">
+                          ・覚えた
+                        </span>
+                      )}
+                      {isDue && !isMastered && (
+                        <span className="font-sans text-[10px] font-semibold text-[#9C6526] dark:text-[#E5B87B]">
+                          ・復習期日
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          handleToggleBookmark(item.id);
+                        }}
+                        className={`p-1 rounded-full cursor-pointer transition-colors ${
+                          isBookmarked
+                            ? 'text-[#9C6526] dark:text-[#E5B87B] bg-[#FBF2E4] dark:bg-[#382919]'
+                            : 'text-[#B4A09B] hover:bg-[#EFE5D8] dark:hover:bg-[#322826]'
+                        }`}
+                        aria-label="要チェック"
+                      >
+                        <Star className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={e => {
+                          e.stopPropagation();
+                          handleToggleMastered(item.id);
+                        }}
+                        className={`p-1 rounded-full cursor-pointer transition-colors ${
+                          isMastered
+                            ? 'text-[#9E4B54] dark:text-[#E59FA7] bg-[#F7ECEB] dark:bg-[#3A2326]'
+                            : 'text-[#B4A09B] hover:bg-[#EFE5D8] dark:hover:bg-[#322826]'
+                        }`}
+                        aria-label="覚えた"
+                      >
+                        <CheckCircle className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Word Heading + POS */}
+                  <div className="space-y-1">
+                    <div
+                      onClick={e => {
+                        if (hideWords) {
+                          e.stopPropagation();
+                          handleToggleReveal(item.id);
+                        }
+                      }}
+                      className="flex items-baseline justify-between gap-2"
+                    >
+                      <h2
+                        className={`truncate ${
+                          isWordHidden
+                            ? 'text-xs font-medium text-[#873E46] dark:text-[#F0B8BE] py-1'
+                            : 'font-mincho text-2xl font-bold text-[#2A2020] dark:text-[#F6EFE6] group-hover:text-[#9E4B54] dark:group-hover:text-[#E59FA7] transition-colors'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#7B685E] dark:text-[#C9B9B5]">
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={e => {
-                                e.stopPropagation();
-                                handleToggleSelect(item.id);
-                              }}
-                              className={`cursor-pointer ${
-                                isSelected ? 'text-[#9E4B54]' : 'text-[#B4A09B]'
-                              }`}
-                              aria-label={`No.${item.id}を選択`}
-                            >
-                              {isSelected ? (
-                                <CheckSquare className="w-3.5 h-3.5" />
-                              ) : (
-                                <Square className="w-3.5 h-3.5" />
-                              )}
-                            </button>
-                            <span>#{String(item.id).padStart(3, '0')}</span>
-                            {isMastered && (
-                              <span className="font-sans text-[#9E4B54] dark:text-[#E59FA7] font-semibold">
-                                ・覚えた
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-0.5">
-                            <button
-                              type="button"
-                              onClick={e => {
-                                e.stopPropagation();
-                                handleToggleBookmark(item.id);
-                              }}
-                              className={`p-1 rounded-full cursor-pointer ${
-                                isBookmarked ? 'text-[#9C6526]' : 'text-[#B4A09B]'
-                              }`}
-                              aria-label="要チェック"
-                            >
-                              <Star className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-current' : ''}`} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={e => {
-                                e.stopPropagation();
-                                handleToggleMastered(item.id);
-                              }}
-                              className={`p-1 rounded-full cursor-pointer ${
-                                isMastered ? 'text-[#9E4B54]' : 'text-[#B4A09B]'
-                              }`}
-                              aria-label="覚えた"
-                            >
-                              <CheckCircle className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
+                        {isWordHidden ? 'タップで古語を表示' : item.word}
+                      </h2>
+                      {item.partOfSpeech && (
+                        <PartOfSpeechBadge
+                          partOfSpeech={item.partOfSpeech}
+                          size="sm"
+                          showDetail={false}
+                        />
+                      )}
+                    </div>
+                    {!isWordHidden && (item.kanji || item.conjugation) && (
+                      <p className="text-[11px] font-mincho text-[#7B685E] dark:text-[#C5B2AA] truncate">
+                        {[item.kanji, item.conjugation].filter(Boolean).join(' ／ ')}
+                      </p>
+                    )}
+                  </div>
 
-                        <div className="space-y-1.5">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span className="font-mincho text-xl font-bold text-[#2A2020] dark:text-[#F6EFE6] truncate">
-                              {item.word}
-                            </span>
-                            {item.partOfSpeech && (
-                              <PartOfSpeechBadge
-                                partOfSpeech={item.partOfSpeech}
-                                size="sm"
-                                showDetail={false}
-                              />
-                            )}
-                          </div>
-                          <div
-                            onClick={e => {
-                              if (hideMeanings) {
-                                e.stopPropagation();
-                                handleToggleReveal(item.id);
-                              }
-                            }}
-                            className={`text-xs leading-relaxed line-clamp-2 ${
-                              isMeaningHidden
-                                ? 'text-[#873E46] dark:text-[#F0B8BE] font-medium'
-                                : 'text-[#5C4B44] dark:text-[#D1C1B9]'
-                            }`}
-                          >
-                            {isMeaningHidden ? (
-                              'タップして意味を表示'
-                            ) : (
-                              <MeaningDisplay
-                                meaning={item.meaning}
-                                meanings={item.meanings}
-                                inline
-                                compact
-                              />
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          )}
-        </main>
-      </div>
+                  {/* Hairline + Meaning */}
+                  <div
+                    onClick={e => {
+                      if (hideMeanings) {
+                        e.stopPropagation();
+                        handleToggleReveal(item.id);
+                      }
+                    }}
+                    className={`pt-2.5 border-t border-[#E6DACB] dark:border-[#3A2E2C] text-xs sm:text-[13px] leading-relaxed line-clamp-2 min-h-[2.8rem] ${
+                      isMeaningHidden
+                        ? 'text-[#873E46] dark:text-[#F0B8BE] font-medium'
+                        : 'text-[#4E3F39] dark:text-[#D5C6BE]'
+                    }`}
+                  >
+                    {isMeaningHidden ? (
+                      'タップして意味を表示'
+                    ) : (
+                      <MeaningDisplay
+                        meaning={item.meaning}
+                        meanings={item.meanings}
+                        inline
+                        compact
+                      />
+                    )}
+                  </div>
+
+                  {/* Footer Hints */}
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-[#8E776B] dark:text-[#BFAEA5]">
+                    <div className="flex items-center gap-2 min-w-0 truncate">
+                      {isBold && (
+                        <span className="inline-flex items-center gap-0.5 text-[#9E4B54] dark:text-[#E59FA7] font-semibold">
+                          <Sparkles className="w-3 h-3" />
+                          <span>重要太字</span>
+                        </span>
+                      )}
+                      {relatedCount > 0 && <span>関連語 {relatedCount}</span>}
+                      {hasMemo && (
+                        <span className="inline-flex items-center gap-0.5 text-[#9C6526] dark:text-[#E5B87B]">
+                          <StickyNote className="w-3 h-3" />
+                          <span>メモ</span>
+                        </span>
+                      )}
+                    </div>
+                    <span className="inline-flex items-center gap-0.5 text-[#9E4B54] dark:text-[#E59FA7] font-medium shrink-0 group-hover:translate-x-0.5 transition-transform">
+                      <span>詳細</span>
+                      <ChevronRight className="w-3 h-3" />
+                    </span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Pagination Bar */}
+        {pageSize !== 'all' && totalPages > 1 && (
+          <nav
+            aria-label="ページ切り替え"
+            className="pt-4 flex flex-wrap items-center justify-center gap-1.5"
+          >
+            <button
+              type="button"
+              onClick={() => handlePageChange(safePage - 1)}
+              disabled={safePage <= 1}
+              className="min-h-[38px] px-3 py-1.5 rounded-full bg-[#FDFBF6] dark:bg-[#231C1B] border border-[#D7C6B6] dark:border-[#433634] hover:border-[#9E4B54]/60 disabled:opacity-35 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">前へ</span>
+            </button>
+
+            {pageNumbers.map((num, i) =>
+              num === 'dots' ? (
+                <span
+                  key={`dots-${i}`}
+                  className="px-2 text-xs text-[#8E776B] select-none"
+                  aria-hidden="true"
+                >
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => handlePageChange(num)}
+                  aria-current={safePage === num ? 'page' : undefined}
+                  className={`min-h-[38px] min-w-[38px] px-2.5 rounded-full text-xs font-mono tabular-nums cursor-pointer transition-colors border ${
+                    safePage === num
+                      ? 'bg-[#9E4B54] border-[#9E4B54] text-[#FDFBF6] font-bold shadow-xs'
+                      : 'bg-[#FDFBF6] dark:bg-[#231C1B] border-[#D7C6B6] dark:border-[#433634] text-[#4A3B36] dark:text-[#D5C6BE] hover:border-[#9E4B54]/60'
+                  }`}
+                >
+                  {num}
+                </button>
+              )
+            )}
+
+            <button
+              type="button"
+              onClick={() => handlePageChange(safePage + 1)}
+              disabled={safePage >= totalPages}
+              className="min-h-[38px] px-3 py-1.5 rounded-full bg-[#FDFBF6] dark:bg-[#231C1B] border border-[#D7C6B6] dark:border-[#433634] hover:border-[#9E4B54]/60 disabled:opacity-35 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <span className="hidden sm:inline">次へ</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </nav>
+        )}
+      </main>
 
       {/* Sticky Bulk Action Bar */}
       {selectedIds.size > 0 && (
@@ -1849,46 +1649,105 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
         </div>
       )}
 
-      {/* Full-Screen Word Detail Window */}
+      {/* ==================== ENRICHED FULL-SCREEN WORD DETAIL VIEW (IMG_0108 カードデザイン + 多彩な詳細情報) ==================== */}
       {detailWord &&
         (() => {
           const isMastered = mastered.has(detailWord.id);
           const isBookmarked = bookmarks.has(detailWord.id);
           const memState = memorySummary.memoryMap[detailWord.id];
+          const priorityInfo = memorySummary.prioritiesById[detailWord.id];
+          const posInfo = getPartOfSpeechInfo(detailWord.partOfSpeech, detailWord.conjugation);
+          const partInfo = getKobunPart(detailWord.id);
+          const missCount = gameStats.wordMissCounts[detailWord.id] || 0;
+          const isBold = hasBoldMeaning(detailWord);
+          const relatedCount = detailWord.relatedForms?.length || 0;
+          const isDetailRevealed = revealedWordIds.has(detailWord.id);
+          const isDetailMeaningHidden = hideMeanings && !isDetailRevealed;
+          const isDetailWordHidden = hideWords && !isDetailRevealed;
+
+          const wordMasteryPct = isMastered
+            ? 100
+            : memState
+            ? Math.min(95, Math.round(((memState.hitStreak + 1) / 5) * 100))
+            : 0;
           const statusText = isMastered
             ? '覚えた'
             : memState
             ? `学習中（${Math.min(5, memState.hitStreak + 1)}/5）`
             : '未学習';
-          const partInfo = getKobunPart(detailWord.id);
+
+          const ringSize = 124;
+          const ringStroke = 10;
+          const ringRadius = (ringSize - ringStroke) / 2;
+          const ringCircumference = 2 * Math.PI * ringRadius;
+          const ringDashOffset = ringCircumference * (1 - wordMasteryPct / 100);
+
+          const positionLabel =
+            detailWordIndex >= 0
+              ? `${detailWordIndex + 1} / ${filteredWords.length}`
+              : `#${String(detailWord.id).padStart(3, '0')}`;
 
           return createPortal(
-            <div className="fixed inset-0 z-[100] w-screen h-[100dvh] bg-[#F8F3EA] dark:bg-[#1B1515] text-[#2A2020] dark:text-[#F6EFE6] flex flex-col overflow-hidden animate-wa-page-slide">
-              <header className="shrink-0 bg-[#FDFBF6]/95 dark:bg-[#231C1B]/95 backdrop-blur-md border-b border-[#DCCFC5] dark:border-[#433634] px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-3 min-w-0">
+            <div className="fixed inset-0 z-[100] w-screen h-[100dvh] washi-canvas text-[#2A2020] dark:text-[#F6EFE6] flex flex-col overflow-hidden animate-wa-page-slide">
+              {/* Decorative Plum Blossom Branch */}
+              <PlumBranchDecorSvg className="pointer-events-none select-none absolute top-12 right-0 w-[300px] sm:w-[440px] h-auto z-0 opacity-60 dark:opacity-18" />
+
+              {/* Sticky Header */}
+              <header className="relative z-20 shrink-0 bg-[#FDFBF6]/94 dark:bg-[#231C1B]/95 backdrop-blur-md border-b border-[#DCCFC5] dark:border-[#433634] px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <button
                     type="button"
                     onClick={() => setDetailWord(null)}
-                    className="min-h-[38px] px-3.5 py-1.5 rounded-full border border-[#DCCFC5] dark:border-[#433634] bg-[#F8F3EA] dark:bg-[#1B1515] hover:bg-[#F4ECE1] dark:hover:bg-[#2E2524] text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                    className="min-h-[38px] px-3.5 py-1.5 rounded-full border border-[#DCCFC5] dark:border-[#433634] bg-[#F8F3EA] dark:bg-[#1B1515] hover:border-[#9E4B54]/60 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
                   >
                     <ArrowLeft className="w-4 h-4 text-[#9E4B54] dark:text-[#E59FA7]" />
-                    <span>単語帳へ戻る</span>
+                    <span>一覧へ戻る</span>
                   </button>
-                  <div className="flex items-center gap-2 text-xs text-[#665553] dark:text-[#C9B9B5]">
+                  <div className="flex items-center gap-2 text-xs text-[#665553] dark:text-[#C9B9B5] min-w-0 truncate">
                     <span className="font-mono font-bold text-[#2A2020] dark:text-[#F6EFE6] tabular-nums">
                       #{String(detailWord.id).padStart(3, '0')}
                     </span>
-                    {partInfo && <span className="hidden sm:inline">· {partInfo.shortName}</span>}
+                    {partInfo && (
+                      <span className="hidden sm:inline truncate">・{partInfo.shortName}</span>
+                    )}
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsRedSheetMode(r => !r);
+                      setRevealedWordIds(new Set());
+                    }}
+                    className={`min-h-[36px] px-3 rounded-full border text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors ${
+                      isRedSheetMode
+                        ? 'bg-[#9E4B54] border-[#9E4B54] text-[#FDFBF6]'
+                        : 'bg-[#F8F3EA] dark:bg-[#1B1515] border-[#DCCFC5] dark:border-[#433634] text-[#5C4B44] dark:text-[#CBBAB2]'
+                    }`}
+                  >
+                    {isRedSheetMode ? (
+                      <EyeOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Eye className="w-3.5 h-3.5" />
+                    )}
+                    <span className="hidden sm:inline">赤シート</span>
+                  </button>
+
                   {filteredWords.length > 1 && (
                     <>
                       <button
                         type="button"
+                        onClick={handleJumpRandomDetail}
+                        className="min-h-[36px] px-2.5 rounded-full border border-[#DCCFC5] dark:border-[#433634] bg-[#F8F3EA] dark:bg-[#1B1515] text-xs font-medium flex items-center gap-1 cursor-pointer hover:border-[#9E4B54]/60"
+                        title="ランダム表示"
+                      >
+                        <Shuffle className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleStepDetail(-1)}
-                        className="min-h-[38px] px-3 py-1.5 rounded-full border border-[#DCCFC5] dark:border-[#433634] bg-[#F8F3EA] dark:bg-[#1B1515] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                        className="min-h-[36px] px-2.5 sm:px-3 rounded-full border border-[#DCCFC5] dark:border-[#433634] bg-[#F8F3EA] dark:bg-[#1B1515] text-xs font-semibold flex items-center gap-1 cursor-pointer hover:border-[#9E4B54]/60"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">前へ</span>
@@ -1896,7 +1755,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       <button
                         type="button"
                         onClick={() => handleStepDetail(1)}
-                        className="min-h-[38px] px-3 py-1.5 rounded-full border border-[#DCCFC5] dark:border-[#433634] bg-[#F8F3EA] dark:bg-[#1B1515] text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                        className="min-h-[36px] px-2.5 sm:px-3 rounded-full border border-[#DCCFC5] dark:border-[#433634] bg-[#F8F3EA] dark:bg-[#1B1515] text-xs font-semibold flex items-center gap-1 cursor-pointer hover:border-[#9E4B54]/60"
                       >
                         <span className="hidden sm:inline">次へ</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -1906,7 +1765,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => setDetailWord(null)}
-                    className="min-h-[38px] min-w-[38px] p-1.5 rounded-full hover:bg-[#F4ECE1] dark:hover:bg-[#2E2524] text-[#665553] dark:text-[#C9B9B5] cursor-pointer flex items-center justify-center"
+                    className="min-h-[36px] min-w-[36px] p-1.5 rounded-full hover:bg-[#F4ECE1] dark:hover:bg-[#2E2524] text-[#665553] dark:text-[#C9B9B5] cursor-pointer flex items-center justify-center"
                     aria-label="閉じる"
                   >
                     <X className="w-5 h-5" />
@@ -1914,32 +1773,375 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 </div>
               </header>
 
-              <div className="flex-1 overflow-y-auto px-4 sm:px-8 py-6 sm:py-8">
-                <div className="max-w-3xl mx-auto space-y-5 pb-10">
-                  <div className="grid grid-cols-3 gap-3 text-center">
-                    <div className="p-3.5 rounded-2xl bg-[#FDFBF6] dark:bg-[#231C1B] border border-[#DFD2C5] dark:border-[#433634]">
-                      <div className="text-[11px] text-[#665553] dark:text-[#C9B9B5]">状態</div>
-                      <div className="font-mincho text-sm font-bold text-[#9E4B54] dark:text-[#E59FA7] mt-0.5">
-                        {statusText}
+              {/* Scrollable Rich Detail Canvas */}
+              <div
+                ref={detailScrollRef}
+                className="relative z-10 flex-1 overflow-y-auto px-4 sm:px-8 py-6 sm:py-8"
+              >
+                <div className="max-w-5xl mx-auto space-y-6 pb-12">
+                  {/* 2-Column IMG_0108 Centerpiece Stage */}
+                  <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_276px] gap-6 items-start">
+                    {/* LEFT: Centerpiece Word Card Carousel */}
+                    <div className="space-y-4 min-w-0">
+                      <div className="flex items-center gap-2 sm:gap-3.5">
+                        {filteredWords.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleStepDetail(-1)}
+                            aria-label="前のカード"
+                            className="hidden sm:flex w-10 h-10 shrink-0 rounded-full bg-[#FDFBF6]/92 dark:bg-[#231C1B] border border-[#DDD0C3] dark:border-[#433634] hover:border-[#9E4B54]/70 hover:text-[#9E4B54] items-center justify-center shadow-[0_4px_14px_rgba(42,32,32,0.06)] cursor-pointer transition-colors"
+                          >
+                            <ChevronLeft className="w-5 h-5" />
+                          </button>
+                        )}
+
+                        <article className="flex-1 min-w-0 rounded-[24px] bg-gradient-to-br from-[#FDFBF6] via-[#FAF4EA] to-[#F4EBDC] dark:from-[#28201E] dark:via-[#231C1B] dark:to-[#1E1716] border border-[#CBB6A0]/85 dark:border-[#554442] shadow-[0_18px_46px_rgba(42,32,32,0.10)] px-5 py-5 sm:px-9 sm:py-7 min-h-[340px] sm:min-h-[385px] flex flex-col justify-between relative overflow-hidden">
+                          <SeigaihaCornerSvg className="pointer-events-none absolute -bottom-3 -left-2 w-48 sm:w-56 h-auto text-[#C6B19A]/35 dark:text-[#C6B19A]/12" />
+
+                          {/* Top Meta Bar */}
+                          <div className="relative z-10 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-sm font-mono tabular-nums text-[#5C4B44] dark:text-[#C9B9B5]">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleSelect(detailWord.id)}
+                                className={`p-0.5 rounded cursor-pointer transition-colors ${
+                                  selectedIds.has(detailWord.id)
+                                    ? 'text-[#9E4B54] dark:text-[#E59FA7]'
+                                    : 'text-[#B4A09B] hover:text-[#2A2020]'
+                                }`}
+                                aria-label={`No.${detailWord.id}を選択`}
+                              >
+                                {selectedIds.has(detailWord.id) ? (
+                                  <CheckSquare className="w-4 h-4" />
+                                ) : (
+                                  <Square className="w-4 h-4" />
+                                )}
+                              </button>
+                              <span className="font-semibold">
+                                #{String(detailWord.id).padStart(3, '0')}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2.5">
+                              <span className="text-xs sm:text-sm font-mincho text-[#5C4B44] dark:text-[#D5C3BB] hidden xs:inline">
+                                古文{posInfo ? `・${posInfo.fullLabel}` : ''}
+                              </span>
+                              <UmeBlossomSvg className="w-5 h-5 shrink-0" petalColor="#9E4B54" />
+                              <div className="flex items-center gap-1 pl-1 border-l border-[#DFD2C5] dark:border-[#433634]">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleBookmark(detailWord.id)}
+                                  className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                                    isBookmarked
+                                      ? 'bg-[#FBF2E4] dark:bg-[#382919] text-[#9C6526] dark:text-[#E5B87B]'
+                                      : 'text-[#A6928A] hover:bg-[#F1E6D8] dark:hover:bg-[#322826]'
+                                  }`}
+                                  aria-label="要チェック"
+                                >
+                                  <Star
+                                    className={`w-4 h-4 ${isBookmarked ? 'fill-current' : ''}`}
+                                  />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleMastered(detailWord.id)}
+                                  className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                                    isMastered
+                                      ? 'bg-[#F7ECEB] dark:bg-[#3A2326] text-[#9E4B54] dark:text-[#E59FA7]'
+                                      : 'text-[#A6928A] hover:bg-[#F1E6D8] dark:hover:bg-[#322826]'
+                                  }`}
+                                  aria-label="覚えた"
+                                >
+                                  <CheckCircle className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Center Word Heading */}
+                          <div className="relative z-10 text-center py-6 sm:py-8 space-y-2.5">
+                            {isDetailWordHidden ? (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleReveal(detailWord.id)}
+                                className="px-5 py-2.5 rounded-full bg-[#F7ECEB] dark:bg-[#3A2326] border border-[#9E4B54]/40 text-[#873E46] dark:text-[#F0B8BE] text-sm font-semibold cursor-pointer"
+                              >
+                                タップして古語を表示
+                              </button>
+                            ) : (
+                              <>
+                                <h2 className="font-mincho text-4xl sm:text-6xl font-bold tracking-[0.06em] text-[#2A2020] dark:text-[#F6EFE6] leading-tight">
+                                  {detailWord.word}
+                                </h2>
+                                {(detailWord.kanji || detailWord.conjugation) && (
+                                  <p className="text-xs sm:text-sm font-mincho text-[#7B685E] dark:text-[#C5B2AA]">
+                                    {[detailWord.kanji, detailWord.conjugation]
+                                      .filter(Boolean)
+                                      .join(' ／ ')}
+                                  </p>
+                                )}
+                                <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px]">
+                                  {isBold && (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F7ECEB] dark:bg-[#3A2326] text-[#873E46] dark:text-[#F0B8BE] font-semibold">
+                                      <Sparkles className="w-3 h-3" />
+                                      <span>重要太字あり</span>
+                                    </span>
+                                  )}
+                                  {relatedCount > 0 && (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F3ECE1] dark:bg-[#312826] text-[#5C4B44] dark:text-[#D5C3BB] font-medium">
+                                      <Layers className="w-3 h-3" />
+                                      <span>関連語 {relatedCount}件</span>
+                                    </span>
+                                  )}
+                                  {Boolean(personalMemos[detailWord.id]) && (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FBF2E4] dark:bg-[#382919] text-[#8A561B] dark:text-[#E5B87B] font-medium">
+                                      <StickyNote className="w-3 h-3" />
+                                      <span>メモあり</span>
+                                    </span>
+                                  )}
+                                </div>
+                              </>
+                            )}
+                          </div>
+
+                          {/* Divider + Soft-Enji「意味」Pill + Meaning */}
+                          <div className="relative z-10 space-y-4">
+                            <div className="flex items-center gap-4">
+                              <div className="flex-1 h-px bg-[#D9C6B2] dark:bg-[#493B38]" />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (hideMeanings) handleToggleReveal(detailWord.id);
+                                }}
+                                className="px-5 py-1 rounded-full bg-[#9E4B54] text-[#FDFBF6] text-xs font-semibold tracking-[0.18em] shadow-xs cursor-pointer"
+                              >
+                                意味
+                              </button>
+                              <div className="flex-1 h-px bg-[#D9C6B2] dark:bg-[#493B38]" />
+                            </div>
+
+                            <div
+                              onClick={() => {
+                                if (hideMeanings) handleToggleReveal(detailWord.id);
+                              }}
+                              className="text-center min-h-[56px] flex flex-col items-center justify-center gap-2"
+                            >
+                              {isDetailMeaningHidden ? (
+                                <span className="px-5 py-2 rounded-full bg-[#F7ECEB] dark:bg-[#3A2326] text-[#873E46] dark:text-[#F0B8BE] text-sm font-medium cursor-pointer">
+                                  タップして意味を表示
+                                </span>
+                              ) : (
+                                <div className="font-mincho text-lg sm:text-2xl text-[#2A2020] dark:text-[#F2E9E1] leading-relaxed max-w-xl">
+                                  {detailWord.meanings?.length || detailWord.meaning ? (
+                                    <MeaningDisplay
+                                      meaning={detailWord.meaning}
+                                      meanings={detailWord.meanings}
+                                      inline
+                                    />
+                                  ) : (
+                                    getPrimaryMeaningSummary(detailWord)
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+
+                        {filteredWords.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleStepDetail(1)}
+                            aria-label="次のカード"
+                            className="hidden sm:flex w-10 h-10 shrink-0 rounded-full bg-[#FDFBF6]/92 dark:bg-[#231C1B] border border-[#DDD0C3] dark:border-[#433634] hover:border-[#9E4B54]/70 hover:text-[#9E4B54] items-center justify-center shadow-[0_4px_14px_rgba(42,32,32,0.06)] cursor-pointer transition-colors"
+                          >
+                            <ChevronRight className="w-5 h-5" />
+                          </button>
+                        )}
                       </div>
+
+                      {/* Counter & Prev/Next Bar */}
+                      {filteredWords.length > 1 && (
+                        <div className="space-y-3 sm:px-14">
+                          <div className="flex items-center justify-center gap-4">
+                            <div className="w-16 h-px bg-[#D8C7B6] dark:bg-[#493B38]" />
+                            <span className="font-mono tabular-nums text-xs sm:text-sm text-[#5C4B44] dark:text-[#CBBAB2] tracking-wider">
+                              {positionLabel}
+                            </span>
+                            <div className="w-16 h-px bg-[#D8C7B6] dark:bg-[#493B38]" />
+                          </div>
+
+                          <div className="flex items-center justify-between gap-3">
+                            <button
+                              type="button"
+                              onClick={() => handleStepDetail(-1)}
+                              className="min-h-[40px] px-4 sm:px-5 py-2 rounded-full bg-[#F5ECE0]/90 dark:bg-[#241C1B] border border-[#D7C6B6] dark:border-[#433634] hover:border-[#9E4B54]/60 text-xs font-medium text-[#3D302B] dark:text-[#EFE4DC] flex items-center gap-1.5 cursor-pointer transition-colors"
+                            >
+                              <ChevronLeft className="w-4 h-4" />
+                              <span>前のカード</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleStepDetail(1)}
+                              className="min-h-[40px] px-4 sm:px-5 py-2 rounded-full bg-[#F5ECE0]/90 dark:bg-[#241C1B] border border-[#D7C6B6] dark:border-[#433634] hover:border-[#9E4B54]/60 text-xs font-medium text-[#3D302B] dark:text-[#EFE4DC] flex items-center gap-1.5 cursor-pointer transition-colors"
+                            >
+                              <span>次のカード</span>
+                              <ChevronRight className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <div className="p-3.5 rounded-2xl bg-[#FDFBF6] dark:bg-[#231C1B] border border-[#DFD2C5] dark:border-[#433634]">
-                      <div className="text-[11px] text-[#665553] dark:text-[#C9B9B5]">意味の数</div>
-                      <div className="font-mono text-sm font-bold text-[#2A2020] dark:text-[#F6EFE6] mt-0.5 tabular-nums">
-                        {detailWord.meanings?.length || 1}個
+
+                    {/* RIGHT: Enriched「学習ステータス」Donut Progress Card */}
+                    <aside className="rounded-[24px] bg-[#FDFBF6]/92 dark:bg-[#231C1B]/92 backdrop-blur-xs border border-[#DFD2C5] dark:border-[#433634] p-5 sm:p-6 shadow-[0_10px_30px_rgba(42,32,32,0.06)] flex flex-col items-center gap-4 relative overflow-hidden">
+                      <svg
+                        viewBox="0 0 240 60"
+                        fill="none"
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-0 inset-x-0 w-full h-14 opacity-28 dark:opacity-14"
+                      >
+                        <path d="M0 54Q60 20 120 42T240 28V60H0Z" fill="#C9AE82" />
+                      </svg>
+
+                      <div className="relative z-10 flex items-center gap-1.5 text-sm font-mincho font-bold text-[#2A2020] dark:text-[#F6EFE6]">
+                        <BarChart3 className="w-4 h-4 text-[#9E4B54] dark:text-[#E59FA7]" />
+                        <span>この単語の記録</span>
                       </div>
-                    </div>
-                    <div className="p-3.5 rounded-2xl bg-[#FDFBF6] dark:bg-[#231C1B] border border-[#DFD2C5] dark:border-[#433634]">
-                      <div className="text-[11px] text-[#665553] dark:text-[#C9B9B5]">
-                        まちがえた回数
+
+                      {/* Circular Donut Ring for Word Mastery Stage */}
+                      <div className="relative z-10 w-[124px] h-[124px] flex items-center justify-center">
+                        <svg width={ringSize} height={ringSize} className="-rotate-90">
+                          <circle
+                            cx={ringSize / 2}
+                            cy={ringSize / 2}
+                            r={ringRadius}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={ringStroke}
+                            className="text-[#E7DDD0] dark:text-[#3A2F2D]"
+                          />
+                          <circle
+                            cx={ringSize / 2}
+                            cy={ringSize / 2}
+                            r={ringRadius}
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={ringStroke}
+                            strokeLinecap="round"
+                            strokeDasharray={ringCircumference}
+                            strokeDashoffset={ringDashOffset}
+                            className="text-[#9E4B54] dark:text-[#E59FA7] transition-all duration-700"
+                          />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                          <span className="font-mincho text-2xl font-bold text-[#2A2020] dark:text-[#F6EFE6] tabular-nums leading-none">
+                            {wordMasteryPct}%
+                          </span>
+                          <span className="text-[11px] text-[#665553] dark:text-[#C9B9B5] mt-1">
+                            {statusText}
+                          </span>
+                        </div>
                       </div>
-                      <div className="font-mono text-sm font-bold text-[#9C6526] dark:text-[#E5B87B] mt-0.5 tabular-nums">
-                        {gameStats.wordMissCounts[detailWord.id] || 0}回
+
+                      {/* Detailed Real Metrics List */}
+                      <div className="relative z-10 w-full space-y-2 text-xs pt-1 border-t border-[#ECE2D5] dark:border-[#3A2E2C]">
+                        <div className="flex items-center justify-between gap-2 pt-1.5">
+                          <span className="text-[#665553] dark:text-[#C9B9B5]">意味の数</span>
+                          <span className="font-mono tabular-nums font-bold text-[#2A2020] dark:text-[#F6EFE6]">
+                            {detailWord.meanings?.length || 1}個
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#665553] dark:text-[#C9B9B5]">まちがえた回数</span>
+                          <span className="font-mono tabular-nums font-bold text-[#9C6526] dark:text-[#E5B87B]">
+                            {missCount}回
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#665553] dark:text-[#C9B9B5]">学習回数</span>
+                          <span className="font-mono tabular-nums font-bold text-[#2A2020] dark:text-[#F6EFE6]">
+                            {memState?.reviewCount || 0}回
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#665553] dark:text-[#C9B9B5]">最終学習</span>
+                          <span className="font-medium text-[#2A2020] dark:text-[#F6EFE6]">
+                            {formatRelativeDate(memState?.lastReviewedAt)}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[#665553] dark:text-[#C9B9B5]">次回の目安</span>
+                          <span className="font-medium text-[#9E4B54] dark:text-[#E59FA7]">
+                            {priorityInfo?.reasonLabel ||
+                              (memState ? `${Math.round(memState.intervalDays)}日後` : 'すぐ確認')}
+                          </span>
+                        </div>
+                        {partInfo && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[#665553] dark:text-[#C9B9B5]">収録範囲</span>
+                            <span className="font-medium text-[#2A2020] dark:text-[#F6EFE6] truncate max-w-[140px]">
+                              {partInfo.shortName}
+                            </span>
+                          </div>
+                        )}
                       </div>
-                    </div>
+
+                      {/* Overall Mastery Sub-Bar */}
+                      <div className="relative z-10 w-full space-y-1.5 pt-2 border-t border-[#ECE2D5] dark:border-[#3A2E2C]">
+                        <div className="flex items-center justify-between text-[11px] text-[#665553] dark:text-[#C9B9B5]">
+                          <span>全体の習得率</span>
+                          <span className="font-mono tabular-nums font-semibold">
+                            {masteredPercentage}% ({mastered.size}/{words.length})
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 rounded-full bg-[#ECE2D5] dark:bg-[#3A2E2C] overflow-hidden">
+                          <div
+                            style={{ width: `${masteredPercentage}%` }}
+                            className="h-full rounded-full bg-[#9E4B54] dark:bg-[#E59FA7]"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Quick Action Buttons */}
+                      <div className="relative z-10 w-full space-y-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const id = detailWord.id;
+                            setDetailWord(null);
+                            onStartWithRange(id, Math.max(id, Math.min(maxWordId, id + 9)));
+                          }}
+                          className="w-full min-h-[40px] rounded-full bg-[#9E4B54] hover:bg-[#873E46] text-[#FDFBF6] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-xs"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>ここから10語練習</span>
+                        </button>
+                        {onStartTodayReview10 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDetailWord(null);
+                              onStartTodayReview10();
+                            }}
+                            className="w-full min-h-[36px] rounded-full bg-[#FDFBF6] dark:bg-[#1B1515] border border-[#D7C6B6] dark:border-[#433634] hover:border-[#9E4B54]/60 text-[#873E46] dark:text-[#F0B8BE] text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>今日の復習10語</span>
+                          </button>
+                        )}
+                      </div>
+                    </aside>
                   </div>
 
-                  <div className="rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-[#FDFBF6] to-[#F5ECE0] dark:from-[#261E1D] dark:to-[#1E1716] border border-[#CBB6A0]/80 dark:border-[#554442] relative overflow-hidden">
+                  {/* Detailed Structured Meanings, Related Words & Notes */}
+                  <section
+                    aria-label="意味と関連語の詳細"
+                    className="rounded-2xl p-5 sm:p-8 bg-gradient-to-br from-[#FDFBF6] to-[#F5ECE0] dark:from-[#261E1D] dark:to-[#1E1716] border border-[#CBB6A0]/80 dark:border-[#554442] shadow-[0_8px_24px_rgba(42,32,32,0.05)]"
+                  >
+                    <h3 className="font-mincho text-sm font-bold text-[#9E4B54] dark:text-[#E59FA7] tracking-[0.14em] pb-3 mb-4 border-b border-[#E6DACB] dark:border-[#3A2E2C]">
+                      意味・関連語・活用・補足
+                    </h3>
                     <WordWithRelatedDisplay
                       word={detailWord}
                       showMeanings
@@ -1948,17 +2150,22 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       centered={false}
                       size="lg"
                     />
-                  </div>
+                  </section>
 
+                  {/* Rich Knowledge Card (Examples, Grammar, Related Jumps) */}
                   <WordKnowledgeCard
                     word={detailWord}
                     allWords={words}
                     onJumpToWord={target => openWordDetail(target)}
                   />
 
-                  <div className="p-5 rounded-2xl bg-[#FDFBF6] dark:bg-[#231C1B] border border-[#DFD2C5] dark:border-[#433634] space-y-2.5">
+                  {/* Personal Memo Editor */}
+                  <section
+                    aria-label="自分用メモ"
+                    className="p-5 sm:p-6 rounded-2xl bg-[#FDFBF6] dark:bg-[#231C1B] border border-[#DFD2C5] dark:border-[#433634] space-y-3 shadow-[0_6px_20px_rgba(42,32,32,0.04)]"
+                  >
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#2A2020] dark:text-[#F6EFE6] flex items-center gap-1.5">
+                      <span className="font-mincho font-bold text-sm text-[#2A2020] dark:text-[#F6EFE6] flex items-center gap-1.5">
                         <StickyNote className="w-4 h-4 text-[#9E4B54] dark:text-[#E59FA7]" />
                         <span>自分用メモ</span>
                       </span>
@@ -1972,7 +2179,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                       value={memoDraft}
                       onChange={e => setMemoDraft(e.target.value)}
                       rows={3}
-                      placeholder="覚え方や例文のメモを残せます..."
+                      placeholder="覚え方・語呂合わせ・授業のメモなどを自由に残せます..."
                       className="w-full rounded-xl bg-[#F8F3EA] dark:bg-[#1B1515] border border-[#DCCFC5] dark:border-[#433634] px-3.5 py-2.5 text-sm text-[#2A2020] dark:text-[#F6EFE6] placeholder-[#9B8986] focus:outline-none focus:border-[#9E4B54] resize-y"
                     />
                     <div className="flex items-center justify-end gap-2">
@@ -1999,10 +2206,11 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         メモを保存
                       </button>
                     </div>
-                  </div>
+                  </section>
 
+                  {/* Bottom Status & Practice Action Footer */}
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#DFD2C5] dark:border-[#433634]">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => handleToggleBookmark(detailWord.id)}

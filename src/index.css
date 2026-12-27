@@ -289,7 +289,7 @@
     url('/assets/aistudio/IMG_0130_e205d6ab.jpeg');
   background-size: 100% 100%, 420px auto;
   background-repeat: no-repeat, repeat;
-  background-attachment: scroll, fixed;
+  background-attachment: scroll, scroll;
   transition: background-color 0.45s ease;
 }
 
@@ -721,10 +721,19 @@ html.dark select {
 
 @keyframes waDrawerSlideSlow {
   0% {
-    transform: translate3d(100%, 0, 0);
+    transform: translate3d(-100%, 0, 0);
   }
   100% {
     transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes waMarqueeGlide {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
@@ -769,11 +778,15 @@ html.dark .wa-page-transition-veil {
 }
 
 .animate-wa-drawer-slide {
-  animation: waDrawerSlideSlow 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: waDrawerSlideSlow 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-wa-marquee-glide {
+  animation: waMarqueeGlide 34s linear infinite;
 }
 
 .animate-wa-backdrop-fade {
-  animation: waFadeBackdropSlow 0.4s ease-out both;
+  animation: waFadeBackdropSlow 0.65s ease-out both;
 }
 
 .animate-wa-rise {
@@ -1207,25 +1220,29 @@ html.dark .wa-page-transition-veil {
 }
 
 .sushi-wood-frame {
-  background-color: #E5AE63;
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgba(168, 108, 36, 0.14) 0px,
-    rgba(168, 108, 36, 0.14) 2px,
-    transparent 2px,
-    transparent 11px
-  );
+  background-color: var(--wa-surface-alt);
+  background-image:
+    linear-gradient(180deg, color-mix(in srgb, var(--wa-surface) 88%, transparent) 0%, color-mix(in srgb, var(--wa-surface-elevated) 92%, transparent) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(158, 75, 84, 0.03) 0px,
+      rgba(158, 75, 84, 0.03) 2px,
+      transparent 2px,
+      transparent 12px
+    );
 }
 
 :root.dark .sushi-wood-frame {
-  background-color: #5C3D1E;
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgba(30, 18, 8, 0.25) 0px,
-    rgba(30, 18, 8, 0.25) 2px,
-    transparent 2px,
-    transparent 11px
-  );
+  background-color: var(--wa-surface);
+  background-image:
+    linear-gradient(180deg, rgba(36, 28, 29, 0.96) 0%, rgba(27, 21, 21, 0.98) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(215, 145, 153, 0.04) 0px,
+      rgba(215, 145, 153, 0.04) 2px,
+      transparent 2px,
+      transparent 12px
+    );
 }
 
 @keyframes sushiGoldTwinkle {
@@ -1833,6 +1850,268 @@ html.dark .wa-scroll-rod {
   min-width: 44px;
 }
 
+/* ================= 直感的カード型クイズ・ゲームシステム（Cream × Soft Enji × Tactile 3D） ================= */
+@keyframes waDeckEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(24px, 6px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes waTactilePop {
+  0% {
+    transform: scale(0.98);
+  }
+  50% {
+    transform: scale(1.015);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Stacked card-deck effect inspired by IMG_3669 */
+.wa-deck-stack {
+  position: relative;
+  padding-top: 14px;
+}
+
+.wa-deck-stack::before,
+.wa-deck-stack::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 1.25rem;
+  background-color: var(--wa-surface-alt);
+  border: 1.5px solid var(--wa-border);
+  pointer-events: none;
+  transition: transform 0.35s var(--wa-ease-out), background-color 0.28s ease;
+}
+
+.wa-deck-stack::before {
+  top: 0px;
+  width: calc(100% - 36px);
+  height: 28px;
+  opacity: 0.72;
+  z-index: 0;
+}
+
+.wa-deck-stack::after {
+  top: 7px;
+  width: calc(100% - 18px);
+  height: 28px;
+  opacity: 0.9;
+  background-color: var(--wa-surface);
+  z-index: 1;
+}
+
+.wa-deck-card {
+  position: relative;
+  z-index: 2;
+  background-color: var(--wa-surface);
+  border: 2px solid var(--wa-border);
+  border-bottom-width: 4px;
+  border-radius: 1.25rem;
+  box-shadow: 0 10px 26px -18px rgba(42, 32, 32, 0.22);
+  transition:
+    background-color 0.24s ease,
+    border-color 0.24s ease,
+    transform 0.28s var(--wa-ease-out),
+    box-shadow 0.24s ease;
+}
+
+.wa-deck-card--enter {
+  animation: waDeckEnter 0.34s var(--wa-ease-out) both;
+}
+
+.wa-deck-card--correct {
+  background-color: var(--wa-success-bg);
+  border-color: var(--wa-success);
+  box-shadow: 0 10px 26px -14px rgba(63, 99, 81, 0.24);
+  animation: waTactilePop 0.32s var(--wa-ease-out);
+}
+
+html.dark .wa-deck-card--correct {
+  background-color: var(--wa-success-bg);
+  border-color: var(--wa-success);
+}
+
+.wa-deck-card--wrong {
+  background-color: var(--wa-danger-bg);
+  border-color: var(--wa-danger);
+  animation: waWrongNudge 0.34s ease-in-out;
+}
+
+html.dark .wa-deck-card--wrong {
+  background-color: var(--wa-danger-bg);
+  border-color: var(--wa-danger);
+}
+
+/* Tactile 3D Choice Buttons */
+.wa-tactile-choice {
+  background-color: var(--wa-surface);
+  color: var(--wa-ink);
+  border: 1.5px solid var(--wa-border);
+  border-bottom-width: 3px;
+  border-radius: 0.875rem;
+  transition:
+    transform 130ms var(--wa-ease-out),
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease;
+  will-change: transform;
+}
+
+.wa-tactile-choice:hover:not(:disabled) {
+  background-color: var(--wa-season-soft);
+  border-color: var(--wa-season-accent);
+}
+
+.wa-tactile-choice:active:not(:disabled) {
+  transform: translate3d(0, 1.5px, 0);
+  border-bottom-width: 1.5px;
+}
+
+.wa-tactile-choice--selected {
+  background-color: var(--wa-season-soft);
+  border-color: var(--wa-season-accent);
+  color: var(--wa-season-accent-deep);
+}
+
+html.dark .wa-tactile-choice--selected {
+  background-color: #352125;
+  border-color: #D79199;
+  color: #F8DEE0;
+}
+
+.wa-tactile-choice--correct {
+  background-color: var(--wa-success-bg) !important;
+  border-color: var(--wa-success) !important;
+  color: var(--wa-success) !important;
+  animation: waTactilePop 0.32s var(--wa-ease-out);
+}
+
+html.dark .wa-tactile-choice--correct {
+  background-color: var(--wa-success-bg) !important;
+  border-color: var(--wa-success) !important;
+  color: var(--wa-success) !important;
+}
+
+.wa-tactile-choice--wrong {
+  background-color: var(--wa-danger-bg) !important;
+  border-color: var(--wa-danger) !important;
+  color: var(--wa-danger) !important;
+  animation: waWrongNudge 0.34s ease-in-out;
+}
+
+html.dark .wa-tactile-choice--wrong {
+  background-color: var(--wa-danger-bg) !important;
+  border-color: var(--wa-danger) !important;
+  color: var(--wa-danger) !important;
+}
+
+.wa-tactile-choice--dim {
+  background-color: var(--wa-surface-alt);
+  border-color: var(--wa-border-subtle);
+  opacity: 0.62;
+}
+
+/* Tactile 3D Primary CTA Buttons */
+.wa-tactile-cta {
+  border-radius: 0.875rem;
+  border: 1.5px solid transparent;
+  border-bottom-width: 3px;
+  font-weight: 700;
+  transition:
+    transform 130ms var(--wa-ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    opacity 160ms ease;
+}
+
+.wa-tactile-cta:active:not(:disabled) {
+  transform: translate3d(0, 1.5px, 0);
+  border-bottom-width: 1.5px;
+}
+
+.wa-tactile-cta--enji {
+  background-color: var(--wa-season-accent);
+  border-color: var(--wa-season-accent-deep);
+  color: #FDFBF6;
+}
+
+.wa-tactile-cta--enji:hover:not(:disabled) {
+  background-color: var(--wa-season-accent-hover);
+}
+
+.wa-tactile-cta--green {
+  background-color: #3F6351;
+  border-color: #2D4A3B;
+  color: #FDFBF6;
+}
+
+.wa-tactile-cta--green:hover:not(:disabled) {
+  background-color: #345444;
+}
+
+.wa-tactile-cta--amber {
+  background-color: #9E4B54;
+  border-color: #72323A;
+  color: #FDFBF6;
+}
+
+.wa-tactile-cta--amber:hover:not(:disabled) {
+  background-color: #873E46;
+}
+
+.wa-tactile-cta--disabled,
+.wa-tactile-cta:disabled {
+  background-color: var(--wa-surface-elevated);
+  border-color: var(--wa-border);
+  color: var(--wa-ink-muted);
+  cursor: not-allowed;
+}
+
+/* Stage Progress Track (Cream × Soft Enji) */
+.wa-stage-progress-track {
+  position: relative;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: var(--wa-surface-elevated);
+  border: 1px solid var(--wa-border);
+  overflow: hidden;
+}
+
+.wa-stage-progress-fill {
+  position: relative;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, var(--wa-season-accent) 0%, var(--wa-gold) 100%);
+  transition: width 0.42s var(--wa-ease-out), background 0.3s ease;
+}
+
+.wa-stage-progress-fill--active {
+  background: linear-gradient(90deg, var(--wa-season-accent-deep) 0%, var(--wa-season-accent) 55%, var(--wa-gold) 100%);
+}
+
+.wa-stage-progress-fill::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rpg-quest-card,
   .rpg-btn-primary,
@@ -1842,6 +2121,11 @@ html.dark .wa-scroll-rod {
   .wa-correct-pop,
   .wa-wrong-shake,
   .wa-gold-burst-particle,
+  .wa-deck-card--enter,
+  .wa-deck-card--correct,
+  .wa-deck-card--wrong,
+  .wa-tactile-choice--correct,
+  .wa-tactile-choice--wrong,
   .animate-wa-page-slide {
     transition: none !important;
     animation: none !important;

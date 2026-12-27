@@ -102,6 +102,8 @@ import { SheetWriteConfirmModal } from './components/SheetWriteConfirmModal';
 import { HyakuninIsshuScreen } from './components/HyakuninIsshuScreen';
 import { KanbunScreen } from './components/KanbunScreen';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { AppSidebar } from './components/AppSidebar';
+import { Menu } from 'lucide-react';
 import { KanbunPatternEntry, OkijiEntry } from './data/kanbunData';
 import {
   fetchKanbunPatternsFromSheet,
@@ -235,6 +237,16 @@ export default function App() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isNicknameOpen, setIsNicknameOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  const handleToggleAppMenu = useCallback(() => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      setIsDesktopSidebarOpen(prev => !prev);
+    } else {
+      setIsMobileMenuOpen(prev => !prev);
+    }
+  }, []);
 
   const [wordOverrides, setWordOverrides] = useState<WordOverrideMap>(() => getWordOverrides());
   const [addedWords, setAddedWords] = useState<WordItem[]>(() => getAddedWords());
@@ -1814,6 +1826,15 @@ export default function App() {
     view === 'hyakunin' ||
     view === 'kanbun';
 
+  const showPersistentSidebar =
+    view === 'home' ||
+    view === 'console' ||
+    view === 'wordbook' ||
+    view === 'analytics' ||
+    view === 'jodoshi' ||
+    view === 'hyakunin' ||
+    view === 'kanbun';
+
   return (
     <div className="min-h-screen washi-canvas text-[#1F1B18] selection:bg-[#B83B2A] selection:text-[#FCF9F2] antialiased relative">
       {/* Subtle Traditional Japanese Ambient & Cut-in Animations */}
@@ -1824,6 +1845,43 @@ export default function App() {
         hasBottomNav={showMobileNav}
       />
 
+      {showPersistentSidebar && (
+        <AppSidebar
+          activeView={view}
+          isDesktopOpen={isDesktopSidebarOpen}
+          isMobileDrawerOpen={isMobileMenuOpen}
+          onCloseMobileDrawer={() => setIsMobileMenuOpen(false)}
+          onNavigate={target => {
+            if (target === 'dojo') {
+              handleStartDojo('select');
+            } else {
+              setView(target);
+            }
+          }}
+          onOpenSettings={() => handleOpenSettings('display')}
+          onOpenNickname={handleOpenNickname}
+          onOpenAdmin={handleOpenAdmin}
+          adminUnlocked={isAdminAuthenticated()}
+          totalWords={masterWords.length}
+        />
+      )}
+
+      {/* Subtle top-left drawer button on sub-screens without an inline menu button */}
+      {showPersistentSidebar &&
+        !['home', 'wordbook', 'console', 'analytics', 'jodoshi', 'hyakunin', 'kanbun', 'dojo'].includes(view) && (
+        <button
+          type="button"
+          onClick={handleToggleAppMenu}
+          aria-label="メニューを開く"
+          title="学習メニュー"
+          className={`fixed top-3 left-3 z-40 min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-[#211918]/92 hover:bg-[#322624] text-[#F4EAE2] border border-[#C9AE82]/35 shadow-md flex items-center justify-center cursor-pointer transition-all duration-[880ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            isDesktopSidebarOpen ? 'lg:opacity-0 lg:pointer-events-none' : 'lg:opacity-100'
+          }`}
+        >
+          <Menu className="w-4 h-4 text-[#D6B489]" />
+        </button>
+      )}
+
       {pageVeilKey > 0 && (
         <div
           key={pageVeilKey}
@@ -1831,12 +1889,18 @@ export default function App() {
           aria-hidden="true"
         />
       )}
-      <div key={view} className="animate-wa-page-slide min-h-screen flex flex-col flex-1">
+      <div
+        key={view}
+        className={`animate-wa-page-slide min-h-screen flex flex-col flex-1 transition-[padding-left] duration-[880ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          showPersistentSidebar && isDesktopSidebarOpen ? 'lg:pl-[216px]' : 'lg:pl-0'
+        }`}
+      >
         {view === 'home' && (
         <HomeScreen
           settings={settings}
           words={masterWords}
           jodoshiEntries={masterJodoshi}
+          onToggleMenu={handleToggleAppMenu}
           activeWordSetId={activeWordSetId}
           onApplyWordSet={handleApplyWordSet}
           onOpenConsole={() => setView('console')}
@@ -1880,6 +1944,7 @@ export default function App() {
           }}
           onApplyWordSet={handleApplyWordSet}
           onBackToHome={() => setView('home')}
+          onToggleMenu={handleToggleAppMenu}
           onStart={handleStart}
           onOpenTest={() => {
             setSeriousTestInitialSubject('words');
@@ -1922,6 +1987,7 @@ export default function App() {
         <AnalyticsPage
           words={masterWords}
           onBackToHome={() => setView('home')}
+          onToggleMenu={handleToggleAppMenu}
           onStartFocusWords={handleStartSelectedWords}
           onStartTodayReview10={handleStartTodayReview10}
           onStartDojo={handleStartDojo}
@@ -1963,6 +2029,7 @@ export default function App() {
           onOpenKanbun={() => setView('kanbun')}
           onOpenAnalytics={() => setView('analytics')}
           onOpenSettings={() => handleOpenSettings('display')}
+          onToggleMenu={handleToggleAppMenu}
           isSyncingSheet={isSyncingSheet}
           hasCustomSheetUrl={Boolean(sheetUrl || isValidGasWebAppUrl(gasUrl))}
           onSyncSheet={() => handleSyncSheet(true)}
@@ -1974,6 +2041,7 @@ export default function App() {
           entries={masterJodoshi}
           settings={settings}
           onBackToHome={() => setView('home')}
+          onToggleMenu={handleToggleAppMenu}
           onOpenWordbook={handleOpenWordbook}
           onStartJodoshiTimer={handleStartJodoshiTimer}
           onOpenSeriousTest={() => {
@@ -1992,6 +2060,7 @@ export default function App() {
           isSyncingHyakunin={isSyncingHyakunin}
           hasSheetUrl={Boolean(discoveredTabs?.hyakuninUrl || isValidGasWebAppUrl(gasUrl))}
           onBackToHome={() => setView('home')}
+          onToggleMenu={handleToggleAppMenu}
           onOpenWordbook={handleOpenWordbook}
           onOpenKanbun={() => setView('kanbun')}
           soundEnabled={settings.soundEnabled}
@@ -2006,6 +2075,7 @@ export default function App() {
           onSyncKanbun={() => handleSyncKanbun(true)}
           isSyncingKanbun={isSyncingKanbun}
           onBackToHome={() => setView('home')}
+          onToggleMenu={handleToggleAppMenu}
           onOpenWordbook={handleOpenWordbook}
           onOpenHyakunin={() => setView('hyakunin')}
         />
@@ -2019,6 +2089,7 @@ export default function App() {
           initialMode={dojoMode}
           isCustomFocus={Boolean(customSessionWordIds && customSessionWordIds.length > 0)}
           onExit={handleExit}
+          onToggleMenu={handleToggleAppMenu}
         />
       )}
 

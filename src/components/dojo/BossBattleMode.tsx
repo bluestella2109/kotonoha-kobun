@@ -8,6 +8,7 @@ import {
   Heart,
   Clock,
   Sparkles,
+  ArrowLeft,
 } from 'lucide-react';
 import { WordItem, TimerSettings, getKobunPart } from '../../types';
 import {
@@ -40,7 +41,7 @@ interface BossStage {
 const BOSS_STAGES: BossStage[] = [
   {
     id: 1,
-    name: '初陣の門下生',
+    name: '初級・入門',
     title: 'ステージ1・基本の古語',
     seal: '一',
     quote: '基本の古語から、まずは力試し！',
@@ -48,11 +49,11 @@ const BOSS_STAGES: BossStage[] = [
     playerHp: 100,
     turnSeconds: 15,
     attackPower: 25,
-    accentColor: '#2F5D46',
+    accentColor: '#9E4B54',
   },
   {
     id: 2,
-    name: '雅の歌仙',
+    name: '和歌の達人',
     title: 'ステージ2・連続正解',
     seal: '二',
     quote: '連勝を重ねると大きなダメージになります。',
@@ -60,7 +61,7 @@ const BOSS_STAGES: BossStage[] = [
     playerHp: 100,
     turnSeconds: 13,
     attackPower: 25,
-    accentColor: '#1E3F5A',
+    accentColor: '#92444D',
   },
   {
     id: 3,
@@ -72,7 +73,7 @@ const BOSS_STAGES: BossStage[] = [
     playerHp: 100,
     turnSeconds: 12,
     attackPower: 30,
-    accentColor: '#6B3FA0',
+    accentColor: '#873E46',
   },
   {
     id: 4,
@@ -84,11 +85,11 @@ const BOSS_STAGES: BossStage[] = [
     playerHp: 100,
     turnSeconds: 10,
     attackPower: 30,
-    accentColor: '#C93B5B',
+    accentColor: '#7B373F',
   },
   {
     id: 5,
-    name: '古語大師範',
+    name: '古語マスター',
     title: '最終ステージ・総仕上げ',
     seal: '極',
     quote: 'ここまでの実力をすべて出し切ろう！',
@@ -96,7 +97,7 @@ const BOSS_STAGES: BossStage[] = [
     playerHp: 100,
     turnSeconds: 9,
     attackPower: 34,
-    accentColor: '#B83B2A',
+    accentColor: '#6E2F36',
   },
 ];
 
@@ -150,6 +151,7 @@ interface BossBattleModeProps {
   allWords: WordItem[];
   settings: TimerSettings;
   onExitToHome: () => void;
+  onBackToSelect?: () => void;
 }
 
 type BattleState = 'STAGE_SELECT' | 'PLAYING' | 'VICTORY' | 'DEFEAT';
@@ -159,6 +161,7 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
   allWords,
   settings,
   onExitToHome,
+  onBackToSelect,
 }) => {
   const [battleState, setBattleState] = useState<BattleState>('STAGE_SELECT');
   const [progress, setProgress] = useState<BossProgress>(() => getBossProgress());
@@ -172,7 +175,7 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
   const [turnIndex, setTurnIndex] = useState(0);
   const [turnTimeLeft, setTurnTimeLeft] = useState(15);
   const [selectedChoiceIdx, setSelectedChoiceIdx] = useState<number | null>(null);
-  const [battleLog, setBattleLog] = useState<string>('技を放って強敵に立ち向かえ！');
+  const [battleLog, setBattleLog] = useState<string>('連続正解で相手に大きなダメージを与えよう！');
   const [shakeTarget, setShakeTarget] = useState<'none' | 'boss' | 'player'>('none');
   const [stamp, setStamp] = useState<StampCelebrationData | null>(null);
 
@@ -218,27 +221,23 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
     setTurnIndex(t => t + 1);
     setTurnTimeLeft(stage.turnSeconds);
     setSelectedChoiceIdx(null);
-    setBattleLog(`「${stage.name}」が現れた！ ${stage.quote}`);
+    setBattleLog(`「${stage.name}」に挑戦！ ${stage.quote}`);
     setShakeTarget('none');
     setBattleState('PLAYING');
     sessionStartRef.current = Date.now();
   };
 
-  // Turn countdown timer
   useEffect(() => {
     if (battleState !== 'PLAYING' || selectedChoiceIdx !== null) return;
     const timer = window.setInterval(() => {
       setTurnTimeLeft(prev => {
-        if (prev <= 0.1) {
-          return 0;
-        }
+        if (prev <= 0.1) return 0;
         return Math.max(0, Number((prev - 0.1).toFixed(1)));
       });
     }, 100);
     return () => window.clearInterval(timer);
   }, [battleState, selectedChoiceIdx, turnIndex]);
 
-  // Trigger timeout damage when turnTimeLeft reaches 0
   useEffect(() => {
     if (battleState !== 'PLAYING' || selectedChoiceIdx !== null || turnTimeLeft > 0 || !currentQuestion) {
       return;
@@ -264,15 +263,15 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
       playDojoFanfareSound(settings.soundVolume);
       setStamp({
         id: Date.now(),
-        sealText: activeStage.id === 5 ? '皆伝' : '撃破',
+        sealText: activeStage.id === 5 ? '皆伝' : 'クリア',
         label: `${activeStage.name}に勝利！`,
-        subLabel: `最大 ${finalMaxCombo} 連撃`,
+        subLabel: `最大 ${finalMaxCombo} 連勝`,
         tone: 'gold',
       });
       triggerWaCutin({
-        sealText: activeStage.id === 5 ? '皆伝' : '討伐',
-        title: `${activeStage.name} 撃破！`,
-        subtitle: `最大 ${finalMaxCombo} 連撃で見事勝利しました`,
+        sealText: activeStage.id === 5 ? '皆伝' : '突破',
+        title: `${activeStage.name} クリア！`,
+        subtitle: `最大 ${finalMaxCombo} 連勝で見事勝利しました`,
         tone: 'gold',
       });
       setBattleState('VICTORY');
@@ -312,7 +311,7 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
       if (nextCombo === 3 || nextCombo === 5) {
         triggerWaCutin({
           sealText: nextCombo >= 5 ? '連続' : '連勝',
-          title: `会心の一撃！（${nextCombo}連撃）`,
+          title: `大ダメージ！（${nextCombo}連勝）`,
           subtitle: `倍率 ${multiplier}倍 で ${damage} ダメージ`,
           tone: nextCombo >= 5 ? 'gold' : 'crimson',
           playSound: false,
@@ -320,8 +319,8 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
       }
       setBattleLog(
         nextCombo >= 3
-          ? `会心の一撃！ ${nextCombo}連勝倍率（${multiplier}倍）で ${damage} ダメージ！`
-          : `見事な太刀筋！ 相手に ${damage} ダメージ！`
+          ? `連続正解！ ${nextCombo}連勝倍率（${multiplier}倍）で ${damage} ダメージ！`
+          : `正解！ 相手に ${damage} ダメージ！`
       );
 
       window.setTimeout(() => {
@@ -345,8 +344,8 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
       const correctChoice = currentQuestion.choices.find(c => c.isCorrect);
       setBattleLog(
         isTimeout
-          ? `時間切れ！ 敵の反撃で ${activeStage.attackPower} ダメージ（正解：${correctChoice?.text || ''}）`
-          : `防御失敗！ ${activeStage.attackPower} ダメージ（正解：${correctChoice?.text || ''}）`
+          ? `時間切れ！ ${activeStage.attackPower} ダメージ（正解：${correctChoice?.text || ''}）`
+          : `不正解！ ${activeStage.attackPower} ダメージ（正解：${correctChoice?.text || ''}）`
       );
 
       window.setTimeout(() => {
@@ -364,13 +363,15 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
 
   if (validPool.length === 0 || distractorPool.length < 4) {
     return (
-      <div className="w-full max-w-md wa-card rounded-2xl p-7 text-center space-y-4">
-        <Swords className="w-10 h-10 text-[#9E9382] mx-auto" />
-        <h2 className="font-mincho text-lg font-bold">単語が不足しています（4語以上必要）</h2>
+      <div className="w-full max-w-md wa-deck-card rounded-2xl p-7 text-center space-y-4">
+        <Swords className="w-10 h-10 text-[var(--wa-ink-muted)] mx-auto" />
+        <h2 className="font-mincho text-lg font-bold text-[var(--wa-ink)]">
+          単語が不足しています（4語以上必要）
+        </h2>
         <button
           type="button"
           onClick={onExitToHome}
-          className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#B83B2A] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+          className="wa-tactile-cta wa-tactile-cta--enji min-h-[46px] px-6 py-2.5 text-xs cursor-pointer"
         >
           ホームへ戻る
         </button>
@@ -380,21 +381,36 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
 
   if (battleState === 'STAGE_SELECT') {
     return (
-      <div className="w-full max-w-3xl space-y-4 animate-tanzaku-unfold my-auto">
+      <div className="w-full max-w-3xl space-y-5 animate-tanzaku-unfold">
         <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
 
-        <div className="text-center space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-xs font-mincho font-bold tracking-[0.2em] text-[#B83B2A]">
-            <Swords className="w-4 h-4" />
-            <span>連勝で強敵を討つ</span>
+        <div className="border-b border-[var(--wa-border)] pb-3.5 flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--wa-season-accent)]">
+              <Swords className="w-3.5 h-3.5" />
+              <span>連勝でステージ突破</span>
+            </div>
+            <h2 className="font-mincho text-2xl font-bold text-[var(--wa-ink)]">
+              ボス戦クイズ（対戦相手を選ぶ）
+            </h2>
+            <p className="text-xs text-[var(--wa-ink-muted)]">
+              連続正解でダメージ倍率（最大2.0倍）が上がります。制限時間内に挑戦しよう！
+            </p>
           </div>
-          <h2 className="font-mincho text-2xl font-bold">ボス戦クイズ（対戦相手を選ぶ）</h2>
-          <p className="text-xs text-[#5C544B]">
-            連続正解で会心倍率（最大2.0倍）が発動します。制限時間内に討ち取れ！
-          </p>
+
+          {onBackToSelect && (
+            <button
+              type="button"
+              onClick={onBackToSelect}
+              className="self-start sm:self-auto min-h-[36px] px-3 py-1.5 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-surface)] hover:bg-[var(--wa-season-soft)] text-xs font-semibold text-[var(--wa-ink)] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
+              <span>一覧へ戻る</span>
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {BOSS_STAGES.map(stage => {
             const isCleared = progress.clearedStageIds.includes(stage.id);
             const isUnlocked = stage.id === 1 || progress.highestCleared >= stage.id - 1;
@@ -404,44 +420,44 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
                 type="button"
                 disabled={!isUnlocked}
                 onClick={() => startBattle(stage)}
-                className={`wa-card rounded-2xl p-4 text-left flex flex-col justify-between gap-3 transition-all ${
+                className={`wa-tactile-choice p-4 text-left flex flex-col justify-between gap-3 ${
                   isUnlocked
-                    ? 'cursor-pointer hover:-translate-y-0.5 border-[#C6A463]'
+                    ? 'cursor-pointer hover:-translate-y-0.5'
                     : 'opacity-50 cursor-not-allowed'
                 }`}
               >
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="w-9 h-9 rounded-xl text-[#FCF9F2] font-mincho font-bold text-base flex items-center justify-center shadow-xs"
+                      className="w-9 h-9 rounded-xl text-[#FDFBF6] font-mincho font-bold text-base flex items-center justify-center shadow-xs"
                       style={{ backgroundColor: stage.accentColor }}
                     >
                       {stage.seal}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
                         isCleared
-                          ? 'bg-[#2F5D46] text-[#FCF9F2]'
+                          ? 'bg-[var(--wa-success-bg)] text-[var(--wa-success)] border-[var(--wa-success-border)]'
                           : isUnlocked
-                          ? 'bg-[#FEF3C7] text-[#92400E]'
-                          : 'bg-[#EFE8D8] text-[#8C8378]'
+                          ? 'bg-[var(--wa-season-soft)] text-[var(--wa-season-accent-deep)] dark:text-[#EBB5BB] border-[var(--wa-season-accent)]/30'
+                          : 'bg-[var(--wa-surface-alt)] text-[var(--wa-ink-muted)] border-[var(--wa-border-subtle)]'
                       }`}
                     >
-                      {isCleared ? '撃破済' : isUnlocked ? '挑戦可能' : '未開放'}
+                      {isCleared ? 'クリア済' : isUnlocked ? '挑戦可能' : '未開放'}
                     </span>
                   </div>
 
                   <div>
-                    <div className="text-[10px] text-[#6B635B] font-medium">{stage.title}</div>
-                    <h3 className="font-mincho text-lg font-bold">{stage.name}</h3>
+                    <div className="text-[10px] text-[var(--wa-ink-muted)] font-medium">{stage.title}</div>
+                    <h3 className="font-mincho text-lg font-bold text-[var(--wa-ink)]">{stage.name}</h3>
                   </div>
 
-                  <p className="text-[11px] text-[#5C544B] leading-snug">{stage.quote}</p>
+                  <p className="text-[11px] text-[var(--wa-ink-muted)] leading-snug">{stage.quote}</p>
                 </div>
 
-                <div className="pt-2 border-t border-[#E5DEC9] flex items-center justify-between text-[11px] font-mono text-[#5C544B]">
-                  <span>敵HP: {stage.bossHp}</span>
-                  <span>制限: {stage.turnSeconds}s</span>
+                <div className="pt-2 border-t border-[var(--wa-border-subtle)] flex items-center justify-between text-[11px] font-mono text-[var(--wa-ink-muted)]">
+                  <span>相手HP: {stage.bossHp}</span>
+                  <span>制限: {stage.turnSeconds}秒</span>
                 </div>
               </button>
             );
@@ -454,36 +470,40 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
   if (battleState === 'VICTORY' || battleState === 'DEFEAT') {
     const won = battleState === 'VICTORY';
     return (
-      <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-tanzaku-unfold">
+      <div className="w-full max-w-md wa-deck-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-tanzaku-unfold">
         <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
 
         <div
-          className={`inline-flex items-center justify-center w-16 h-16 rounded-2xl text-[#FCF9F2] shadow-md ${
-            won ? 'bg-[#B46914]' : 'bg-[#8C2A1C]'
+          className={`inline-flex items-center justify-center w-16 h-16 rounded-2xl text-[#FDFBF6] shadow-sm ${
+            won ? 'bg-[#B6925C]' : 'bg-[var(--wa-season-accent)]'
           }`}
         >
           {won ? <Trophy className="w-8 h-8" /> : <ShieldAlert className="w-8 h-8" />}
         </div>
 
         <div>
-          <h2 className="font-mincho text-2xl font-bold">
-            {won ? `${activeStage.name} 撃破！` : `${activeStage.name} に敗北…`}
+          <h2 className="font-mincho text-2xl font-bold text-[var(--wa-ink)]">
+            {won ? `${activeStage.name} クリア！` : `${activeStage.name} に惜敗…`}
           </h2>
-          <p className="text-xs text-[#5C544B] mt-1">
+          <p className="text-xs text-[var(--wa-ink-muted)] mt-1">
             {won
-              ? '見事な古語の太刀筋でした！次の強敵へ挑めます。'
-              : 'あと少し！苦手語を確認して再戦しましょう。'}
+              ? '見事にクリアしました！次のステージにも挑戦できます。'
+              : 'あと少し！意味を確認してもう一度挑戦しましょう。'}
           </p>
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-xs">
-          <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-            <div className="text-[#6B635B]">正解打数</div>
-            <div className="font-mono text-xl font-bold text-[#2F5D46]">{correctCount} 撃</div>
+          <div className="p-3 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+            <div className="text-[var(--wa-ink-muted)]">正解数</div>
+            <div className="font-mono text-xl font-bold text-[var(--wa-success)]">
+              {correctCount} 問
+            </div>
           </div>
-          <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-            <div className="text-[#6B635B]">最大連勝</div>
-            <div className="font-mono text-xl font-bold text-[#B83B2A]">{maxCombo} 連撃</div>
+          <div className="p-3 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+            <div className="text-[var(--wa-ink-muted)]">最高連勝</div>
+            <div className="font-mono text-xl font-bold text-[var(--wa-season-accent)]">
+              {maxCombo} 連勝
+            </div>
           </div>
         </div>
 
@@ -491,10 +511,10 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
           <button
             type="button"
             onClick={() => startBattle(activeStage)}
-            className="flex-1 min-h-[44px] rounded-xl bg-[#B83B2A] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            className="flex-1 wa-tactile-cta wa-tactile-cta--enji min-h-[46px] text-xs flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>もう一度戦う</span>
+            <span>もう一度</span>
           </button>
           <button
             type="button"
@@ -502,7 +522,7 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
               playCardFlipSound(0.35);
               setBattleState('STAGE_SELECT');
             }}
-            className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-bold cursor-pointer"
+            className="flex-1 wa-tactile-choice min-h-[46px] text-xs font-bold cursor-pointer"
           >
             相手を選ぶ
           </button>
@@ -515,74 +535,107 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
   const bossHpPct = Math.round((bossHp / activeStage.bossHp) * 100);
   const playerHpPct = Math.round((playerHp / activeStage.playerHp) * 100);
   const timePct = Math.round((turnTimeLeft / activeStage.turnSeconds) * 100);
+  const isAnswered = selectedChoiceIdx !== null;
+  const isPickedCorrect = isAnswered && selectedChoiceIdx >= 0 && currentQuestion?.choices[selectedChoiceIdx]?.isCorrect;
 
   return (
-    <div className="w-full max-w-2xl space-y-4 animate-tanzaku-unfold my-auto">
+    <div className="w-full max-w-2xl space-y-3.5 animate-tanzaku-unfold">
       <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
+
+      {/* Top Stage Control Bar (Cream × Soft Enji) */}
+      <div className="rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface)]/95 px-3 py-2 flex items-center gap-2.5 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setBattleState('STAGE_SELECT')}
+          aria-label="対戦選択へ戻る"
+          className="min-h-[34px] px-2.5 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-season-soft)] hover:border-[var(--wa-season-accent)] text-[11px] font-semibold text-[var(--wa-ink)] flex items-center gap-1 shrink-0 cursor-pointer whitespace-nowrap"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
+          <span className="hidden sm:inline">相手選択</span>
+        </button>
+
+        <div className="flex-1 wa-stage-progress-track">
+          <div
+            className={`wa-stage-progress-fill ${
+              turnTimeLeft > 4 ? 'wa-stage-progress-fill--active' : ''
+            }`}
+            style={{ width: `${timePct}%` }}
+          />
+        </div>
+
+        <span
+          className={`font-mono font-bold text-xs tabular-nums flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--wa-surface-alt)] border border-[var(--wa-border-subtle)] whitespace-nowrap ${
+            turnTimeLeft <= 4 ? 'text-[var(--wa-season-accent)]' : 'text-[var(--wa-ink)]'
+          }`}
+        >
+          <Clock className="w-3.5 h-3.5" />
+          {turnTimeLeft.toFixed(1)}s
+        </span>
+      </div>
 
       {/* Dual HUD: Boss HP + Player HP */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {/* Boss Panel */}
         <div
-          className={`wa-card rounded-2xl p-3.5 space-y-2 border-2 ${
-            shakeTarget === 'boss' ? 'animate-battle-shake border-[#B83B2A]' : ''
+          className={`wa-deck-card rounded-2xl p-3.5 space-y-2 ${
+            shakeTarget === 'boss' ? 'animate-battle-shake border-[var(--wa-season-accent)]' : ''
           }`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span
-                className="w-8 h-8 rounded-lg text-[#FCF9F2] font-mincho font-bold text-sm flex items-center justify-center shrink-0"
+                className="w-8 h-8 rounded-lg text-[#FDFBF6] font-mincho font-bold text-sm flex items-center justify-center shrink-0"
                 style={{ backgroundColor: activeStage.accentColor }}
               >
                 {activeStage.seal}
               </span>
               <div className="min-w-0">
-                <div className="text-[10px] text-[#6B635B] truncate">{activeStage.title}</div>
-                <div className="font-mincho font-bold text-sm truncate">{activeStage.name}</div>
+                <div className="text-[10px] text-[var(--wa-ink-muted)] truncate">{activeStage.title}</div>
+                <div className="font-mincho font-bold text-sm text-[var(--wa-ink)] truncate">
+                  {activeStage.name}
+                </div>
               </div>
             </div>
-            <span className="font-mono text-xs font-bold text-[#B83B2A] tabular-nums shrink-0">
-              敵HP: {bossHp}/{activeStage.bossHp}
+            <span className="font-mono text-xs font-bold text-[var(--wa-season-accent)] tabular-nums shrink-0">
+              相手HP: {bossHp}/{activeStage.bossHp}
             </span>
           </div>
-          <div className="w-full h-2.5 rounded-full bg-[#E5DEC9] overflow-hidden">
+          <div className="w-full h-2.5 rounded-full bg-[var(--wa-surface-alt)] border border-[var(--wa-border-subtle)] overflow-hidden">
             <div
-              className="h-full bg-[#B83B2A] transition-all duration-300"
+              className="h-full bg-[var(--wa-season-accent)] transition-all duration-300"
               style={{ width: `${bossHpPct}%` }}
             />
           </div>
         </div>
 
-        {/* Player Panel */}
         <div
-          className={`wa-card rounded-2xl p-3.5 space-y-2 border-2 ${
-            shakeTarget === 'player' ? 'animate-battle-shake border-[#B83B2A]' : ''
+          className={`wa-deck-card rounded-2xl p-3.5 space-y-2 ${
+            shakeTarget === 'player' ? 'animate-battle-shake border-[var(--wa-season-accent)]' : ''
           }`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Heart className="w-5 h-5 text-[#2F5D46] fill-[#2F5D46]" />
+              <Heart className="w-5 h-5 text-[var(--wa-success)] fill-current" />
               <div>
-                <div className="text-[10px] text-[#6B635B]">挑戦者</div>
-                <div className="font-mincho font-bold text-sm flex items-center gap-1.5">
-                  <span>己の体力</span>
+                <div className="text-[10px] text-[var(--wa-ink-muted)]">挑戦者</div>
+                <div className="font-mincho font-bold text-sm text-[var(--wa-ink)] flex items-center gap-1.5">
+                  <span>あなたの体力</span>
                   {combo >= 2 && (
-                    <span className="px-1.5 py-0.5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] font-mono flex items-center gap-0.5">
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--wa-season-accent)] text-[#FDFBF6] text-[10px] font-mono flex items-center gap-0.5">
                       <Flame className="w-3 h-3" />
-                      {combo}連撃
+                      {combo}連勝
                     </span>
                   )}
                 </div>
               </div>
             </div>
-            <span className="font-mono text-xs font-bold text-[#2F5D46] tabular-nums">
-              己HP: {playerHp}/{activeStage.playerHp}
+            <span className="font-mono text-xs font-bold text-[var(--wa-success)] tabular-nums">
+              残り: {playerHp}/{activeStage.playerHp}
             </span>
           </div>
-          <div className="w-full h-2.5 rounded-full bg-[#E5DEC9] overflow-hidden">
+          <div className="w-full h-2.5 rounded-full bg-[var(--wa-surface-alt)] border border-[var(--wa-border-subtle)] overflow-hidden">
             <div
               className={`h-full transition-all duration-300 ${
-                playerHpPct <= 35 ? 'bg-[#B83B2A]' : 'bg-[#2F5D46]'
+                playerHpPct <= 35 ? 'bg-[var(--wa-season-accent)]' : 'bg-[var(--wa-success)]'
               }`}
               style={{ width: `${playerHpPct}%` }}
             />
@@ -590,69 +643,61 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
         </div>
       </div>
 
-      {/* Battle Log + Turn Timer */}
-      <div className="px-3.5 py-2 rounded-xl bg-[#EFE8D8] border border-[#DDD4C0] flex items-center justify-between gap-3 text-xs">
-        <span className="font-medium flex items-center gap-1.5 min-w-0 truncate">
-          <Sparkles className="w-3.5 h-3.5 text-[#B46914] shrink-0" />
-          <span className="truncate">{battleLog}</span>
-        </span>
-        <span className="font-mono font-bold shrink-0 flex items-center gap-1 tabular-nums">
-          <Clock className="w-3.5 h-3.5 text-[#B83B2A]" />
-          {turnTimeLeft.toFixed(1)}s
-        </span>
-      </div>
-      <div className="w-full h-1.5 rounded-full bg-[#E5DEC9] overflow-hidden -mt-2">
-        <div
-          className={`h-full transition-all duration-100 ${
-            turnTimeLeft <= 4 ? 'bg-[#B83B2A]' : 'bg-[#C6A463]'
-          }`}
-          style={{ width: `${timePct}%` }}
-        />
+      {/* Battle Log */}
+      <div className="px-3.5 py-2 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] flex items-center gap-2 text-xs text-[var(--wa-ink)]">
+        <Sparkles className="w-3.5 h-3.5 text-[var(--wa-season-accent)] shrink-0" />
+        <span className="truncate font-medium">{battleLog}</span>
       </div>
 
-      {/* Question + 4 Choices */}
+      {/* Stacked Card Deck + 2x2 Tactile Choices */}
       {currentQuestion && (
-        <div className="wa-card rounded-2xl p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between text-xs text-[#6B635B] font-mono">
-            <span>
-              No.{currentQuestion.target.id} ｜ {getKobunPart(currentQuestion.target.id)?.shortName}
-            </span>
-          </div>
+        <div className="space-y-4">
+          <div className="wa-deck-stack">
+            <div
+              key={`${currentQuestion.target.id}-${turnIndex}`}
+              className={`wa-deck-card p-5 sm:p-6 space-y-2 ${
+                isAnswered
+                  ? isPickedCorrect
+                    ? 'wa-deck-card--correct'
+                    : 'wa-deck-card--wrong'
+                  : 'wa-deck-card--enter'
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs text-[var(--wa-ink-muted)] font-mono">
+                <span>
+                  No.{currentQuestion.target.id} ・ {getKobunPart(currentQuestion.target.id)?.shortName}
+                </span>
+              </div>
 
-          <div className="py-1">
-            <WordWithRelatedDisplay
-              word={currentQuestion.target}
-              includeMeaningArea={false}
-              size="lg"
-              centered
-            />
+              <div className="py-1">
+                <WordWithRelatedDisplay
+                  word={currentQuestion.target}
+                  includeMeaningArea={false}
+                  size="lg"
+                  centered
+                />
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {currentQuestion.choices.map((choice, idx) => {
-              const revealed = selectedChoiceIdx !== null;
               const isPicked = selectedChoiceIdx === idx;
-              let btnStyle =
-                'bg-[#FCF9F2] border-[#DDD4C0] hover:border-[#B83B2A] text-[#1F1B18]';
-              if (revealed) {
-                if (choice.isCorrect) {
-                  btnStyle = 'bg-[#ECFDF5] border-[#2F5D46] text-[#2F5D46] font-bold';
-                } else if (isPicked) {
-                  btnStyle = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
-                } else {
-                  btnStyle = 'bg-[#F5F0E6] border-[#E5DEC9] opacity-55';
-                }
+              let stateCls = '';
+              if (isAnswered) {
+                if (choice.isCorrect) stateCls = 'wa-tactile-choice--correct font-bold';
+                else if (isPicked) stateCls = 'wa-tactile-choice--wrong';
+                else stateCls = 'wa-tactile-choice--dim';
               }
 
               return (
                 <button
                   key={`${choice.wordId}-${idx}`}
                   type="button"
-                  disabled={revealed}
+                  disabled={isAnswered}
                   onClick={() => handleJudge(idx)}
-                  className={`min-h-[56px] px-4 py-3 rounded-xl border text-left text-xs sm:text-sm leading-snug transition-all cursor-pointer active:scale-[0.98] ${btnStyle}`}
+                  className={`min-h-[60px] px-4 py-3 wa-tactile-choice text-left text-xs sm:text-sm leading-snug cursor-pointer disabled:cursor-default ${stateCls}`}
                 >
-                  <span className="font-mono text-[10px] opacity-65 mr-1.5">{idx + 1}.</span>
                   <span>{choice.text}</span>
                 </button>
               );

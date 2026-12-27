@@ -21,6 +21,7 @@ import {
   Swords,
   ScrollText,
   Utensils,
+  Menu,
 } from 'lucide-react';
 import { WordItem, TimerSettings, getKobunPart } from '../types';
 import {
@@ -66,8 +67,8 @@ import { TypingDojoMode } from './dojo/TypingDojoMode';
 import { BossBattleMode } from './dojo/BossBattleMode';
 import { ContextQuizMode } from './dojo/ContextQuizMode';
 import { SushidaDojoMode } from './dojo/SushidaDojoMode';
+import { QuizStageFrame } from './dojo/QuizStageFrame';
 import { triggerWaCutin } from '../utils/cutin';
-import { RpgCrestDivider, RpgMonSeal } from './RpgDecorations';
 
 export type DojoMode =
   | 'select'
@@ -90,6 +91,7 @@ interface PracticeDojoScreenProps {
   initialMode: DojoMode;
   isCustomFocus?: boolean;
   onExit: () => void;
+  onToggleMenu?: () => void;
 }
 
 interface QuizQuestion {
@@ -366,6 +368,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
   initialMode,
   isCustomFocus = false,
   onExit,
+  onToggleMenu,
 }) => {
   const [mode, setMode] = useState<DojoMode>(initialMode);
   const [dojoStamp, setDojoStamp] = useState<StampCelebrationData | null>(null);
@@ -1225,153 +1228,172 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
     label: string;
     shortLabel: string;
     icon: React.ComponentType<{ className?: string }>;
-    activeBg: string;
   }> = [
-    { id: 'sushida', label: '古文寿司打', shortLabel: '寿司打', icon: Utensils, activeBg: 'bg-[#B83B2A]' },
-    { id: 'quiz', label: 'かるた四択', shortLabel: 'かるた', icon: Sparkles, activeBg: 'bg-[#B83B2A]' },
-    { id: 'typing', label: 'タイピング入力', shortLabel: '入力', icon: Keyboard, activeBg: 'bg-[#1E3F5A]' },
-    { id: 'boss_battle', label: 'ボス戦クイズ', shortLabel: 'ボス戦', icon: Swords, activeBg: 'bg-[#B83B2A]' },
-    { id: 'context_quiz', label: '文脈クイズ', shortLabel: '文脈', icon: ScrollText, activeBg: 'bg-[#6B3FA0]' },
-    { id: 'bold_quiz', label: '太字限定かるた', shortLabel: '太字', icon: Highlighter, activeBg: 'bg-[#8C2A1C]' },
-    { id: 'reverse_quiz', label: '逆引き古語', shortLabel: '逆引き', icon: ArrowRightLeft, activeBg: 'bg-[#4C327A]' },
-    { id: 'polysemy_quiz', label: '多義語全当て', shortLabel: '多義語', icon: ListChecks, activeBg: 'bg-[#0F766E]' },
-    { id: 'timeattack', label: '60秒チャレンジ', shortLabel: '60秒', icon: Zap, activeBg: 'bg-[#B46914]' },
-    { id: 'memory', label: '神経衰弱', shortLabel: '神経衰弱', icon: Grid2x2, activeBg: 'bg-[#2F5D46]' },
-    { id: 'flashcard', label: 'めくり札', shortLabel: 'めくり', icon: Layers, activeBg: 'bg-[#1E3F5A]' },
+    { id: 'sushida', label: '古文寿司打', shortLabel: '寿司打', icon: Utensils },
+    { id: 'quiz', label: 'かるた4択', shortLabel: '4択', icon: Sparkles },
+    { id: 'typing', label: 'タイピング', shortLabel: '入力', icon: Keyboard },
+    { id: 'boss_battle', label: 'ボス戦クイズ', shortLabel: 'ボス戦', icon: Swords },
+    { id: 'context_quiz', label: '文脈クイズ', shortLabel: '文脈', icon: ScrollText },
+    { id: 'bold_quiz', label: '重要意味4択', shortLabel: '重要', icon: Highlighter },
+    { id: 'reverse_quiz', label: '意味から古語', shortLabel: '逆引き', icon: ArrowRightLeft },
+    { id: 'polysemy_quiz', label: '多義語全当て', shortLabel: '多義語', icon: ListChecks },
+    { id: 'timeattack', label: '60秒チャレンジ', shortLabel: '60秒', icon: Zap },
+    { id: 'memory', label: '神経衰弱', shortLabel: '神経衰弱', icon: Grid2x2 },
+    { id: 'flashcard', label: 'めくりカード', shortLabel: 'めくり', icon: Layers },
   ];
 
+  const activeTabMeta = modeTabs.find(t => t.id === mode);
+
   return (
-    <div className="fixed inset-0 h-[100dvh] washi-canvas text-[#1F1B18] flex flex-col justify-between overflow-hidden select-none z-40">
+    <div className="h-[100dvh] w-full washi-canvas text-[var(--wa-ink)] flex flex-col overflow-hidden select-none relative z-10">
       <StampCelebrationOverlay stamp={dojoStamp} onDone={() => setDojoStamp(null)} />
-      {/* Compact Header */}
-      <header className="shrink-0 rpg-header-bar backdrop-blur-md px-2.5 sm:px-6 py-2.5 flex items-center justify-between gap-2 z-20">
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={handleExit}
-            className="rpg-btn-wood min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">ホーム</span>
-          </button>
-          <SiteLogo className="w-7 h-7 sm:w-8 sm:h-8" />
-          {mode !== 'select' && (
+      {/* Refined Cream & Enji Header */}
+      <header className="shrink-0 bg-[var(--wa-surface)]/95 backdrop-blur-md border-b border-[var(--wa-border)] z-20">
+        <div className="px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            {onToggleMenu && (
+              <button
+                type="button"
+                onClick={onToggleMenu}
+                aria-label="メニューを開く"
+                className="min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-[#211918] hover:bg-[#322624] text-[#F4EAE2] border border-[#C9AE82]/35 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => switchMode('select')}
-              className="rpg-btn-wood min-h-[40px] px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#8C2A1C] cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center"
+              onClick={handleExit}
+              className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface)] hover:bg-[var(--wa-surface-alt)] hover:border-[var(--wa-season-accent)] text-xs font-semibold text-[var(--wa-ink)] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
-              <span className="sm:hidden">一覧</span>
-              <span className="hidden sm:inline">ゲーム一覧</span>
+              <ArrowLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">ホーム</span>
             </button>
-          )}
-        </div>
-
-        {/* Mode Switcher or Hub Title */}
-        {mode === 'select' ? (
-          <div className="flex items-center gap-2 font-mincho font-bold text-sm sm:text-base text-[#1F1B18]">
-            <span>クイズ・ゲーム</span>
-            {isCustomFocus && (
-              <span className="px-2 py-0.5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] font-sans font-bold">
-                今日の復習10語
+            <SiteLogo className="w-7 h-7 sm:w-8 sm:h-8 shrink-0" />
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-mincho font-bold text-sm sm:text-base text-[var(--wa-ink)] truncate">
+                {mode === 'select' ? 'クイズ・練習' : activeTabMeta?.label || 'クイズ・練習'}
               </span>
-            )}
+              {isCustomFocus && mode === 'select' && (
+                <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-[var(--wa-season-soft)] dark:bg-[#3A2226] border border-[var(--wa-season-accent)]/25 text-[10px] font-bold text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] whitespace-nowrap">
+                  今日の復習10語
+                </span>
+              )}
+            </div>
           </div>
-        ) : (
-          <div className="inline-flex p-1 rounded-xl bg-[#EFE8D8] border border-[#DDD4C0] overflow-x-auto max-w-full">
-            {modeTabs.map(tab => {
-              const Icon = tab.icon;
-              const active = mode === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => switchMode(tab.id)}
-                  className={`min-h-[34px] px-2 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
-                    active
-                      ? `${tab.activeBg} text-[#FCF9F2] shadow-xs`
-                      : 'text-[#5C544B] hover:text-[#1F1B18]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden md:inline">{tab.label}</span>
-                  <span className="md:hidden">{tab.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
 
-        <div className="flex items-center gap-2 shrink-0">
-          {mode === 'select' && (
+          <div className="flex items-center gap-2 shrink-0">
+            {mode !== 'select' && (
+              <button
+                type="button"
+                onClick={() => switchMode('select')}
+                className="min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:border-[var(--wa-season-accent)] text-xs font-semibold text-[var(--wa-season-accent)] cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center transition-colors"
+              >
+                <span className="sm:hidden">一覧へ</span>
+                <span className="hidden sm:inline">練習一覧へ</span>
+              </button>
+            )}
             <div className="hidden sm:block">
               <ThemeSwitcherBar compact />
             </div>
-          )}
-          <div className="text-xs font-mono tabular-nums text-[#5C544B] shrink-0 hidden sm:block min-w-[46px] text-right">
-            {mode === 'select' && <span>{words.length}語</span>}
-            {mode === 'quiz' && !quizFinished && quizDeck.length > 0 && (
-              <span>
-                {quizIndex + 1}/{quizDeck.length}
-              </span>
-            )}
-            {mode === 'bold_quiz' && !boldQuizFinished && boldQuizDeck.length > 0 && (
-              <span>
-                {boldQuizIndex + 1}/{boldQuizDeck.length}
-              </span>
-            )}
-            {mode === 'reverse_quiz' && !reverseFinished && reverseDeck.length > 0 && (
-              <span>
-                {reverseIndex + 1}/{reverseDeck.length}
-              </span>
-            )}
-            {mode === 'polysemy_quiz' && !polyFinished && polyDeck.length > 0 && (
-              <span>
-                {polyIndex + 1}/{polyDeck.length}
-              </span>
-            )}
-            {mode === 'timeattack' && (
-              <span className={rushRemainingSec <= 10 && rushPhase === 'running' ? 'text-[#B83B2A] font-bold' : ''}>
-                {rushRemainingSec.toFixed(1)}s
-              </span>
-            )}
-            {mode === 'memory' && (
-              <span>
-                {matchedWordIds.size}/{memoryCards.length / 2}組
-              </span>
-            )}
-            {mode === 'flashcard' && !flashFinished && flashDeck.length > 0 && (
-              <span>
-                {flashIndex + 1}/{flashDeck.length}
-              </span>
-            )}
+            <div className="text-xs font-mono tabular-nums text-[var(--wa-ink-muted)] shrink-0 min-w-[44px] text-right">
+              {mode === 'select' && <span>{words.length}語</span>}
+              {mode === 'quiz' && !quizFinished && quizDeck.length > 0 && (
+                <span>
+                  {quizIndex + 1}/{quizDeck.length}
+                </span>
+              )}
+              {mode === 'bold_quiz' && !boldQuizFinished && boldQuizDeck.length > 0 && (
+                <span>
+                  {boldQuizIndex + 1}/{boldQuizDeck.length}
+                </span>
+              )}
+              {mode === 'reverse_quiz' && !reverseFinished && reverseDeck.length > 0 && (
+                <span>
+                  {reverseIndex + 1}/{reverseDeck.length}
+                </span>
+              )}
+              {mode === 'polysemy_quiz' && !polyFinished && polyDeck.length > 0 && (
+                <span>
+                  {polyIndex + 1}/{polyDeck.length}
+                </span>
+              )}
+              {mode === 'timeattack' && (
+                <span
+                  className={
+                    rushRemainingSec <= 10 && rushPhase === 'running'
+                      ? 'text-[var(--wa-season-accent)] font-bold'
+                      : ''
+                  }
+                >
+                  {rushRemainingSec.toFixed(1)}s
+                </span>
+              )}
+              {mode === 'memory' && (
+                <span>
+                  {matchedWordIds.size}/{memoryCards.length / 2}組
+                </span>
+              )}
+              {mode === 'flashcard' && !flashFinished && flashDeck.length > 0 && (
+                <span>
+                  {flashIndex + 1}/{flashDeck.length}
+                </span>
+              )}
+            </div>
           </div>
         </div>
+
+        {/* Dedicated Horizontally Scrollable Mode Switcher Ribbon */}
+        {mode !== 'select' && (
+          <div className="border-t border-[var(--wa-border-subtle)] bg-[var(--wa-surface-alt)]/80 px-3 sm:px-6 py-1.5 overflow-x-auto">
+            <div className="flex items-center gap-1.5 w-max min-w-full">
+              {modeTabs.map(tab => {
+                const Icon = tab.icon;
+                const active = mode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => switchMode(tab.id)}
+                    className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap shrink-0 border ${
+                      active
+                        ? 'bg-[var(--wa-season-accent)] text-[#FDFBF6] border-[var(--wa-season-accent-deep)] shadow-2xs'
+                        : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink-muted)] hover:text-[var(--wa-ink)] hover:border-[var(--wa-season-accent)]/50'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden md:inline">{tab.label}</span>
+                    <span className="md:hidden">{tab.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* Main Content */}
-      <main
-        className={`flex-1 min-h-0 flex justify-center overflow-y-auto ${
-          mode === 'sushida'
-            ? 'items-center p-1.5 sm:p-2.5'
-            : 'items-center p-3 sm:p-6'
-        }`}
-      >
+      {/* Main Content (safe centering without clipping top of tall content) */}
+      <main className="flex-1 min-h-0 overflow-y-auto">
+        <div
+          className={`min-h-full w-full flex flex-col items-center ${
+            mode === 'sushida' ? 'p-1.5 sm:p-3 pb-5' : 'p-3 sm:p-6 pb-8'
+          }`}
+        >
+          <div className="my-auto w-full flex justify-center">
         {mode === 'select' ? (
-          /* ================= 0. GAME DOJO QUEST HUB ================= */
-          <div className="w-full max-w-4xl space-y-5 sm:space-y-6 animate-wa-rise my-auto py-2">
-            <div className="text-center space-y-2 px-2">
-              <RpgCrestDivider
-                label={isCustomFocus ? '今日の復習10語' : 'クイズ・ゲーム一覧'}
-                className="max-w-md mx-auto"
-              />
-              <h1 className="font-mincho text-2xl sm:text-3xl font-bold text-[#1F1B18]">
-                どのモードで練習しますか？
+          /* ================= 0. GAME HUB ================= */
+          <div className="w-full max-w-4xl space-y-6 animate-wa-rise py-2">
+            <div className="space-y-1.5 px-1 border-b border-[var(--wa-border)] pb-4">
+              <div className="text-xs font-bold text-[var(--wa-season-accent)]">
+                {isCustomFocus ? '今日の復習 · 10語集中' : '練習メニュー'}
+              </div>
+              <h1 className="font-mincho text-2xl sm:text-3xl font-bold text-[var(--wa-ink)]">
+                どの方法で練習しますか？
               </h1>
-              <p className="text-xs sm:text-sm text-[#5C544B]">
+              <p className="text-xs sm:text-sm text-[var(--wa-ink-muted)]">
                 {isCustomFocus
-                  ? `忘却曲線で選ばれた優先復習 ${words.length} 語を対象に練習します。`
-                  : `現在の選択範囲（No.${settings.rangeStart}〜${settings.rangeEnd}・${words.length}語）をもとに挑戦するゲームを選べます。`}
+                  ? `復習タイミングが来た ${words.length} 語を集中的に練習します。`
+                  : `選んだ範囲（No.${settings.rangeStart}〜${settings.rangeEnd}・${words.length}語）で楽しく確認できます。`}
               </p>
             </div>
 
@@ -1380,88 +1402,86 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               type="button"
               disabled={allWords.length === 0}
               onClick={() => switchMode('sushida')}
-              className="rpg-quest-card w-full rounded-2xl p-4 sm:p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer disabled:opacity-45"
+              className="w-full rounded-2xl border-2 border-[var(--wa-season-accent)]/35 border-b-[4px] bg-[var(--wa-surface)] hover:bg-[var(--wa-season-soft)]/50 p-4 sm:p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer disabled:opacity-45 transition-all active:translate-y-[1px]"
             >
-              <div className="flex items-start sm:items-center gap-3.5 relative z-10">
-                <RpgMonSeal kanji="寿" tier="crimson" size="md" />
+              <div className="flex items-start sm:items-center gap-3.5">
+                <div className="w-12 h-12 rounded-xl bg-[var(--wa-season-accent)] text-[#FDFBF6] flex items-center justify-center shrink-0 shadow-xs">
+                  <Utensils className="w-6 h-6" />
+                </div>
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-num text-[#8C2A1C] dark:text-[#E5B85C] font-bold">
-                    <span>回転寿司タイピング</span>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[var(--wa-season-accent)]">
+                    <span>おすすめタイピング</span>
                     <span aria-hidden="true">·</span>
-                    <span>3,000円から10,000円コース</span>
+                    <span>コース選択あり</span>
                   </div>
-                  <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">
-                    古文寿司打（すしだ）
+                  <h2 className="font-mincho text-xl font-bold text-[var(--wa-ink)]">
+                    古文寿司打（タイピング）
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#5C544B] leading-relaxed">
-                    レーンを流れるお寿司の意味から古文単語をローマ字で素早く入力！特選金皿やコンボフィーバーを狙おう！
+                  <p className="text-xs sm:text-sm text-[var(--wa-ink-muted)] leading-relaxed">
+                    流れる意味に合わせて古文単語をローマ字で素早く入力します。連続正解でボーナスも狙えます。
                   </p>
                 </div>
               </div>
 
-              <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-[#C6A463]/35 relative z-10">
-                <span className="text-[11px] font-mono tabular-nums text-[#5C544B]">
+              <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-[var(--wa-border-subtle)]">
+                <span className="text-[11px] font-mono tabular-nums text-[var(--wa-ink-muted)]">
                   {bestSushidaPlatesRecord > 0
-                    ? `自己最高：${bestSushidaPlatesRecord}皿`
-                    : '自己最高：未挑戦'}
+                    ? `自己ベスト：${bestSushidaPlatesRecord}皿`
+                    : '自己ベスト：未記録'}
                 </span>
-                <span className="text-xs sm:text-sm font-bold text-[#B83B2A] whitespace-nowrap">
-                  お店に入る
+                <span className="px-3.5 py-1.5 rounded-lg bg-[var(--wa-season-accent)] text-[#FDFBF6] text-xs font-bold whitespace-nowrap">
+                  始める
                 </span>
               </div>
             </button>
 
-            {/* 4 Core Games */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-5">
+            {/* 4 Core Modes */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
               {[
                 {
                   id: 'quiz' as DojoMode,
-                  title: 'かるた',
-                  subtitle: '四択10問チャレンジ',
-                  desc: '古語に合う現代語訳を4択から選ぶ基本クイズ。連勝コンボに対応しています。',
+                  num: '01',
+                  title: 'かるた4択クイズ',
+                  subtitle: 'まずはここから · 10問',
+                  desc: '古文単語に合う現代語訳を4つのカードから選びます。連勝すると演出が出ます。',
                   recordLabel: `最高連勝：${bestKarutaComboRecord}連勝`,
                   icon: Sparkles,
-                  iconBg: 'bg-[#B83B2A] text-[#FCF9F2]',
-                  actionText: 'かるたを始める',
-                  actionColor: 'text-[#B83B2A]',
+                  iconBg: 'bg-[var(--wa-season-accent)] text-[#FDFBF6]',
                   disabled: quizDeck.length === 0,
                 },
                 {
+                  id: 'flashcard' as DojoMode,
+                  num: '02',
+                  title: 'めくりカード',
+                  subtitle: 'テンポよく暗記 · 両面カード',
+                  desc: 'カードをタップして意味や覚え方を確認し、「覚えた」「まだ」に仕分けられます。',
+                  recordLabel: `対象：${words.length}枚`,
+                  icon: Layers,
+                  iconBg: 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] border border-[var(--wa-season-accent)]/25',
+                  disabled: words.length === 0,
+                },
+                {
                   id: 'timeattack' as DojoMode,
-                  title: '60秒チャレンジ',
-                  subtitle: 'タイムアタック',
-                  desc: '60秒間で何語答えられるか挑戦！連勝でスコア倍率が上がり、5連勝ごとに+2秒延長されます。',
-                  recordLabel: `歴代最高：${bestTimeAttackRecord}点`,
+                  num: '03',
+                  title: '60秒スピード挑戦',
+                  subtitle: 'タイムアタック · 延長あり',
+                  desc: '60秒間で何問答えられるか挑戦します。5連勝ごとに制限時間が+2秒延びます。',
+                  recordLabel: `最高点：${bestTimeAttackRecord}点`,
                   icon: Zap,
-                  iconBg: 'bg-[#B46914] text-[#FCF9F2]',
-                  actionText: '60秒チャレンジへ',
-                  actionColor: 'text-[#B46914]',
+                  iconBg: 'bg-[var(--wa-season-accent-deep)] text-[#FDFBF6]',
                   disabled: validAllForRush.length < 4,
                 },
                 {
                   id: 'memory' as DojoMode,
-                  title: '神経衰弱',
-                  subtitle: '古語と意味のペア合わせ',
-                  desc: '裏返った12枚の札から「古文単語」と「現代語訳」のペアを揃える記憶パズルです。',
+                  num: '04',
+                  title: '古文神経衰弱',
+                  subtitle: '記憶パズル · 12枚ペア探し',
+                  desc: '裏返ったカードから「古文単語」と「現代語訳」のペアを揃えていきます。',
                   recordLabel:
-                    bestMemoryRecord !== null ? `最速記録：${bestMemoryRecord}秒` : '最速記録：未挑戦',
+                    bestMemoryRecord !== null ? `最速：${bestMemoryRecord}秒` : '最速：未記録',
                   icon: Grid2x2,
-                  iconBg: 'bg-[#2F5D46] text-[#FCF9F2]',
-                  actionText: '神経衰弱を始める',
-                  actionColor: 'text-[#2F5D46]',
+                  iconBg: 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] border border-[var(--wa-season-accent)]/25',
                   disabled: memoryCards.length < 4,
-                },
-                {
-                  id: 'flashcard' as DojoMode,
-                  title: 'めくり札',
-                  subtitle: 'DECK QUEST · 両面カード暗記',
-                  desc: '札をタップして意味と備考・派生語を確認し、「覚えた」「要復習」に仕分けます。',
-                  recordLabel: `対象札：${words.length}枚`,
-                  icon: Layers,
-                  iconBg: 'bg-[#1E3F5A] text-[#FCF9F2]',
-                  actionText: 'めくり札を始める',
-                  actionColor: 'text-[#1E3F5A]',
-                  disabled: words.length === 0,
                 },
               ].map(card => {
                 const Icon = card.icon;
@@ -1471,151 +1491,108 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     type="button"
                     disabled={card.disabled}
                     onClick={() => switchMode(card.id)}
-                    className="rpg-quest-card rounded-2xl p-5 sm:p-6 text-left flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+                    className="wa-tactile-choice p-5 text-left flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                   >
-                    <div className="space-y-3 relative z-10">
-                      <div className="flex items-center justify-between gap-3">
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <div
-                            className={`w-12 h-12 rounded-xl flex items-center justify-center shadow-xs shrink-0 ${card.iconBg}`}
+                            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}
                           >
-                            <Icon className="w-6 h-6" />
+                            <Icon className="w-5 h-5" />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[10px] font-mono font-bold text-[#8C2A1C] truncate">
+                            <div className="text-[11px] font-bold text-[var(--wa-season-accent)]">
                               {card.subtitle}
                             </div>
-                            <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">
+                            <h2 className="font-mincho text-lg font-bold text-[var(--wa-ink)]">
                               {card.title}
                             </h2>
                           </div>
                         </div>
-                        <span className="text-[11px] font-mono tabular-nums text-[#5C544B] shrink-0">
-                          {card.recordLabel}
+                        <span className="font-mono text-xs text-[var(--wa-ink-muted)]/60 font-bold shrink-0">
+                          {card.num}
                         </span>
                       </div>
-                      <p className="text-xs sm:text-sm text-[#5C544B] leading-relaxed">
+                      <p className="text-xs sm:text-sm text-[var(--wa-ink-muted)] leading-relaxed">
                         {card.desc}
                       </p>
                     </div>
 
-                    <div
-                      className={`pt-2.5 border-t border-[#C6A463]/35 flex items-center justify-end text-xs sm:text-sm font-bold relative z-10 ${card.actionColor}`}
-                    >
-                      <span>{card.actionText}</span>
+                    <div className="pt-2.5 border-t border-[var(--wa-border-subtle)] flex items-center justify-between text-xs">
+                      <span className="font-mono tabular-nums text-[var(--wa-ink-muted)]">
+                        {card.recordLabel}
+                      </span>
+                      <span className="font-bold text-[var(--wa-season-accent)]">始める</span>
                     </div>
                   </button>
                 );
               })}
             </div>
 
-            {/* 3 Specialty Focus Modes: Bold-only Karuta, Reverse Quiz, Polysemy All-Select */}
-            <div className="space-y-2.5 pt-1">
-              <RpgCrestDivider label="集中特訓モード" />
+            {/* Secondary Focus & Practical Modes */}
+            <div className="space-y-3 pt-1">
+              <div className="flex items-center justify-between border-b border-[var(--wa-border)] pb-2 px-1">
+                <h3 className="font-mincho text-sm font-bold text-[var(--wa-ink)]">
+                  弱点対策・実戦モード
+                </h3>
+                <span className="text-[11px] text-[var(--wa-ink-muted)] font-mono">6つの練習法</span>
+              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {[
                   {
                     id: 'bold_quiz' as DojoMode,
-                    title: '太字意味限定かるた',
-                    badge: `重要語 ${boldWordsAvailableCount}語`,
-                    desc: '太字設定した最頻出の現代語訳だけで勝負する試験直前向け4択です。',
+                    title: '重要意味4択クイズ',
+                    badge: `${boldWordsAvailableCount}語`,
+                    desc: 'テストによく出る一番大事な意味だけを4択で確認します。',
                     icon: Highlighter,
-                    iconBg: 'bg-[#8C2A1C] text-[#FCF9F2]',
-                    actionColor: 'text-[#8C2A1C]',
+                    iconBg: 'bg-[var(--wa-season-accent-deep)] text-[#FDFBF6]',
                     disabled: boldQuizDeck.length === 0,
                   },
                   {
                     id: 'reverse_quiz' as DojoMode,
-                    title: '現代語から古語 逆引き',
+                    title: '現代語 → 古語 逆引き',
                     badge: '逆引き4択',
-                    desc: '現代語訳のヒントから元の古文単語を当てます。想起力と実戦力を鍛えます。',
+                    desc: '現代語訳を見て、当てはまる古文単語を4択から選びます。',
                     icon: ArrowRightLeft,
-                    iconBg: 'bg-[#4C327A] text-[#FCF9F2]',
-                    actionColor: 'text-[#4C327A]',
+                    iconBg: 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] border border-[var(--wa-season-accent)]/25',
                     disabled: reverseDeck.length === 0,
                   },
                   {
                     id: 'polysemy_quiz' as DojoMode,
-                    title: '多義語 全意味当て切り',
-                    badge: `多義語 ${polyWordsAvailableCount}語`,
-                    desc: '1語に複数ある意味をすべて選び切って判定する、記憶定着の総仕上げです。',
+                    title: '多義語 意味すべて選び',
+                    badge: `${polyWordsAvailableCount}語`,
+                    desc: '複数の意味を持つ重要単語の意味を漏れなくすべて選びます。',
                     icon: ListChecks,
-                    iconBg: 'bg-[#0F766E] text-[#FCF9F2]',
-                    actionColor: 'text-[#0F766E]',
+                    iconBg: 'bg-[var(--wa-season-accent)] text-[#FDFBF6]',
                     disabled: polyDeck.length === 0,
                   },
-                ].map(spec => {
-                  const Icon = spec.icon;
-                  return (
-                    <button
-                      key={spec.id}
-                      type="button"
-                      disabled={spec.disabled}
-                      onClick={() => switchMode(spec.id)}
-                      className="rpg-quest-card rounded-2xl p-4 text-left flex flex-col justify-between gap-3 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
-                    >
-                      <div className="space-y-2 relative z-10">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div
-                              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${spec.iconBg}`}
-                            >
-                              <Icon className="w-4 h-4" />
-                            </div>
-                            <h3 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18] truncate">
-                              {spec.title}
-                            </h3>
-                          </div>
-                          <span className="text-[10px] font-mono tabular-nums text-[#5C544B] shrink-0">
-                            {spec.badge}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#5C544B] leading-relaxed">{spec.desc}</p>
-                      </div>
-                      <div className={`text-xs font-bold text-right relative z-10 ${spec.actionColor}`}>
-                        特訓を始める
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 3 Interactive Modes: Typing Dojo, Boss Battle, Context Quiz */}
-            <div className="space-y-2.5 pt-1">
-              <RpgCrestDivider label="応用・実践モード" />
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {[
                   {
                     id: 'boss_battle' as DojoMode,
                     title: 'ボス戦クイズ',
-                    badge: '5人の相手',
-                    desc: '連勝で大きなダメージを与え、紫式部や清少納言など5人の相手に挑戦するクイズです。',
+                    badge: '5ステージ',
+                    desc: '紫式部や清少納言などの相手と勝負しながら連続正解を狙います。',
                     icon: Swords,
-                    iconBg: 'bg-[#B83B2A] text-[#FCF9F2]',
-                    actionColor: 'text-[#B83B2A]',
+                    iconBg: 'bg-[var(--wa-season-accent-deep)] text-[#FDFBF6]',
                     disabled: words.length === 0,
                   },
                   {
                     id: 'typing' as DojoMode,
-                    title: '記述・タイピング練習',
-                    badge: '自力入力',
-                    desc: '意味や古文単語をキーボードで直接入力して判定！ヒント機能や語呂メモ付きで確実に定着します。',
+                    title: 'タイピング入力',
+                    badge: 'ヒントあり',
+                    desc: '意味や古語を直接キーボードで入力して、確実な定着を目指します。',
                     icon: Keyboard,
-                    iconBg: 'bg-[#1E3F5A] text-[#FCF9F2]',
-                    actionColor: 'text-[#1E3F5A]',
+                    iconBg: 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] border border-[var(--wa-season-accent)]/25',
                     disabled: words.length === 0,
                   },
                   {
                     id: 'context_quiz' as DojoMode,
-                    title: '古文一節・文脈クイズ',
-                    badge: 'STORY · 実戦読解',
-                    desc: '枕草子・源氏物語・和歌などの一節の中で使われた古語の意味を文脈から見抜きます。',
+                    title: '古文の一節・文脈クイズ',
+                    badge: '読解練習',
+                    desc: '実際の古文の短い文章を読み、その場面に合う意味を選びます。',
                     icon: ScrollText,
-                    iconBg: 'bg-[#6B3FA0] text-[#FCF9F2]',
-                    actionColor: 'text-[#6B3FA0]',
+                    iconBg: 'bg-[var(--wa-season-accent)] text-[#FDFBF6]',
                     disabled: words.length === 0,
                   },
                 ].map(spec => {
@@ -1626,28 +1603,28 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       type="button"
                       disabled={spec.disabled}
                       onClick={() => switchMode(spec.id)}
-                      className="rpg-quest-card rounded-2xl p-4 text-left flex flex-col justify-between gap-3 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+                      className="wa-tactile-choice p-4 text-left flex flex-col justify-between gap-3 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                     >
-                      <div className="space-y-2 relative z-10">
-                        <div className="flex items-center justify-between gap-2">
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div
                               className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${spec.iconBg}`}
                             >
                               <Icon className="w-4 h-4" />
                             </div>
-                            <h3 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18] truncate">
+                            <h3 className="font-mincho text-sm font-bold text-[var(--wa-ink)] leading-snug">
                               {spec.title}
                             </h3>
                           </div>
-                          <span className="text-[10px] font-mono tabular-nums text-[#5C544B] shrink-0">
+                          <span className="text-[10px] font-mono tabular-nums text-[var(--wa-ink-muted)] shrink-0 pt-0.5">
                             {spec.badge}
                           </span>
                         </div>
-                        <p className="text-xs text-[#5C544B] leading-relaxed">{spec.desc}</p>
+                        <p className="text-xs text-[var(--wa-ink-muted)] leading-relaxed">{spec.desc}</p>
                       </div>
-                      <div className={`text-xs font-bold text-right relative z-10 ${spec.actionColor}`}>
-                        挑戦する
+                      <div className="text-xs font-bold text-right text-[var(--wa-season-accent)]">
+                        始める
                       </div>
                     </button>
                   );
@@ -1656,14 +1633,14 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
             </div>
           </div>
         ) : emptyState ? (
-          <div className="w-full max-w-md wa-card rounded-2xl p-7 text-center space-y-4 animate-wa-rise">
-            <BookOpen className="w-10 h-10 text-[#9E9382] mx-auto" />
-            <h2 className="font-mincho text-lg font-bold text-[#1F1B18]">単語が不足しています</h2>
-            <p className="text-xs text-[#5C544B] leading-relaxed">{emptyState}</p>
+          <div className="w-full max-w-md wa-deck-card rounded-2xl p-7 text-center space-y-4 animate-wa-rise">
+            <BookOpen className="w-10 h-10 text-[var(--wa-ink-muted)] mx-auto" />
+            <h2 className="font-mincho text-lg font-bold text-[var(--wa-ink)]">単語が不足しています</h2>
+            <p className="text-xs text-[var(--wa-ink-muted)] leading-relaxed">{emptyState}</p>
             <button
               type="button"
               onClick={handleExit}
-              className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#B83B2A] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+              className="wa-tactile-cta wa-tactile-cta--enji min-h-[46px] px-6 py-2.5 text-xs cursor-pointer"
             >
               ホームへ戻る
             </button>
@@ -1682,6 +1659,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
             allWords={allWords}
             settings={settings}
             onExitToHome={handleExit}
+            onBackToSelect={() => switchMode('select')}
           />
         ) : mode === 'boss_battle' ? (
           <BossBattleMode
@@ -1689,6 +1667,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
             allWords={allWords}
             settings={settings}
             onExitToHome={handleExit}
+            onBackToSelect={() => switchMode('select')}
           />
         ) : mode === 'context_quiz' ? (
           <ContextQuizMode
@@ -1696,43 +1675,44 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
             allWords={allWords}
             settings={settings}
             onExitToHome={handleExit}
+            onBackToSelect={() => switchMode('select')}
           />
         ) : mode === 'quiz' ? (
-          /* ================= 1. KARUTA QUIZ ================= */
+          /* ================= 1. KARUTA 4-CHOICE QUIZ ================= */
           quizFinished ? (
-            <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
-              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#B83B2A] text-[#FCF9F2] shadow-sm">
+            <div className="w-full max-w-md wa-deck-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
+              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--wa-season-accent)] text-[#FDFBF6] shadow-sm">
                 <Trophy className="w-8 h-8" />
                 <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
               </div>
 
               <div>
-                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
-                  四択かるた 完了
+                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[var(--wa-ink)]">
+                  かるた4択クイズ 完了
                 </h2>
-                <p className="text-xs text-[#5C544B] mt-1">
+                <p className="text-xs text-[var(--wa-ink-muted)] mt-1">
                   正答率 {Math.round((correctCount / Math.max(1, quizDeck.length)) * 100)}%
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[11px] text-[#5C544B]">正解数</div>
-                  <div className="font-mono text-2xl font-bold text-[#2F5D46] mt-0.5 tabular-nums">
+                <div className="p-3.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[11px] text-[var(--wa-ink-muted)]">正解数</div>
+                  <div className="font-mono text-2xl font-bold text-[var(--wa-success)] mt-0.5 tabular-nums">
                     {correctCount} <span className="text-xs font-normal">/ {quizDeck.length}</span>
                   </div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[11px] text-[#5C544B]">最高連勝</div>
-                  <div className="font-mono text-2xl font-bold text-[#B83B2A] mt-0.5 tabular-nums">
+                <div className="p-3.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[11px] text-[var(--wa-ink-muted)]">最高連勝</div>
+                  <div className="font-mono text-2xl font-bold text-[var(--wa-season-accent)] mt-0.5 tabular-nums">
                     {bestCombo} <span className="text-xs font-normal">連勝</span>
                   </div>
                 </div>
               </div>
 
               {missedWords.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-[#FDF2F0] border border-[#B83B2A]/30 text-left space-y-2">
-                  <div className="text-xs font-bold text-[#8C2A1C]">
+                <div className="p-3.5 rounded-xl bg-[var(--wa-season-soft)] dark:bg-[#361D22] border border-[var(--wa-season-accent)]/30 text-left space-y-2">
+                  <div className="text-xs font-bold text-[var(--wa-season-accent-deep)] dark:text-[#FAC5CB]">
                     間違えた単語（{missedWords.length}語）
                   </div>
                   <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
@@ -1743,11 +1723,11 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         onClick={() => handleToggleBookmark(mw.id)}
                         className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer flex items-center gap-1 ${
                           bookmarks.has(mw.id)
-                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E] font-semibold'
-                            : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#1F1B18]'
+                            ? 'bg-[var(--wa-warning-bg)] border-[var(--wa-warning-border)] text-[var(--wa-warning)] font-semibold'
+                            : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink)]'
                         }`}
                       >
-                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-[#B46914]' : ''}`} />
+                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-current' : ''}`} />
                         <span>{mw.word}</span>
                       </button>
                     ))}
@@ -1755,9 +1735,9 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => restartQuiz(missedWords)}
-                    className="w-full min-h-[38px] rounded-lg bg-[#B83B2A] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                    className="w-full min-h-[40px] wa-tactile-cta wa-tactile-cta--enji text-xs cursor-pointer"
                   >
-                    間違えた単語だけ再挑戦
+                    間違えた単語だけやり直す
                   </button>
                 </div>
               )}
@@ -1766,15 +1746,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => restartQuiz()}
-                  className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-bold text-[#1F1B18] flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-choice min-h-[46px] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>もう一勝負</span>
+                  <span>もう一度</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleExit}
-                  className="flex-1 min-h-[44px] rounded-xl bg-[#1F1B18] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-cta wa-tactile-cta--enji min-h-[46px] text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Home className="w-4 h-4" />
                   <span>ホームへ</span>
@@ -1782,153 +1762,173 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               </div>
             </div>
           ) : (
-            currentQuestion && (
-              <div className="w-full max-w-2xl flex flex-col gap-3 sm:gap-4 animate-wa-rise">
-                <div className="flex items-center justify-between px-1 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-semibold text-[#5C544B]">
-                      正解 <strong className="text-[#2F5D46]">{correctCount}</strong>
-                    </span>
-                    {combo >= 2 && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#FDF2F0] border border-[#B83B2A]/40 text-[#B83B2A] font-bold animate-wa-ume">
-                        <Flame className="w-3.5 h-3.5 fill-current" />
-                        <span>{combo}連勝</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#6B635B]">
-                    No.{currentQuestion.target.id} ｜ {getKobunPart(currentQuestion.target.id)?.shortName}
-                  </div>
-                </div>
+            currentQuestion && (() => {
+              const isAnswered = selectedChoiceIdx !== null;
+              const isPickedCorrect =
+                isAnswered && currentQuestion.choices[selectedChoiceIdx]?.isCorrect;
+              const progressPct =
+                ((quizIndex + (isAnswered ? 1 : 0)) / Math.max(1, quizDeck.length)) * 100;
 
-                <div className="wa-card rounded-2xl p-5 sm:p-7 text-center relative">
-                  <WordWithRelatedDisplay
-                    word={currentQuestion.target}
-                    includeMeaningArea={false}
-                    size="lg"
-                    centered
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {currentQuestion.choices.map((choice, idx) => {
-                    const isAnswered = selectedChoiceIdx !== null;
-                    const isPicked = selectedChoiceIdx === idx;
-                    const labels = ['イ', 'ロ', 'ハ', 'ニ'];
-
-                    let cardStyle =
-                      'bg-[#FCF9F2] border-[#D4CBB8] hover:border-[#1E3F5A] hover:bg-[#F5F0E6] text-[#1F1B18]';
-                    if (isAnswered) {
-                      if (choice.isCorrect) {
-                        cardStyle = 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F] ring-2 ring-[#2F5D46]/30';
-                      } else if (isPicked && !choice.isCorrect) {
-                        cardStyle = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
-                      } else {
-                        cardStyle = 'bg-[#F5F0E6]/60 border-[#E5DEC9] text-[#8C8378] opacity-70';
-                      }
-                    }
-
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        disabled={isAnswered}
-                        onClick={() => handleSelectChoice(idx)}
-                        className={`min-h-[60px] p-3.5 rounded-xl border text-left transition-all flex items-start gap-2.5 cursor-pointer disabled:cursor-default ${cardStyle}`}
-                      >
-                        <span className="w-6 h-6 rounded-md bg-[#EFE8D8] border border-[#CFC5B0] text-[11px] font-mincho font-bold text-[#1F1B18] flex items-center justify-center shrink-0 mt-0.5">
-                          {labels[idx]}
-                        </span>
-                        <span className="text-xs sm:text-sm font-medium leading-snug break-words">
-                          {choice.meaningText}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {selectedChoiceIdx !== null && (
-                  <div className="p-3.5 rounded-xl bg-[#FCF9F2] border border-[#D4CBB8] flex flex-wrap items-center justify-between gap-2.5 animate-wa-rise">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`font-mincho font-bold text-sm ${
-                          currentQuestion.choices[selectedChoiceIdx].isCorrect
-                            ? 'text-[#2F5D46]'
-                            : 'text-[#B83B2A]'
+              return (
+                <QuizStageFrame
+                  progressPct={progressPct}
+                  combo={combo}
+                  rightMeta={`${quizIndex + 1} / ${quizDeck.length}`}
+                  onClose={() => switchMode('select')}
+                  promptTitle="同じ意味の言葉を選んでください"
+                  footer={
+                    isAnswered ? (
+                      <div
+                        className={`rounded-2xl border p-4 space-y-3 animate-tanzaku-unfold ${
+                          isPickedCorrect
+                            ? 'bg-[var(--wa-success-bg)] border-[var(--wa-success-border)]'
+                            : 'bg-[var(--wa-danger-bg)] border-[var(--wa-danger-border)]'
                         }`}
                       >
-                        {currentQuestion.choices[selectedChoiceIdx].isCorrect ? 'お見事！正解' : '惜しい！'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleBookmark(currentQuestion.target.id)}
-                        className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
-                          bookmarks.has(currentQuestion.target.id)
-                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E]'
-                            : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
-                        }`}
-                      >
-                        <Star
-                          className={`w-3 h-3 ${
-                            bookmarks.has(currentQuestion.target.id) ? 'fill-[#B46914]' : ''
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`font-mincho font-bold text-sm sm:text-base ${
+                              isPickedCorrect
+                                ? 'text-[var(--wa-success)]'
+                                : 'text-[var(--wa-danger)]'
+                            }`}
+                          >
+                            {isPickedCorrect ? '正解です！' : '正解を確認しましょう'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBookmark(currentQuestion.target.id)}
+                            className={`min-h-[34px] px-3 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
+                              bookmarks.has(currentQuestion.target.id)
+                                ? 'bg-[var(--wa-warning-bg)] border-[var(--wa-warning-border)] text-[var(--wa-warning)]'
+                                : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink-muted)]'
+                            }`}
+                          >
+                            <Star
+                              className={`w-3.5 h-3.5 ${
+                                bookmarks.has(currentQuestion.target.id) ? 'fill-current' : ''
+                              }`}
+                            />
+                            <span>要復習</span>
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleNextQuestion}
+                          className={`w-full min-h-[48px] wa-tactile-cta text-sm cursor-pointer ${
+                            isPickedCorrect ? 'wa-tactile-cta--green' : 'wa-tactile-cta--enji'
                           }`}
-                        />
-                        <span>要復習</span>
+                        >
+                          {quizIndex + 1 < quizDeck.length ? '次の問題へ' : '結果を見る'}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="w-full min-h-[48px] wa-tactile-cta wa-tactile-cta--disabled text-sm"
+                      >
+                        選択肢をタップしてください
                       </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleNextQuestion}
-                      className="min-h-[42px] px-5 py-2 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                    )
+                  }
+                >
+                  {/* Stacked Card Prompt */}
+                  <div className="wa-deck-stack">
+                    <div
+                      key={`${currentQuestion.target.id}-${quizIndex}`}
+                      className={`wa-deck-card px-5 py-7 sm:py-9 text-center space-y-2 ${
+                        isAnswered
+                          ? isPickedCorrect
+                            ? 'wa-deck-card--correct'
+                            : 'wa-deck-card--wrong'
+                          : 'wa-deck-card--enter'
+                      }`}
                     >
-                      {quizIndex + 1 < quizDeck.length ? '次の問題へ' : '結果を見る'}
-                    </button>
+                      <div className="text-[11px] font-mono text-[var(--wa-ink-muted)]">
+                        No.{currentQuestion.target.id} ・{' '}
+                        {getKobunPart(currentQuestion.target.id)?.shortName}
+                      </div>
+                      <WordWithRelatedDisplay
+                        word={currentQuestion.target}
+                        includeMeaningArea={false}
+                        size="lg"
+                        centered
+                      />
+                    </div>
                   </div>
-                )}
-              </div>
-            )
+
+                  {/* Tactile 2x2 Grid Choices */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {currentQuestion.choices.map((choice, idx) => {
+                      const isPicked = selectedChoiceIdx === idx;
+                      let stateCls = '';
+                      if (isAnswered) {
+                        if (choice.isCorrect) stateCls = 'wa-tactile-choice--correct font-bold';
+                        else if (isPicked) stateCls = 'wa-tactile-choice--wrong';
+                        else stateCls = 'wa-tactile-choice--dim';
+                      }
+
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={isAnswered}
+                          onClick={() => handleSelectChoice(idx)}
+                          className={`min-h-[68px] px-4 py-3.5 wa-tactile-choice text-center sm:text-left flex items-center justify-center sm:justify-start cursor-pointer disabled:cursor-default ${stateCls}`}
+                        >
+                          <span className="text-xs sm:text-sm font-semibold leading-snug break-words">
+                            {choice.meaningText}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </QuizStageFrame>
+              );
+            })()
           )
         ) : mode === 'bold_quiz' ? (
           /* ================= 1B. BOLD-ONLY KARUTA QUIZ ================= */
           boldQuizFinished ? (
-            <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
-              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#8C2A1C] text-[#FCF9F2] shadow-sm">
+            <div className="w-full max-w-md wa-deck-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
+              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--wa-season-accent-deep)] text-[#FDFBF6] shadow-sm">
                 <Highlighter className="w-8 h-8" />
                 <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
               </div>
 
               <div>
-                <div className="inline-block px-2 py-0.5 rounded bg-[#FDF2F0] border border-[#8C2A1C]/30 text-[10px] font-bold text-[#8C2A1C] mb-1">
-                  試験直前｜太字意味限定
+                <div className="text-xs font-bold text-[var(--wa-season-accent)] mb-1">
+                  テスト直前・重要意味4択
                 </div>
-                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
-                  太字意味限定かるた 完了
+                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[var(--wa-ink)]">
+                  重要意味4択クイズ 完了
                 </h2>
-                <p className="text-xs text-[#5C544B] mt-1">
+                <p className="text-xs text-[var(--wa-ink-muted)] mt-1">
                   正答率 {Math.round((boldCorrectCount / Math.max(1, boldQuizDeck.length)) * 100)}%
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[11px] text-[#5C544B]">正解数</div>
-                  <div className="font-mono text-2xl font-bold text-[#2F5D46] mt-0.5 tabular-nums">
+                <div className="p-3.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[11px] text-[var(--wa-ink-muted)]">正解数</div>
+                  <div className="font-mono text-2xl font-bold text-[var(--wa-success)] mt-0.5 tabular-nums">
                     {boldCorrectCount}{' '}
                     <span className="text-xs font-normal">/ {boldQuizDeck.length}</span>
                   </div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[11px] text-[#5C544B]">最高連勝</div>
-                  <div className="font-mono text-2xl font-bold text-[#8C2A1C] mt-0.5 tabular-nums">
+                <div className="p-3.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[11px] text-[var(--wa-ink-muted)]">最高連勝</div>
+                  <div className="font-mono text-2xl font-bold text-[var(--wa-season-accent)] mt-0.5 tabular-nums">
                     {boldBestCombo} <span className="text-xs font-normal">連勝</span>
                   </div>
                 </div>
               </div>
 
               {boldMissedWords.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-[#FDF2F0] border border-[#B83B2A]/30 text-left space-y-2">
-                  <div className="text-xs font-bold text-[#8C2A1C]">
+                <div className="p-3.5 rounded-xl bg-[var(--wa-season-soft)] dark:bg-[#361D22] border border-[var(--wa-season-accent)]/30 text-left space-y-2">
+                  <div className="text-xs font-bold text-[var(--wa-season-accent-deep)] dark:text-[#FAC5CB]">
                     間違えた重要語（{boldMissedWords.length}語）
                   </div>
                   <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
@@ -1939,11 +1939,11 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         onClick={() => handleToggleBookmark(mw.id)}
                         className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer flex items-center gap-1 ${
                           bookmarks.has(mw.id)
-                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E] font-semibold'
-                            : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#1F1B18]'
+                            ? 'bg-[var(--wa-warning-bg)] border-[var(--wa-warning-border)] text-[var(--wa-warning)] font-semibold'
+                            : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink)]'
                         }`}
                       >
-                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-[#B46914]' : ''}`} />
+                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-current' : ''}`} />
                         <span>{mw.word}</span>
                       </button>
                     ))}
@@ -1951,9 +1951,9 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => restartBoldQuiz(boldMissedWords)}
-                    className="w-full min-h-[38px] rounded-lg bg-[#8C2A1C] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                    className="w-full min-h-[40px] wa-tactile-cta wa-tactile-cta--enji text-xs cursor-pointer"
                   >
-                    間違えた重要語だけ再挑戦
+                    間違えた重要語だけやり直す
                   </button>
                 </div>
               )}
@@ -1962,15 +1962,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => restartBoldQuiz()}
-                  className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-bold text-[#1F1B18] flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-choice min-h-[46px] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>もう一勝負</span>
+                  <span>もう一度</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleExit}
-                  className="flex-1 min-h-[44px] rounded-xl bg-[#1F1B18] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-cta wa-tactile-cta--enji min-h-[46px] text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Home className="w-4 h-4" />
                   <span>ホームへ</span>
@@ -1978,164 +1978,178 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               </div>
             </div>
           ) : (
-            currentBoldQuestion && (
-              <div className="w-full max-w-2xl flex flex-col gap-3 sm:gap-4 animate-wa-rise">
-                <div className="flex items-center justify-between px-1 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-[#8C2A1C] text-[#FCF9F2] text-[10px] font-bold">
-                      太字意味限定
+            currentBoldQuestion && (() => {
+              const isAnswered = boldSelectedIdx !== null;
+              const isPickedCorrect =
+                isAnswered && currentBoldQuestion.choices[boldSelectedIdx]?.isCorrect;
+              const progressPct =
+                ((boldQuizIndex + (isAnswered ? 1 : 0)) / Math.max(1, boldQuizDeck.length)) * 100;
+
+              return (
+                <QuizStageFrame
+                  progressPct={progressPct}
+                  combo={boldCombo}
+                  rightMeta={`${boldQuizIndex + 1} / ${boldQuizDeck.length}`}
+                  onClose={() => switchMode('select')}
+                  promptBadge={
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--wa-season-accent)]">
+                      <Highlighter className="w-3.5 h-3.5" />
+                      <span>重要意味（太字）限定</span>
                     </span>
-                    <span className="font-mono font-semibold text-[#5C544B]">
-                      正解 <strong className="text-[#2F5D46]">{boldCorrectCount}</strong>
-                    </span>
-                    {boldCombo >= 2 && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FDF2F0] border border-[#B83B2A]/40 text-[#B83B2A] font-bold animate-wa-ume">
-                        <Flame className="w-3.5 h-3.5 fill-current" />
-                        <span>{boldCombo}連勝</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#6B635B]">
-                    No.{currentBoldQuestion.target.id} ｜{' '}
-                    {getKobunPart(currentBoldQuestion.target.id)?.shortName}
-                  </div>
-                </div>
-
-                <div className="wa-card rounded-2xl p-5 sm:p-7 text-center space-y-2.5 relative border-[#8C2A1C]/35">
-                  <div className="text-[11px] font-mincho text-[#8C2A1C]">
-                    最頻出の太字意味を選んでください
-                  </div>
-
-                  <WordWithRelatedDisplay
-                    word={currentBoldQuestion.target}
-                    includeMeaningArea={false}
-                    size="lg"
-                    centered
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {currentBoldQuestion.choices.map((choice, idx) => {
-                    const isAnswered = boldSelectedIdx !== null;
-                    const isPicked = boldSelectedIdx === idx;
-                    const labels = ['イ', 'ロ', 'ハ', 'ニ'];
-
-                    let cardStyle =
-                      'bg-[#FCF9F2] border-[#D4CBB8] hover:border-[#8C2A1C] hover:bg-[#F5F0E6] text-[#1F1B18]';
-                    if (isAnswered) {
-                      if (choice.isCorrect) {
-                        cardStyle = 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F] ring-2 ring-[#2F5D46]/30';
-                      } else if (isPicked && !choice.isCorrect) {
-                        cardStyle = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
-                      } else {
-                        cardStyle = 'bg-[#F5F0E6]/60 border-[#E5DEC9] text-[#8C8378] opacity-70';
-                      }
-                    }
-
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        disabled={isAnswered}
-                        onClick={() => handleSelectBoldChoice(idx)}
-                        className={`min-h-[60px] p-3.5 rounded-xl border text-left transition-all flex items-start gap-2.5 cursor-pointer disabled:cursor-default ${cardStyle}`}
-                      >
-                        <span className="w-6 h-6 rounded-md bg-[#EFE8D8] border border-[#CFC5B0] text-[11px] font-mincho font-bold text-[#1F1B18] flex items-center justify-center shrink-0 mt-0.5">
-                          {labels[idx]}
-                        </span>
-                        <span className="text-xs sm:text-sm font-bold leading-snug break-words">
-                          {choice.meaningText}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {boldSelectedIdx !== null && (
-                  <div className="p-3.5 rounded-xl bg-[#FCF9F2] border border-[#D4CBB8] flex flex-wrap items-center justify-between gap-2.5 animate-wa-rise">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`font-mincho font-bold text-sm ${
-                          currentBoldQuestion.choices[boldSelectedIdx].isCorrect
-                            ? 'text-[#2F5D46]'
-                            : 'text-[#B83B2A]'
+                  }
+                  promptTitle="もっとも大事な意味（太字）を選んでください"
+                  footer={
+                    isAnswered ? (
+                      <div
+                        className={`rounded-2xl border p-4 space-y-3 animate-tanzaku-unfold ${
+                          isPickedCorrect
+                            ? 'bg-[var(--wa-success-bg)] border-[var(--wa-success-border)]'
+                            : 'bg-[var(--wa-danger-bg)] border-[var(--wa-danger-border)]'
                         }`}
                       >
-                        {currentBoldQuestion.choices[boldSelectedIdx].isCorrect
-                          ? '重要意味を即答！'
-                          : '惜しい！'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleBookmark(currentBoldQuestion.target.id)}
-                        className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
-                          bookmarks.has(currentBoldQuestion.target.id)
-                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E]'
-                            : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
-                        }`}
-                      >
-                        <Star
-                          className={`w-3 h-3 ${
-                            bookmarks.has(currentBoldQuestion.target.id) ? 'fill-[#B46914]' : ''
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`font-mincho font-bold text-sm sm:text-base ${
+                              isPickedCorrect
+                                ? 'text-[var(--wa-success)]'
+                                : 'text-[var(--wa-danger)]'
+                            }`}
+                          >
+                            {isPickedCorrect ? '重要意味を正解！' : '正解を確認しましょう'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBookmark(currentBoldQuestion.target.id)}
+                            className={`min-h-[34px] px-3 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
+                              bookmarks.has(currentBoldQuestion.target.id)
+                                ? 'bg-[var(--wa-warning-bg)] border-[var(--wa-warning-border)] text-[var(--wa-warning)]'
+                                : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink-muted)]'
+                            }`}
+                          >
+                            <Star
+                              className={`w-3.5 h-3.5 ${
+                                bookmarks.has(currentBoldQuestion.target.id) ? 'fill-current' : ''
+                              }`}
+                            />
+                            <span>要復習</span>
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleNextBoldQuestion}
+                          className={`w-full min-h-[48px] wa-tactile-cta text-sm cursor-pointer ${
+                            isPickedCorrect ? 'wa-tactile-cta--green' : 'wa-tactile-cta--enji'
                           }`}
-                        />
-                        <span>要復習</span>
+                        >
+                          {boldQuizIndex + 1 < boldQuizDeck.length ? '次の問題へ' : '結果を見る'}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="w-full min-h-[48px] wa-tactile-cta wa-tactile-cta--disabled text-sm"
+                      >
+                        選択肢をタップしてください
                       </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleNextBoldQuestion}
-                      className="min-h-[42px] px-5 py-2 rounded-xl bg-[#8C2A1C] hover:bg-[#701F14] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                    )
+                  }
+                >
+                  <div className="wa-deck-stack">
+                    <div
+                      key={`${currentBoldQuestion.target.id}-${boldQuizIndex}`}
+                      className={`wa-deck-card px-5 py-7 sm:py-9 text-center space-y-2 ${
+                        isAnswered
+                          ? isPickedCorrect
+                            ? 'wa-deck-card--correct'
+                            : 'wa-deck-card--wrong'
+                          : 'wa-deck-card--enter'
+                      }`}
                     >
-                      {boldQuizIndex + 1 < boldQuizDeck.length ? '次の問題へ' : '結果を見る'}
-                    </button>
+                      <div className="text-[11px] font-mono text-[var(--wa-ink-muted)]">
+                        No.{currentBoldQuestion.target.id} ・{' '}
+                        {getKobunPart(currentBoldQuestion.target.id)?.shortName}
+                      </div>
+                      <WordWithRelatedDisplay
+                        word={currentBoldQuestion.target}
+                        includeMeaningArea={false}
+                        size="lg"
+                        centered
+                      />
+                    </div>
                   </div>
-                )}
-              </div>
-            )
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {currentBoldQuestion.choices.map((choice, idx) => {
+                      const isPicked = boldSelectedIdx === idx;
+                      let stateCls = '';
+                      if (isAnswered) {
+                        if (choice.isCorrect) stateCls = 'wa-tactile-choice--correct font-bold';
+                        else if (isPicked) stateCls = 'wa-tactile-choice--wrong';
+                        else stateCls = 'wa-tactile-choice--dim';
+                      }
+
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={isAnswered}
+                          onClick={() => handleSelectBoldChoice(idx)}
+                          className={`min-h-[68px] px-4 py-3.5 wa-tactile-choice text-center sm:text-left flex items-center justify-center sm:justify-start cursor-pointer disabled:cursor-default ${stateCls}`}
+                        >
+                          <span className="text-xs sm:text-sm font-bold leading-snug break-words">
+                            {choice.meaningText}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </QuizStageFrame>
+              );
+            })()
           )
         ) : mode === 'reverse_quiz' ? (
           /* ================= 1C. REVERSE QUIZ (現代語→古語 逆引き) ================= */
           reverseFinished ? (
-            <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
-              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#4C327A] text-[#FCF9F2] shadow-sm">
+            <div className="w-full max-w-md wa-deck-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
+              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--wa-season-accent)] text-[#FDFBF6] shadow-sm">
                 <ArrowRightLeft className="w-8 h-8" />
                 <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
               </div>
 
               <div>
-                <div className="inline-block px-2 py-0.5 rounded bg-[#F3EFFA] border border-[#4C327A]/30 text-[10px] font-bold text-[#4C327A] mb-1">
-                  現代語から古文単語
+                <div className="text-xs font-bold text-[var(--wa-season-accent)] mb-1">
+                  現代語から古語
                 </div>
-                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
+                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[var(--wa-ink)]">
                   逆引きクイズ 完了
                 </h2>
-                <p className="text-xs text-[#5C544B] mt-1">
+                <p className="text-xs text-[var(--wa-ink-muted)] mt-1">
                   正答率 {Math.round((reverseCorrectCount / Math.max(1, reverseDeck.length)) * 100)}%
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[11px] text-[#5C544B]">正解数</div>
-                  <div className="font-mono text-2xl font-bold text-[#2F5D46] mt-0.5 tabular-nums">
+                <div className="p-3.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[11px] text-[var(--wa-ink-muted)]">正解数</div>
+                  <div className="font-mono text-2xl font-bold text-[var(--wa-success)] mt-0.5 tabular-nums">
                     {reverseCorrectCount}{' '}
                     <span className="text-xs font-normal">/ {reverseDeck.length}</span>
                   </div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[11px] text-[#5C544B]">最高連勝</div>
-                  <div className="font-mono text-2xl font-bold text-[#4C327A] mt-0.5 tabular-nums">
+                <div className="p-3.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[11px] text-[var(--wa-ink-muted)]">最高連勝</div>
+                  <div className="font-mono text-2xl font-bold text-[var(--wa-season-accent)] mt-0.5 tabular-nums">
                     {reverseBestCombo} <span className="text-xs font-normal">連勝</span>
                   </div>
                 </div>
               </div>
 
               {reverseMissedWords.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-[#FDF2F0] border border-[#B83B2A]/30 text-left space-y-2">
-                  <div className="text-xs font-bold text-[#8C2A1C]">
-                    逆引きで間違えた単語（{reverseMissedWords.length}語）
+                <div className="p-3.5 rounded-xl bg-[var(--wa-season-soft)] dark:bg-[#361D22] border border-[var(--wa-season-accent)]/30 text-left space-y-2">
+                  <div className="text-xs font-bold text-[var(--wa-season-accent-deep)] dark:text-[#FAC5CB]">
+                    間違えた単語（{reverseMissedWords.length}語）
                   </div>
                   <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
                     {reverseMissedWords.map(mw => (
@@ -2145,11 +2159,11 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         onClick={() => handleToggleBookmark(mw.id)}
                         className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer flex items-center gap-1 ${
                           bookmarks.has(mw.id)
-                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E] font-semibold'
-                            : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#1F1B18]'
+                            ? 'bg-[var(--wa-warning-bg)] border-[var(--wa-warning-border)] text-[var(--wa-warning)] font-semibold'
+                            : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink)]'
                         }`}
                       >
-                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-[#B46914]' : ''}`} />
+                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-current' : ''}`} />
                         <span>{mw.word}</span>
                       </button>
                     ))}
@@ -2157,9 +2171,9 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => restartReverseQuiz(reverseMissedWords)}
-                    className="w-full min-h-[38px] rounded-lg bg-[#4C327A] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                    className="w-full min-h-[40px] wa-tactile-cta wa-tactile-cta--enji text-xs cursor-pointer"
                   >
-                    間違えた単語だけ再挑戦
+                    間違えた単語だけやり直す
                   </button>
                 </div>
               )}
@@ -2168,15 +2182,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => restartReverseQuiz()}
-                  className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-bold text-[#1F1B18] flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-choice min-h-[46px] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>もう一勝負</span>
+                  <span>もう一度</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleExit}
-                  className="flex-1 min-h-[44px] rounded-xl bg-[#1F1B18] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-cta wa-tactile-cta--enji min-h-[46px] text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Home className="w-4 h-4" />
                   <span>ホームへ</span>
@@ -2184,216 +2198,233 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               </div>
             </div>
           ) : (
-            currentReverseQuestion && (
-              <div className="w-full max-w-2xl flex flex-col gap-3 sm:gap-4 animate-wa-rise">
-                <div className="flex items-center justify-between px-1 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-[#4C327A] text-[#FCF9F2] text-[10px] font-bold">
-                      現代語から古語
+            currentReverseQuestion && (() => {
+              const isAnswered = reverseSelectedIdx !== null;
+              const isPickedCorrect =
+                isAnswered && currentReverseQuestion.choices[reverseSelectedIdx]?.isCorrect;
+              const progressPct =
+                ((reverseIndex + (isAnswered ? 1 : 0)) / Math.max(1, reverseDeck.length)) * 100;
+
+              return (
+                <QuizStageFrame
+                  progressPct={progressPct}
+                  combo={reverseCombo}
+                  rightMeta={`${reverseIndex + 1} / ${reverseDeck.length}`}
+                  onClose={() => switchMode('select')}
+                  promptBadge={
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--wa-season-accent)]">
+                      <ArrowRightLeft className="w-3.5 h-3.5" />
+                      <span>現代語から古語</span>
                     </span>
-                    <span className="font-mono font-semibold text-[#5C544B]">
-                      正解 <strong className="text-[#2F5D46]">{reverseCorrectCount}</strong>
-                    </span>
-                    {reverseCombo >= 2 && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F3EFFA] border border-[#4C327A]/40 text-[#4C327A] font-bold">
-                        <Flame className="w-3.5 h-3.5 fill-current" />
-                        <span>{reverseCombo}連勝</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#6B635B]">
-                    No.{currentReverseQuestion.target.id} ｜{' '}
-                    {getKobunPart(currentReverseQuestion.target.id)?.shortName}
-                  </div>
-                </div>
-
-                {/* Meaning Prompt Card */}
-                <div className="wa-card rounded-2xl p-5 sm:p-7 text-center space-y-3 border-[#4C327A]/35">
-                  <div className="text-[11px] font-mincho text-[#4C327A] font-bold">
-                    この意味にあたる古文単語はどれですか？
-                  </div>
-                  <div className="py-1 flex justify-center">
-                    <MeaningDisplay
-                      meaning={currentReverseQuestion.target.meaning}
-                      meanings={currentReverseQuestion.target.meanings}
-                      centered
-                    />
-                  </div>
-                  {(currentReverseQuestion.target.partOfSpeech ||
-                    currentReverseQuestion.target.conjugation) && (
-                    <div className="flex justify-center">
-                      <PartOfSpeechBadge
-                        partOfSpeech={currentReverseQuestion.target.partOfSpeech}
-                        conjugation={currentReverseQuestion.target.conjugation}
-                        size="sm"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* 4 Kobun Word Choices */}
-                <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                  {currentReverseQuestion.choices.map((choice, idx) => {
-                    const isAnswered = reverseSelectedIdx !== null;
-                    const isPicked = reverseSelectedIdx === idx;
-                    const labels = ['イ', 'ロ', 'ハ', 'ニ'];
-
-                    let cardStyle =
-                      'bg-[#FCF9F2] border-[#D4CBB8] hover:border-[#4C327A] hover:bg-[#F5F0E6] text-[#1F1B18]';
-                    if (isAnswered) {
-                      if (choice.isCorrect) {
-                        cardStyle = 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F] ring-2 ring-[#2F5D46]/30';
-                      } else if (isPicked && !choice.isCorrect) {
-                        cardStyle = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
-                      } else {
-                        cardStyle = 'bg-[#F5F0E6]/60 border-[#E5DEC9] text-[#8C8378] opacity-70';
-                      }
-                    }
-
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        disabled={isAnswered}
-                        onClick={() => handleSelectReverseChoice(idx)}
-                        className={`min-h-[68px] p-3.5 rounded-xl border text-left transition-all flex items-center gap-2.5 cursor-pointer disabled:cursor-default ${cardStyle}`}
+                  }
+                  promptTitle="この意味にあたる古文単語を選んでください"
+                  footer={
+                    isAnswered ? (
+                      <div
+                        className={`rounded-2xl border p-4 space-y-3 animate-tanzaku-unfold ${
+                          isPickedCorrect
+                            ? 'bg-[var(--wa-success-bg)] border-[var(--wa-success-border)]'
+                            : 'bg-[var(--wa-danger-bg)] border-[var(--wa-danger-border)]'
+                        }`}
                       >
-                        <span className="w-6 h-6 rounded-md bg-[#EFE8D8] border border-[#CFC5B0] text-[11px] font-mincho font-bold text-[#1F1B18] flex items-center justify-center shrink-0">
-                          {labels[idx]}
-                        </span>
-                        {choice.relatedForms && choice.relatedForms.length > 0 ? (
-                          <div className="flex-1 min-w-0 overflow-x-auto">
-                            <div className="flex items-stretch divide-x divide-[#D4CBB8] gap-2">
-                              <div className="min-w-0 pr-1.5">
-                                <div className="text-[9px] font-semibold text-[#6B635B]">見出し語</div>
-                                <div className="font-mincho text-base sm:text-lg font-bold leading-snug">
-                                  {choice.wordText}
-                                </div>
-                                {isAnswered && choice.kanjiText && (
-                                  <div className="text-[11px] text-[#5C544B] truncate">
-                                    【{choice.kanjiText}】
-                                  </div>
-                                )}
-                              </div>
-                              {choice.relatedForms.map((rel, rIdx) => (
-                                <div key={rIdx} className="min-w-0 pl-2">
-                                  <div className="text-[9px] font-semibold text-[#1E3F5A]">
-                                    {rel.relationType || '関連語'}
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`font-mincho font-bold text-sm sm:text-base ${
+                              isPickedCorrect
+                                ? 'text-[var(--wa-success)]'
+                                : 'text-[var(--wa-danger)]'
+                            }`}
+                          >
+                            {isPickedCorrect
+                              ? `正解！「${currentReverseQuestion.target.word}」`
+                              : `正解は「${currentReverseQuestion.target.word}」`}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBookmark(currentReverseQuestion.target.id)}
+                            className={`min-h-[34px] px-3 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
+                              bookmarks.has(currentReverseQuestion.target.id)
+                                ? 'bg-[var(--wa-warning-bg)] border-[var(--wa-warning-border)] text-[var(--wa-warning)]'
+                                : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink-muted)]'
+                            }`}
+                          >
+                            <Star
+                              className={`w-3.5 h-3.5 ${
+                                bookmarks.has(currentReverseQuestion.target.id) ? 'fill-current' : ''
+                              }`}
+                            />
+                            <span>要復習</span>
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleNextReverseQuestion}
+                          className={`w-full min-h-[48px] wa-tactile-cta text-sm cursor-pointer ${
+                            isPickedCorrect ? 'wa-tactile-cta--green' : 'wa-tactile-cta--enji'
+                          }`}
+                        >
+                          {reverseIndex + 1 < reverseDeck.length ? '次の問題へ' : '結果を見る'}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="w-full min-h-[48px] wa-tactile-cta wa-tactile-cta--disabled text-sm"
+                      >
+                        古文単語をタップしてください
+                      </button>
+                    )
+                  }
+                >
+                  <div className="wa-deck-stack">
+                    <div
+                      key={`${currentReverseQuestion.target.id}-${reverseIndex}`}
+                      className={`wa-deck-card px-5 py-6 sm:py-8 text-center space-y-3 ${
+                        isAnswered
+                          ? isPickedCorrect
+                            ? 'wa-deck-card--correct'
+                            : 'wa-deck-card--wrong'
+                          : 'wa-deck-card--enter'
+                      }`}
+                    >
+                      <div className="text-[11px] font-mono text-[var(--wa-ink-muted)]">
+                        No.{currentReverseQuestion.target.id} ・{' '}
+                        {getKobunPart(currentReverseQuestion.target.id)?.shortName}
+                      </div>
+                      <div className="py-1 flex justify-center">
+                        <MeaningDisplay
+                          meaning={currentReverseQuestion.target.meaning}
+                          meanings={currentReverseQuestion.target.meanings}
+                          centered
+                        />
+                      </div>
+                      {(currentReverseQuestion.target.partOfSpeech ||
+                        currentReverseQuestion.target.conjugation) && (
+                        <div className="flex justify-center">
+                          <PartOfSpeechBadge
+                            partOfSpeech={currentReverseQuestion.target.partOfSpeech}
+                            conjugation={currentReverseQuestion.target.conjugation}
+                            size="sm"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {currentReverseQuestion.choices.map((choice, idx) => {
+                      const isPicked = reverseSelectedIdx === idx;
+                      let stateCls = '';
+                      if (isAnswered) {
+                        if (choice.isCorrect) stateCls = 'wa-tactile-choice--correct font-bold';
+                        else if (isPicked) stateCls = 'wa-tactile-choice--wrong';
+                        else stateCls = 'wa-tactile-choice--dim';
+                      }
+
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={isAnswered}
+                          onClick={() => handleSelectReverseChoice(idx)}
+                          className={`min-h-[76px] p-3.5 wa-tactile-choice text-left flex items-center justify-center cursor-pointer disabled:cursor-default ${stateCls}`}
+                        >
+                          {choice.relatedForms && choice.relatedForms.length > 0 ? (
+                            <div className="w-full overflow-x-auto">
+                              <div className="flex items-stretch justify-center divide-x divide-[var(--wa-border)] gap-2">
+                                <div className="min-w-0 pr-1.5 text-center">
+                                  <div className="text-[9px] font-semibold text-[var(--wa-ink-muted)]">
+                                    見出し語
                                   </div>
                                   <div className="font-mincho text-base sm:text-lg font-bold leading-snug">
-                                    {rel.word}
+                                    {choice.wordText}
                                   </div>
-                                  {isAnswered && rel.kanji && (
-                                    <div className="text-[11px] text-[#5C544B] truncate">
-                                      【{rel.kanji}】
+                                  {isAnswered && choice.kanjiText && (
+                                    <div className="text-[11px] opacity-75 truncate">
+                                      【{choice.kanjiText}】
                                     </div>
                                   )}
                                 </div>
-                              ))}
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="min-w-0">
-                            <div className="font-mincho text-lg sm:text-xl font-bold leading-snug truncate">
-                              {choice.wordText}
-                            </div>
-                            {isAnswered && choice.kanjiText && (
-                              <div className="text-[11px] text-[#5C544B] truncate">
-                                【{choice.kanjiText}】
+                                {choice.relatedForms.map((rel, rIdx) => (
+                                  <div key={rIdx} className="min-w-0 pl-2 text-center">
+                                    <div className="text-[9px] font-semibold text-[var(--wa-season-accent)]">
+                                      {rel.relationType || '関連語'}
+                                    </div>
+                                    <div className="font-mincho text-base sm:text-lg font-bold leading-snug">
+                                      {rel.word}
+                                    </div>
+                                    {isAnswered && rel.kanji && (
+                                      <div className="text-[11px] opacity-75 truncate">
+                                        【{rel.kanji}】
+                                      </div>
+                                    )}
+                                  </div>
+                                ))}
                               </div>
-                            )}
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {reverseSelectedIdx !== null && (
-                  <div className="p-3.5 rounded-xl bg-[#FCF9F2] border border-[#D4CBB8] flex flex-wrap items-center justify-between gap-2.5 animate-wa-rise">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`font-mincho font-bold text-sm ${
-                          currentReverseQuestion.choices[reverseSelectedIdx].isCorrect
-                            ? 'text-[#2F5D46]'
-                            : 'text-[#B83B2A]'
-                        }`}
-                      >
-                        {currentReverseQuestion.choices[reverseSelectedIdx].isCorrect
-                          ? `正解！「${currentReverseQuestion.target.word}」`
-                          : `正解は「${currentReverseQuestion.target.word}」`}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleBookmark(currentReverseQuestion.target.id)}
-                        className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
-                          bookmarks.has(currentReverseQuestion.target.id)
-                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E]'
-                            : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
-                        }`}
-                      >
-                        <Star
-                          className={`w-3 h-3 ${
-                            bookmarks.has(currentReverseQuestion.target.id) ? 'fill-[#B46914]' : ''
-                          }`}
-                        />
-                        <span>要復習</span>
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleNextReverseQuestion}
-                      className="min-h-[42px] px-5 py-2 rounded-xl bg-[#4C327A] hover:bg-[#3A2460] text-[#FCF9F2] text-xs font-bold cursor-pointer"
-                    >
-                      {reverseIndex + 1 < reverseDeck.length ? '次の問題へ' : '結果を見る'}
-                    </button>
+                            </div>
+                          ) : (
+                            <div className="text-center min-w-0">
+                              <div className="font-mincho text-lg sm:text-xl font-bold leading-snug truncate">
+                                {choice.wordText}
+                              </div>
+                              {isAnswered && choice.kanjiText && (
+                                <div className="text-[11px] opacity-75 truncate">
+                                  【{choice.kanjiText}】
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
-                )}
-              </div>
-            )
+                </QuizStageFrame>
+              );
+            })()
           )
         ) : mode === 'polysemy_quiz' ? (
-          /* ================= 1D. POLYSEMY ALL-MEANING QUIZ (多義語 全意味当て切り) ================= */
+          /* ================= 1D. POLYSEMY ALL-MEANING QUIZ ================= */
           polyFinished ? (
-            <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
-              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#0F766E] text-[#FCF9F2] shadow-sm">
+            <div className="w-full max-w-md wa-deck-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
+              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--wa-season-accent)] text-[#FDFBF6] shadow-sm">
                 <ListChecks className="w-8 h-8" />
                 <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
               </div>
 
               <div>
-                <div className="inline-block px-2 py-0.5 rounded bg-[#CCFBF1] border border-[#0F766E]/30 text-[10px] font-bold text-[#0F766E] mb-1">
-                  多義語 全意味当て切り
+                <div className="text-xs font-bold text-[var(--wa-season-accent)] mb-1">
+                  多義語 意味すべて選び
                 </div>
-                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
+                <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[var(--wa-ink)]">
                   多義語クイズ 完了
                 </h2>
-                <p className="text-xs text-[#5C544B] mt-1">
-                  完全制覇率 {Math.round((polyCorrectCount / Math.max(1, polyDeck.length)) * 100)}%
+                <p className="text-xs text-[var(--wa-ink-muted)] mt-1">
+                  全問一致率 {Math.round((polyCorrectCount / Math.max(1, polyDeck.length)) * 100)}%
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[11px] text-[#5C544B]">全意味的中</div>
-                  <div className="font-mono text-2xl font-bold text-[#0F766E] mt-0.5 tabular-nums">
+                <div className="p-3.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[11px] text-[var(--wa-ink-muted)]">全意味正解</div>
+                  <div className="font-mono text-2xl font-bold text-[var(--wa-success)] mt-0.5 tabular-nums">
                     {polyCorrectCount}{' '}
                     <span className="text-xs font-normal">/ {polyDeck.length}</span>
                   </div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[11px] text-[#5C544B]">最高連勝</div>
-                  <div className="font-mono text-2xl font-bold text-[#B83B2A] mt-0.5 tabular-nums">
+                <div className="p-3.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[11px] text-[var(--wa-ink-muted)]">最高連勝</div>
+                  <div className="font-mono text-2xl font-bold text-[var(--wa-season-accent)] mt-0.5 tabular-nums">
                     {polyBestCombo} <span className="text-xs font-normal">連勝</span>
                   </div>
                 </div>
               </div>
 
               {polyMissedWords.length > 0 && (
-                <div className="p-3.5 rounded-xl bg-[#FDF2F0] border border-[#B83B2A]/30 text-left space-y-2">
-                  <div className="text-xs font-bold text-[#8C2A1C]">
-                    意味を取りこぼした多義語（{polyMissedWords.length}語）
+                <div className="p-3.5 rounded-xl bg-[var(--wa-season-soft)] dark:bg-[#361D22] border border-[var(--wa-season-accent)]/30 text-left space-y-2">
+                  <div className="text-xs font-bold text-[var(--wa-season-accent-deep)] dark:text-[#FAC5CB]">
+                    取りこぼした多義語（{polyMissedWords.length}語）
                   </div>
                   <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
                     {polyMissedWords.map(mw => (
@@ -2403,11 +2434,11 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         onClick={() => handleToggleBookmark(mw.id)}
                         className={`px-2 py-1 rounded-md text-[11px] border cursor-pointer flex items-center gap-1 ${
                           bookmarks.has(mw.id)
-                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E] font-semibold'
-                            : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#1F1B18]'
+                            ? 'bg-[var(--wa-warning-bg)] border-[var(--wa-warning-border)] text-[var(--wa-warning)] font-semibold'
+                            : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink)]'
                         }`}
                       >
-                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-[#B46914]' : ''}`} />
+                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-current' : ''}`} />
                         <span>{mw.word}</span>
                       </button>
                     ))}
@@ -2415,9 +2446,9 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => restartPolyQuiz(polyMissedWords)}
-                    className="w-full min-h-[38px] rounded-lg bg-[#0F766E] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                    className="w-full min-h-[40px] wa-tactile-cta wa-tactile-cta--enji text-xs cursor-pointer"
                   >
-                    見落とした多義語だけ再挑戦
+                    間違えた多義語だけやり直す
                   </button>
                 </div>
               )}
@@ -2426,15 +2457,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => restartPolyQuiz()}
-                  className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-bold text-[#1F1B18] flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-choice min-h-[46px] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>もう一勝負</span>
+                  <span>もう一度</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleExit}
-                  className="flex-1 min-h-[44px] rounded-xl bg-[#1F1B18] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-cta wa-tactile-cta--enji min-h-[46px] text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Home className="w-4 h-4" />
                   <span>ホームへ</span>
@@ -2442,175 +2473,189 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               </div>
             </div>
           ) : (
-            currentPolyQuestion && (
-              <div className="w-full max-w-2xl flex flex-col gap-3 sm:gap-4 animate-wa-rise">
-                <div className="flex items-center justify-between px-1 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-[#0F766E] text-[#FCF9F2] text-[10px] font-bold">
-                      多義語全当て
+            currentPolyQuestion && (() => {
+              const progressPct =
+                ((polyIndex + (polySubmitted ? 1 : 0)) / Math.max(1, polyDeck.length)) * 100;
+
+              return (
+                <QuizStageFrame
+                  progressPct={progressPct}
+                  combo={polyCombo}
+                  rightMeta={`${polyIndex + 1} / ${polyDeck.length}`}
+                  onClose={() => switchMode('select')}
+                  promptBadge={
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--wa-season-accent)]">
+                      <ListChecks className="w-3.5 h-3.5" />
+                      <span>多義語チャレンジ</span>
                     </span>
-                    <span className="font-mono font-semibold text-[#5C544B]">
-                      制覇 <strong className="text-[#0F766E]">{polyCorrectCount}</strong>
-                    </span>
-                    {polyCombo >= 2 && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#CCFBF1] border border-[#0F766E]/40 text-[#0F766E] font-bold">
-                        <Flame className="w-3.5 h-3.5 fill-current" />
-                        <span>{polyCombo}連勝</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] font-mono text-[#6B635B]">
-                    No.{currentPolyQuestion.target.id} ｜{' '}
-                    {getKobunPart(currentPolyQuestion.target.id)?.shortName}
-                  </div>
-                </div>
-
-                {/* Target Word Card */}
-                <div className="wa-card rounded-2xl p-5 sm:p-6 text-center space-y-2.5 relative border-[#0F766E]/35">
-                  <WordWithRelatedDisplay
-                    word={currentPolyQuestion.target}
-                    includeMeaningArea={false}
-                    size="lg"
-                    centered
-                  />
-
-                  <div className="pt-1 text-xs font-semibold text-[#0F766E]">
-                    この単語の意味が <strong>{currentPolyQuestion.trueCount}個</strong> あります。すべて選んで判定してください
-                  </div>
-                </div>
-
-                {/* Multi-select Meaning Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {currentPolyQuestion.options.map(opt => {
-                    const isSelected = polySelectedUids.has(opt.uid);
-                    let cardCls = isSelected
-                      ? 'bg-[#CCFBF1]/70 border-[#0F766E] text-[#0F3F3B] ring-2 ring-[#0F766E]/25'
-                      : 'bg-[#FCF9F2] border-[#D4CBB8] hover:border-[#0F766E] text-[#1F1B18]';
-                    let badgeText: string | null = isSelected ? '選択中' : null;
-                    let badgeCls = 'bg-[#0F766E] text-[#FCF9F2]';
-
-                    if (polySubmitted) {
-                      if (opt.isTrue && isSelected) {
-                        cardCls = 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F] ring-2 ring-[#2F5D46]/30';
-                        badgeText = '正解';
-                        badgeCls = 'bg-[#2F5D46] text-[#FCF9F2]';
-                      } else if (opt.isTrue && !isSelected) {
-                        cardCls = 'bg-[#FEF3C7] border-[#B46914] text-[#78350F]';
-                        badgeText = '見落とし';
-                        badgeCls = 'bg-[#B46914] text-[#FCF9F2]';
-                      } else if (!opt.isTrue && isSelected) {
-                        cardCls = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
-                        badgeText = '誤選択';
-                        badgeCls = 'bg-[#B83B2A] text-[#FCF9F2]';
-                      } else {
-                        cardCls = 'bg-[#F5F0E6]/60 border-[#E5DEC9] text-[#8C8378] opacity-70';
-                        badgeText = null;
-                      }
-                    }
-
-                    return (
+                  }
+                  promptTitle={`当てはまる意味をすべて（${currentPolyQuestion.trueCount}個）選んでください`}
+                  footer={
+                    !polySubmitted ? (
                       <button
-                        key={opt.uid}
                         type="button"
-                        disabled={polySubmitted}
-                        onClick={() => handleTogglePolyOption(opt.uid)}
-                        className={`min-h-[56px] p-3.5 rounded-xl border text-left transition-all flex items-center justify-between gap-2.5 cursor-pointer disabled:cursor-default ${cardCls}`}
+                        disabled={polySelectedUids.size === 0}
+                        onClick={handleSubmitPoly}
+                        className="w-full min-h-[48px] wa-tactile-cta wa-tactile-cta--enji text-sm cursor-pointer"
                       >
-                        <span className="text-xs sm:text-sm font-medium leading-snug break-words">
-                          {opt.text}
-                        </span>
-                        {badgeText && (
+                        判定する（{polySelectedUids.size} / {currentPolyQuestion.trueCount}個選択中）
+                      </button>
+                    ) : (
+                      <div
+                        className={`rounded-2xl border p-4 space-y-3 animate-tanzaku-unfold ${
+                          polyCurrentExactMatch
+                            ? 'bg-[var(--wa-success-bg)] border-[var(--wa-success-border)]'
+                            : 'bg-[var(--wa-danger-bg)] border-[var(--wa-danger-border)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${badgeCls}`}
+                            className={`font-mincho font-bold text-sm ${
+                              polyCurrentExactMatch
+                                ? 'text-[var(--wa-success)]'
+                                : 'text-[var(--wa-danger)]'
+                            }`}
                           >
-                            {badgeText}
+                            {polyCurrentExactMatch
+                              ? '完璧！すべての意味を当てました'
+                              : '見落とし・誤選択を確認しましょう'}
                           </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBookmark(currentPolyQuestion.target.id)}
+                            className={`min-h-[34px] px-3 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
+                              bookmarks.has(currentPolyQuestion.target.id)
+                                ? 'bg-[var(--wa-warning-bg)] border-[var(--wa-warning-border)] text-[var(--wa-warning)]'
+                                : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink-muted)]'
+                            }`}
+                          >
+                            <Star
+                              className={`w-3.5 h-3.5 ${
+                                bookmarks.has(currentPolyQuestion.target.id) ? 'fill-current' : ''
+                              }`}
+                            />
+                            <span>要復習</span>
+                          </button>
+                        </div>
 
-                {/* Judge or Next Bar */}
-                {!polySubmitted ? (
-                  <button
-                    type="button"
-                    disabled={polySelectedUids.size === 0}
-                    onClick={handleSubmitPoly}
-                    className="w-full min-h-[48px] rounded-xl bg-[#0F766E] hover:bg-[#0D5E58] disabled:opacity-45 text-[#FCF9F2] text-sm font-bold cursor-pointer shadow-sm"
-                  >
-                    意味を判定する（{polySelectedUids.size} / {currentPolyQuestion.trueCount}個選択中）
-                  </button>
-                ) : (
-                  <div className="p-3.5 rounded-xl bg-[#FCF9F2] border border-[#D4CBB8] flex flex-wrap items-center justify-between gap-2.5 animate-wa-rise">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`font-mincho font-bold text-sm ${
-                          polyCurrentExactMatch ? 'text-[#2F5D46]' : 'text-[#B83B2A]'
-                        }`}
-                      >
-                        {polyCurrentExactMatch
-                          ? '完全制覇！すべての意味を当てました'
-                          : '一部見落とし・誤選択があります'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleBookmark(currentPolyQuestion.target.id)}
-                        className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
-                          bookmarks.has(currentPolyQuestion.target.id)
-                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E]'
-                            : 'bg-[#F5F0E6] border-[#CFC5B0] text-[#5C544B]'
-                        }`}
-                      >
-                        <Star
-                          className={`w-3 h-3 ${
-                            bookmarks.has(currentPolyQuestion.target.id) ? 'fill-[#B46914]' : ''
+                        <button
+                          type="button"
+                          onClick={handleNextPolyQuestion}
+                          className={`w-full min-h-[48px] wa-tactile-cta text-sm cursor-pointer ${
+                            polyCurrentExactMatch ? 'wa-tactile-cta--green' : 'wa-tactile-cta--enji'
                           }`}
-                        />
-                        <span>要復習</span>
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleNextPolyQuestion}
-                      className="min-h-[42px] px-5 py-2 rounded-xl bg-[#0F766E] hover:bg-[#0D5E58] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                        >
+                          {polyIndex + 1 < polyDeck.length ? '次の多義語へ' : '結果を見る'}
+                        </button>
+                      </div>
+                    )
+                  }
+                >
+                  <div className="wa-deck-stack">
+                    <div
+                      key={`${currentPolyQuestion.target.id}-${polyIndex}`}
+                      className={`wa-deck-card px-5 py-6 text-center space-y-2 ${
+                        polySubmitted
+                          ? polyCurrentExactMatch
+                            ? 'wa-deck-card--correct'
+                            : 'wa-deck-card--wrong'
+                          : 'wa-deck-card--enter'
+                      }`}
                     >
-                      {polyIndex + 1 < polyDeck.length ? '次の多義語へ' : '結果を見る'}
-                    </button>
+                      <div className="text-[11px] font-mono text-[var(--wa-ink-muted)]">
+                        No.{currentPolyQuestion.target.id} ・{' '}
+                        {getKobunPart(currentPolyQuestion.target.id)?.shortName}
+                      </div>
+                      <WordWithRelatedDisplay
+                        word={currentPolyQuestion.target}
+                        includeMeaningArea={false}
+                        size="lg"
+                        centered
+                      />
+                    </div>
                   </div>
-                )}
-              </div>
-            )
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {currentPolyQuestion.options.map(opt => {
+                      const isSelected = polySelectedUids.has(opt.uid);
+                      let stateCls = isSelected ? 'wa-tactile-choice--selected' : '';
+                      let badgeText: string | null = isSelected ? '選択中' : null;
+                      let badgeCls = 'bg-[var(--wa-season-accent)] text-[#FDFBF6]';
+
+                      if (polySubmitted) {
+                        if (opt.isTrue && isSelected) {
+                          stateCls = 'wa-tactile-choice--correct font-bold';
+                          badgeText = '正解';
+                          badgeCls = 'bg-[var(--wa-success)] text-white';
+                        } else if (opt.isTrue && !isSelected) {
+                          stateCls = 'border-[var(--wa-warning)] bg-[var(--wa-warning-bg)]';
+                          badgeText = '見落とし';
+                          badgeCls = 'bg-[var(--wa-warning)] text-white';
+                        } else if (!opt.isTrue && isSelected) {
+                          stateCls = 'wa-tactile-choice--wrong';
+                          badgeText = '誤選択';
+                          badgeCls = 'bg-[var(--wa-danger)] text-white';
+                        } else {
+                          stateCls = 'wa-tactile-choice--dim';
+                          badgeText = null;
+                        }
+                      }
+
+                      return (
+                        <button
+                          key={opt.uid}
+                          type="button"
+                          disabled={polySubmitted}
+                          onClick={() => handleTogglePolyOption(opt.uid)}
+                          className={`min-h-[58px] px-4 py-3 wa-tactile-choice text-left flex items-center justify-between gap-2.5 cursor-pointer disabled:cursor-default ${stateCls}`}
+                        >
+                          <span className="text-xs sm:text-sm font-medium leading-snug break-words">
+                            {opt.text}
+                          </span>
+                          {badgeText && (
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold shrink-0 ${badgeCls}`}>
+                              {badgeText}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </QuizStageFrame>
+              );
+            })()
           )
         ) : mode === 'timeattack' ? (
-          /* ================= 2. 60-SECOND TIME ATTACK (疾風) ================= */
+          /* ================= 2. 60-SECOND TIME ATTACK ================= */
           rushPhase === 'ready' ? (
-            <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
-              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#B46914] text-[#FCF9F2] shadow-sm">
+            <div className="w-full max-w-md wa-deck-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
+              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--wa-season-accent)] text-[#FDFBF6] shadow-sm">
                 <Zap className="w-8 h-8" />
                 <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
               </div>
 
               <div className="space-y-2">
-                <h2 className="font-mincho text-2xl font-bold text-[#1F1B18]">60秒チャレンジ</h2>
-                <p className="text-xs sm:text-sm text-[#5C544B] leading-relaxed">
-                  60秒間に何語答えられるか挑戦！連続正解で倍率が上がり、5連勝ごとに <strong className="text-[#B83B2A]">+2.0秒</strong> 延長されます。
+                <h2 className="font-mincho text-2xl font-bold text-[var(--wa-ink)]">60秒チャレンジ</h2>
+                <p className="text-xs sm:text-sm text-[var(--wa-ink-muted)] leading-relaxed">
+                  60秒間に何問答えられるか挑戦！連勝でスコア倍率が上がり、5連勝ごとに
+                  <strong className="text-[var(--wa-season-accent)]"> +2.0秒</strong> 延長されます。
                 </p>
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-xs">
-                <div className="p-2.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[10px] text-[#6B635B]">3連勝〜</div>
-                  <div className="font-mono font-bold text-[#B46914] mt-0.5">倍率 1.5倍</div>
+                <div className="p-2.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)]">3連勝〜</div>
+                  <div className="font-mono font-bold text-[var(--wa-season-accent)] mt-0.5">倍率 1.5倍</div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[10px] text-[#6B635B]">6連勝〜</div>
-                  <div className="font-mono font-bold text-[#B83B2A] mt-0.5">倍率 2.0倍</div>
+                <div className="p-2.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)]">6連勝〜</div>
+                  <div className="font-mono font-bold text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] mt-0.5">
+                    倍率 2.0倍
+                  </div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[10px] text-[#6B635B]">現在の最高</div>
-                  <div className="font-mono font-bold text-[#1F1B18] mt-0.5 tabular-nums">
+                <div className="p-2.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)]">自己ベスト</div>
+                  <div className="font-mono font-bold text-[var(--wa-ink)] mt-0.5 tabular-nums">
                     {bestTimeAttackRecord}点
                   </div>
                 </div>
@@ -2619,56 +2664,56 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               <button
                 type="button"
                 onClick={startTimeAttack}
-                className="w-full min-h-[50px] rounded-xl bg-[#B46914] hover:bg-[#92520D] text-[#FCF9F2] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                className="w-full min-h-[50px] wa-tactile-cta wa-tactile-cta--enji text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Zap className="w-4 h-4 fill-current" />
                 <span>60秒チャレンジ開始</span>
               </button>
             </div>
           ) : rushPhase === 'finished' ? (
-            <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
-              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#B46914] text-[#FCF9F2] shadow-sm">
+            <div className="w-full max-w-md wa-deck-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
+              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--wa-season-accent)] text-[#FDFBF6] shadow-sm">
                 <Trophy className="w-8 h-8" />
                 <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
               </div>
 
               <div>
                 {isNewRushHighScore && (
-                  <div className="inline-block px-2.5 py-0.5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] font-bold mb-1.5">
+                  <div className="text-xs font-bold text-[var(--wa-season-accent)] mb-1">
                     自己最高記録更新！
                   </div>
                 )}
-                <h2 className="font-mincho text-2xl font-bold text-[#1F1B18]">タイムアップ！</h2>
-                <div className="font-mono text-4xl font-bold text-[#B46914] mt-2 tabular-nums">
-                  {rushScore} <span className="text-sm font-normal text-[#5C544B]">点</span>
+                <h2 className="font-mincho text-2xl font-bold text-[var(--wa-ink)]">タイムアップ！</h2>
+                <div className="font-mono text-4xl font-bold text-[var(--wa-season-accent)] mt-2 tabular-nums">
+                  {rushScore} <span className="text-sm font-normal text-[var(--wa-ink-muted)]">点</span>
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">
-                <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[10px] text-[#5C544B]">正解数</div>
-                  <div className="font-mono text-lg font-bold text-[#2F5D46] tabular-nums">
+                <div className="p-3 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)]">正解数</div>
+                  <div className="font-mono text-lg font-bold text-[var(--wa-success)] tabular-nums">
                     {rushCorrectCount}/{rushAnsweredCount}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[10px] text-[#5C544B]">最高連勝</div>
-                  <div className="font-mono text-lg font-bold text-[#B83B2A] tabular-nums">
+                <div className="p-3 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)]">最高連勝</div>
+                  <div className="font-mono text-lg font-bold text-[var(--wa-season-accent)] tabular-nums">
                     {rushBestCombo}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[10px] text-[#5C544B]">歴代最高</div>
-                  <div className="font-mono text-lg font-bold text-[#1F1B18] tabular-nums">
+                <div className="p-3 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)]">自己ベスト</div>
+                  <div className="font-mono text-lg font-bold text-[var(--wa-ink)] tabular-nums">
                     {bestTimeAttackRecord}
                   </div>
                 </div>
               </div>
 
               {rushMissedWords.length > 0 && (
-                <div className="p-3 rounded-xl bg-[#FDF2F0] border border-[#B83B2A]/30 text-left space-y-1.5">
-                  <div className="text-xs font-bold text-[#8C2A1C]">
-                    ミスした単語（ダッシュボードへ記録済）
+                <div className="p-3 rounded-xl bg-[var(--wa-season-soft)] dark:bg-[#361D22] border border-[var(--wa-season-accent)]/30 text-left space-y-1.5">
+                  <div className="text-xs font-bold text-[var(--wa-season-accent-deep)] dark:text-[#FAC5CB]">
+                    間違えた単語
                   </div>
                   <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
                     {rushMissedWords.map(mw => (
@@ -2678,11 +2723,11 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         onClick={() => handleToggleBookmark(mw.id)}
                         className={`px-2 py-0.5 rounded text-[11px] border cursor-pointer flex items-center gap-1 ${
                           bookmarks.has(mw.id)
-                            ? 'bg-[#FEF3C7] border-[#B46914] text-[#92400E] font-semibold'
-                            : 'bg-[#FCF9F2] border-[#CFC5B0] text-[#1F1B18]'
+                            ? 'bg-[var(--wa-warning-bg)] border-[var(--wa-warning-border)] text-[var(--wa-warning)] font-semibold'
+                            : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink)]'
                         }`}
                       >
-                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-[#B46914]' : ''}`} />
+                        <Star className={`w-3 h-3 ${bookmarks.has(mw.id) ? 'fill-current' : ''}`} />
                         <span>{mw.word}</span>
                       </button>
                     ))}
@@ -2694,7 +2739,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 <button
                   type="button"
                   onClick={startTimeAttack}
-                  className="flex-1 min-h-[44px] rounded-xl bg-[#B46914] hover:bg-[#92520D] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-cta wa-tactile-cta--enji min-h-[46px] text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>もう一度</span>
@@ -2702,7 +2747,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 <button
                   type="button"
                   onClick={handleExit}
-                  className="flex-1 min-h-[44px] rounded-xl bg-[#1F1B18] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-choice min-h-[46px] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Home className="w-4 h-4" />
                   <span>ホームへ</span>
@@ -2711,77 +2756,71 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
             </div>
           ) : (
             rushQuestion && (
-              <div className="w-full max-w-2xl flex flex-col gap-3 sm:gap-4">
-                {/* Score & Countdown HUD */}
-                <div className="wa-card rounded-xl p-3 sm:p-4 space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono font-bold text-base text-[#B46914] tabular-nums">
-                        {rushScore}点
-                      </span>
-                      <span className="font-num font-bold text-[#1F1B18] dark:text-[#F4EFE6]">
-                        {rushMultiplier.toFixed(1)}倍
-                      </span>
-                      {rushCombo >= 2 && (
-                        <span className="inline-flex items-center gap-1 text-[#B83B2A] font-bold">
-                          <Flame className="w-3.5 h-3.5 fill-current" />
-                          {rushCombo}連勝
-                        </span>
-                      )}
+              <QuizStageFrame
+                progressPct={Math.min(100, (rushRemainingSec / 60) * 100)}
+                progressActive={rushRemainingSec > 10}
+                combo={rushCombo}
+                onClose={() => switchMode('select')}
+                rightMeta={
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="text-[var(--wa-season-accent)] font-bold">{rushScore}点</span>
+                    <span>·</span>
+                    <TimerIcon className="w-3 h-3" />
+                    <span className={rushRemainingSec <= 10 ? 'text-[var(--wa-season-accent)] font-bold' : ''}>
+                      {rushRemainingSec.toFixed(1)}s
+                    </span>
+                  </span>
+                }
+                promptBadge={
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--wa-season-accent)] font-mono">
+                    <Zap className="w-3.5 h-3.5 fill-current" />
+                    <span>倍率 {rushMultiplier.toFixed(1)}倍</span>
+                  </span>
+                }
+                promptTitle="素早く同じ意味を選んでください"
+              >
+                <div className="wa-deck-stack">
+                  <div
+                    key={`${rushQuestion.target.id}-${rushAnsweredCount}`}
+                    className={`wa-deck-card px-5 py-7 text-center space-y-2 ${
+                      rushFeedback
+                        ? rushFeedback.isCorrect
+                          ? 'wa-deck-card--correct'
+                          : 'wa-deck-card--wrong'
+                        : 'wa-deck-card--enter'
+                    }`}
+                  >
+                    <div className="text-[11px] font-mono text-[var(--wa-ink-muted)]">
+                      No.{rushQuestion.target.id}
                     </div>
-                    <div
-                      className={`flex items-center gap-1 font-mono font-bold text-base tabular-nums ${
-                        rushRemainingSec <= 10 ? 'text-[#B83B2A]' : 'text-[#1F1B18]'
-                      }`}
-                    >
-                      <TimerIcon className="w-4 h-4" />
-                      <span>{rushRemainingSec.toFixed(1)}秒</span>
-                    </div>
-                  </div>
-                  <div className="w-full h-2 bg-[#E5DEC9] rounded-full overflow-hidden">
-                    <div
-                      style={{ width: `${Math.min(100, (rushRemainingSec / 60) * 100)}%` }}
-                      className={`h-full transition-all duration-100 ${
-                        rushRemainingSec <= 10 ? 'bg-[#B83B2A]' : 'bg-[#B46914]'
-                      }`}
+                    <WordWithRelatedDisplay
+                      word={rushQuestion.target}
+                      includeMeaningArea={false}
+                      showConjugation={false}
+                      size="lg"
+                      centered
                     />
+                    {rushFeedback && (
+                      <div
+                        className={`inline-block mt-1 px-3 py-0.5 rounded-lg text-xs font-bold ${
+                          rushFeedback.isCorrect
+                            ? 'bg-[var(--wa-success-bg)] text-[var(--wa-success)]'
+                            : 'bg-[var(--wa-danger-bg)] text-[var(--wa-danger)]'
+                        }`}
+                      >
+                        {rushFeedback.deltaText}
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Question Card */}
-                <div className="wa-card rounded-2xl p-5 sm:p-7 text-center space-y-2 relative">
-                  <div className="text-[11px] font-mono text-[#6B635B]">No.{rushQuestion.target.id}</div>
-                  <WordWithRelatedDisplay
-                    word={rushQuestion.target}
-                    includeMeaningArea={false}
-                    showConjugation={false}
-                    size="lg"
-                    centered
-                  />
-                  {rushFeedback && (
-                    <div
-                      className={`inline-block mt-1 px-3 py-0.5 rounded text-xs font-bold ${
-                        rushFeedback.isCorrect
-                          ? 'bg-[#ECFDF5] text-[#2F5D46]'
-                          : 'bg-[#FDF2F0] text-[#B83B2A]'
-                      }`}
-                    >
-                      {rushFeedback.deltaText}
-                    </div>
-                  )}
-                </div>
-
-                {/* Choices */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {rushQuestion.choices.map((choice, idx) => {
-                    let cls =
-                      'bg-[#FCF9F2] border-[#D4CBB8] hover:border-[#B46914] hover:bg-[#F5F0E6] text-[#1F1B18]';
+                    let stateCls = '';
                     if (rushFeedback) {
-                      if (choice.isCorrect) {
-                        cls = 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F]';
-                      } else if (rushFeedback.idx === idx) {
-                        cls = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
-                      }
+                      if (choice.isCorrect) stateCls = 'wa-tactile-choice--correct font-bold';
+                      else if (rushFeedback.idx === idx) stateCls = 'wa-tactile-choice--wrong';
+                      else stateCls = 'wa-tactile-choice--dim';
                     }
                     return (
                       <button
@@ -2789,51 +2828,55 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                         type="button"
                         disabled={rushFeedback !== null}
                         onClick={() => handleSelectRushChoice(idx)}
-                        className={`min-h-[58px] p-3.5 rounded-xl border text-left transition-colors cursor-pointer text-xs sm:text-sm font-medium leading-snug ${cls}`}
+                        className={`min-h-[64px] px-4 py-3.5 wa-tactile-choice text-left text-xs sm:text-sm font-semibold leading-snug cursor-pointer disabled:cursor-default ${stateCls}`}
                       >
                         {choice.meaningText}
                       </button>
                     );
                   })}
                 </div>
-              </div>
+              </QuizStageFrame>
             )
           )
         ) : mode === 'memory' ? (
-          /* ================= 3. MEMORY MATCH (古文神経衰弱) ================= */
+          /* ================= 3. MEMORY MATCH (神経衰弱) ================= */
           memoryFinished ? (
-            <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
-              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#2F5D46] text-[#FCF9F2] shadow-sm">
+            <div className="w-full max-w-md wa-deck-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
+              <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--wa-season-accent)] text-[#FDFBF6] shadow-sm">
                 <Trophy className="w-8 h-8" />
                 <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
               </div>
 
               <div>
                 {isNewMemoryBest && (
-                  <div className="inline-block px-2.5 py-0.5 rounded bg-[#2F5D46] text-[#FCF9F2] text-[10px] font-bold mb-1.5">
+                  <div className="text-xs font-bold text-[var(--wa-season-accent)] mb-1">
                     最速クリア更新！
                   </div>
                 )}
-                <h2 className="font-mincho text-2xl font-bold text-[#1F1B18]">神経衰弱 クリア！</h2>
-                <p className="text-xs text-[#5C544B] mt-1">すべての古文単語と意味を揃えました。</p>
+                <h2 className="font-mincho text-2xl font-bold text-[var(--wa-ink)]">
+                  神経衰弱 クリア！
+                </h2>
+                <p className="text-xs text-[var(--wa-ink-muted)] mt-1">
+                  すべての古文単語と意味を揃えました。
+                </p>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">
-                <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[10px] text-[#5C544B]">クリア時間</div>
-                  <div className="font-mono text-lg font-bold text-[#2F5D46] tabular-nums">
+                <div className="p-3 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)]">クリア時間</div>
+                  <div className="font-mono text-lg font-bold text-[var(--wa-success)] tabular-nums">
                     {memoryElapsedSec}秒
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[10px] text-[#5C544B]">手数</div>
-                  <div className="font-mono text-lg font-bold text-[#1F1B18] tabular-nums">
+                <div className="p-3 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)]">めくり回数</div>
+                  <div className="font-mono text-lg font-bold text-[var(--wa-ink)] tabular-nums">
                     {memoryMoves}回
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9]">
-                  <div className="text-[10px] text-[#5C544B]">最速記録</div>
-                  <div className="font-mono text-lg font-bold text-[#B83B2A] tabular-nums">
+                <div className="p-3 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)]">最速記録</div>
+                  <div className="font-mono text-lg font-bold text-[var(--wa-season-accent)] tabular-nums">
                     {bestMemoryRecord ?? memoryElapsedSec}秒
                   </div>
                 </div>
@@ -2843,15 +2886,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 <button
                   type="button"
                   onClick={restartMemory}
-                  className="flex-1 min-h-[44px] rounded-xl bg-[#2F5D46] hover:bg-[#234735] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-cta wa-tactile-cta--enji min-h-[46px] text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
-                  <span>新しい札で遊ぶ</span>
+                  <span>もう一度</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleExit}
-                  className="flex-1 min-h-[44px] rounded-xl bg-[#1F1B18] text-[#FCF9F2] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 wa-tactile-choice min-h-[46px] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Home className="w-4 h-4" />
                   <span>ホームへ</span>
@@ -2859,26 +2902,30 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               </div>
             </div>
           ) : (
-            <div className="w-full max-w-3xl flex flex-col gap-3 sm:gap-4 animate-wa-rise">
-              <div className="flex items-center justify-between text-xs px-1">
-                <div className="flex items-center gap-3 font-mono tabular-nums">
-                  <span>
-                    揃い <strong className="text-[#2F5D46]">{matchedWordIds.size}</strong>/{memoryCards.length / 2}組
+            <QuizStageFrame
+              progressPct={(matchedWordIds.size / Math.max(1, memoryCards.length / 2)) * 100}
+              progressActive={matchedWordIds.size > 0}
+              onClose={() => switchMode('select')}
+              maxWidthClass="max-w-3xl"
+              rightMeta={`${matchedWordIds.size}/${memoryCards.length / 2}組 ・ ${memoryElapsedSec}秒`}
+              promptTitle="「古語」と「意味」のペアを揃えてください"
+              footer={
+                <div className="flex items-center justify-between text-xs px-1">
+                  <span className="font-mono text-[var(--wa-ink-muted)]">
+                    めくり回数：{memoryMoves}回
                   </span>
-                  <span className="text-[#6B635B]">手数 {memoryMoves}回</span>
-                  <span className="text-[#6B635B]">{memoryElapsedSec}秒</span>
+                  <button
+                    type="button"
+                    onClick={restartMemory}
+                    className="wa-tactile-choice px-3.5 py-2 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>シャッフル</span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={restartMemory}
-                  className="px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#FCF9F2] hover:bg-[#EFE8D8] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" />
-                  <span>シャッフル</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 sm:gap-3">
+              }
+            >
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 sm:gap-3">
                 {memoryCards.map((card, idx) => {
                   const isMatched = matchedWordIds.has(card.wordId);
                   const isFlippedCard = isMatched || flippedIndices.includes(idx);
@@ -2889,25 +2936,25 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       type="button"
                       disabled={isMatched || memoryLocked}
                       onClick={() => handleFlipMemoryCard(idx)}
-                      className={`min-h-[92px] sm:min-h-[112px] p-2.5 rounded-xl border transition-all flex flex-col items-center justify-center text-center cursor-pointer disabled:cursor-default ${
+                      className={`min-h-[96px] sm:min-h-[116px] p-2.5 rounded-2xl border-2 border-b-[4px] transition-all flex flex-col items-center justify-center text-center cursor-pointer disabled:cursor-default ${
                         isMatched
-                          ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#1E3A2F]'
+                          ? 'bg-[var(--wa-success-bg)] border-[var(--wa-success)] text-[var(--wa-success)]'
                           : isFlippedCard
                           ? card.kind === 'word'
-                            ? 'bg-[#FCF9F2] border-[#B83B2A] text-[#1F1B18] shadow-sm'
-                            : 'bg-[#F5F0E6] border-[#1E3F5A] text-[#1F1B18] shadow-sm'
-                          : 'bg-gradient-to-br from-[#2C2420] to-[#1A1614] border-[#4A3F38] hover:border-[#B83B2A] text-[#D4CBB8]'
+                            ? 'bg-[var(--wa-surface)] border-[var(--wa-season-accent)] text-[var(--wa-ink)]'
+                            : 'bg-[var(--wa-surface-alt)] border-[var(--wa-border-strong)] text-[var(--wa-ink)]'
+                          : 'bg-[#2B1F21] border-[#4A3337] hover:border-[var(--wa-season-accent)] text-[#F2E7E0] active:translate-y-[1px]'
                       }`}
                     >
                       {isFlippedCard ? (
                         <>
                           <span
-                            className={`text-[10px] font-mono mb-1 px-1.5 py-0.5 rounded ${
+                            className={`text-[10px] font-bold mb-1 px-1.5 py-0.5 rounded ${
                               isMatched
-                                ? 'bg-[#2F5D46] text-[#FCF9F2]'
+                                ? 'bg-[var(--wa-success)] text-white'
                                 : card.kind === 'word'
-                                ? 'bg-[#FDF2F0] text-[#B83B2A]'
-                                : 'bg-[#F0F4F8] text-[#1E3F5A]'
+                                ? 'bg-[var(--wa-season-soft)] text-[var(--wa-season-accent-deep)]'
+                                : 'bg-[var(--wa-surface-elevated)] text-[var(--wa-ink-muted)]'
                             }`}
                           >
                             {card.kind === 'word' ? '古語' : '意味'}
@@ -2915,7 +2962,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                           {card.kind === 'word' &&
                           card.wordItem.relatedForms &&
                           card.wordItem.relatedForms.length > 0 ? (
-                            <div className="flex items-center justify-center gap-1.5 divide-x divide-[#D4CBB8] flex-wrap">
+                            <div className="flex items-center justify-center gap-1.5 divide-x divide-[var(--wa-border)] flex-wrap">
                               <span className="font-mincho text-sm sm:text-base font-bold">
                                 {card.text}
                               </span>
@@ -2941,8 +2988,8 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                           )}
                         </>
                       ) : (
-                        <div className="flex flex-col items-center gap-1 opacity-75">
-                          <UmeBlossomSvg className="w-6 h-6" petalColor="#D97683" />
+                        <div className="flex flex-col items-center gap-1 opacity-80">
+                          <UmeBlossomSvg className="w-6 h-6" petalColor="#E0949D" />
                           <span className="font-mincho text-[10px] tracking-widest">言の葉札</span>
                         </div>
                       )}
@@ -2950,33 +2997,35 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   );
                 })}
               </div>
-            </div>
+            </QuizStageFrame>
           )
         ) : flashFinished ? (
           /* ================= 4. FLASHCARD FINISHED ================= */
-          <div className="w-full max-w-md wa-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
-            <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#1E3F5A] text-[#FCF9F2] shadow-sm">
+          <div className="w-full max-w-md wa-deck-card rounded-2xl p-6 sm:p-8 text-center space-y-5 animate-wa-rise">
+            <div className="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[var(--wa-season-accent)] text-[#FDFBF6] shadow-sm">
               <CheckCircle className="w-8 h-8" />
               <UmeBlossomSvg className="w-6 h-6 absolute -top-2 -right-2 animate-wa-ume" />
             </div>
 
             <div>
-              <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">めくり暗記 完了</h2>
-              <p className="text-xs text-[#5C544B] mt-1">
-                {flashDeck.length} 枚の札を確認しました。
+              <h2 className="font-mincho text-xl font-bold text-[var(--wa-ink)]">
+                めくりカード 完了
+              </h2>
+              <p className="text-xs text-[var(--wa-ink-muted)] mt-1">
+                {flashDeck.length} 枚のカードを確認しました。
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-xl bg-[#ECFDF5] border border-[#2F5D46]/30">
-                <div className="text-[11px] text-[#2F5D46]">覚えた札</div>
-                <div className="font-mono text-2xl font-bold text-[#2F5D46] mt-0.5 tabular-nums">
+              <div className="p-3.5 rounded-xl bg-[var(--wa-success-bg)] border border-[var(--wa-success-border)]">
+                <div className="text-[11px] text-[var(--wa-success)]">覚えたカード</div>
+                <div className="font-mono text-2xl font-bold text-[var(--wa-success)] mt-0.5 tabular-nums">
                   {flashMasteredSessionCount} 枚
                 </div>
               </div>
-              <div className="p-3.5 rounded-xl bg-[#FEF3C7] border border-[#B46914]/30">
-                <div className="text-[11px] text-[#92400E]">要復習の札</div>
-                <div className="font-mono text-2xl font-bold text-[#92400E] mt-0.5 tabular-nums">
+              <div className="p-3.5 rounded-xl bg-[var(--wa-warning-bg)] border border-[var(--wa-warning-border)]">
+                <div className="text-[11px] text-[var(--wa-warning)]">要復習のカード</div>
+                <div className="font-mono text-2xl font-bold text-[var(--wa-warning)] mt-0.5 tabular-nums">
                   {flashReviewIds.length} 枚
                 </div>
               </div>
@@ -2989,9 +3038,9 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   const idSet = new Set(flashReviewIds);
                   restartFlashcards(words.filter(w => idSet.has(w.id)));
                 }}
-                className="w-full min-h-[44px] rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                className="w-full min-h-[46px] wa-tactile-cta wa-tactile-cta--enji text-xs cursor-pointer"
               >
-                要復習の {flashReviewIds.length} 枚だけをもう一度めくる
+                要復習の {flashReviewIds.length} 枚だけをもう一度確認
               </button>
             )}
 
@@ -2999,14 +3048,14 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               <button
                 type="button"
                 onClick={() => restartFlashcards()}
-                className="flex-1 min-h-[44px] rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] text-xs font-bold text-[#1F1B18] cursor-pointer"
+                className="flex-1 wa-tactile-choice min-h-[46px] text-xs font-bold cursor-pointer"
               >
                 最初から
               </button>
               <button
                 type="button"
                 onClick={handleExit}
-                className="flex-1 min-h-[44px] rounded-xl bg-[#1F1B18] text-[#FCF9F2] text-xs font-bold cursor-pointer"
+                className="flex-1 wa-tactile-cta wa-tactile-cta--enji min-h-[46px] text-xs cursor-pointer"
               >
                 ホームへ
               </button>
@@ -3015,29 +3064,46 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
         ) : (
           /* ACTIVE 3D FLIP FLASHCARD */
           currentFlashWord && (
-            <div
-              className={`w-full ${
+            <QuizStageFrame
+              progressPct={((flashIndex + 1) / Math.max(1, flashDeck.length)) * 100}
+              onClose={() => switchMode('select')}
+              maxWidthClass={
                 currentFlashWord.relatedForms && currentFlashWord.relatedForms.length > 0
                   ? 'max-w-2xl'
                   : 'max-w-lg'
-              } flex flex-col gap-4 animate-wa-rise`}
+              }
+              rightMeta={`${flashIndex + 1} / ${flashDeck.length}`}
+              promptTitle="カードをタップして意味を確認しましょう"
+              footer={
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleFlashJudge(false)}
+                    className="wa-tactile-choice min-h-[54px] px-4 py-3 font-bold text-xs sm:text-sm text-[var(--wa-warning)] flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Star className="w-4 h-4 fill-current" />
+                    <span>まだ・要復習</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleFlashJudge(true)}
+                    className="wa-tactile-cta wa-tactile-cta--green min-h-[54px] px-4 py-3 text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <CheckCircle className="w-4 h-4" />
+                    <span>覚えた！次へ</span>
+                  </button>
+                </div>
+              }
             >
-              <div className="flex items-center justify-between text-xs text-[#5C544B] px-1">
-                <span className="font-mono font-semibold">
-                  札 {flashIndex + 1} / {flashDeck.length}
-                </span>
-                <span>カードをタップして裏返す</span>
-              </div>
-
               <div
                 onClick={() => {
                   if (settings.soundEnabled) playCardFlipSound(settings.soundVolume);
                   setIsFlipped(f => !f);
                 }}
-                className="perspective-1000 w-full cursor-pointer"
+                className="perspective-1000 w-full cursor-pointer wa-deck-stack"
               >
                 <div
-                  className={`relative w-full ${
+                  className={`relative w-full z-[2] ${
                     currentFlashWord.relatedForms && currentFlashWord.relatedForms.length > 0
                       ? 'min-h-[340px] sm:min-h-[380px]'
                       : 'min-h-[290px] sm:min-h-[330px]'
@@ -3046,10 +3112,10 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   }`}
                 >
                   {/* FRONT */}
-                  <div className="absolute inset-0 backface-hidden wa-card rounded-2xl p-6 sm:p-8 flex flex-col items-center justify-between text-center overflow-y-auto">
-                    <div className="w-full flex items-center justify-between text-xs text-[#6B635B] font-mono shrink-0">
+                  <div className="absolute inset-0 backface-hidden wa-deck-card p-6 sm:p-8 flex flex-col items-center justify-between text-center overflow-y-auto">
+                    <div className="w-full flex items-center justify-between text-xs text-[var(--wa-ink-muted)] font-mono shrink-0">
                       <span>
-                        No.{currentFlashWord.id} ｜ {getKobunPart(currentFlashWord.id)?.shortName}
+                        No.{currentFlashWord.id} ・ {getKobunPart(currentFlashWord.id)?.shortName}
                       </span>
                     </div>
 
@@ -3062,19 +3128,21 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       />
                     </div>
 
-                    <div className="text-xs text-[#8C8378] font-mincho shrink-0">
-                      タップして意味を確認 ↻
+                    <div className="text-xs text-[var(--wa-ink-muted)] font-mincho shrink-0">
+                      タップして意味を確認
                     </div>
                   </div>
 
                   {/* BACK */}
-                  <div className="absolute inset-0 backface-hidden rotate-y-180 wa-card rounded-2xl p-5 sm:p-7 flex flex-col items-center justify-between text-center overflow-y-auto">
-                    <div className="w-full flex items-center justify-between pb-2 border-b border-[#E5DEC9] text-xs shrink-0">
-                      <span className="font-mincho font-bold text-[#1F1B18]">
+                  <div className="absolute inset-0 backface-hidden rotate-y-180 wa-deck-card p-5 sm:p-7 flex flex-col items-center justify-between text-center overflow-y-auto">
+                    <div className="w-full flex items-center justify-between pb-2 border-b border-[var(--wa-border-subtle)] text-xs shrink-0">
+                      <span className="font-mincho font-bold text-[var(--wa-ink)]">
                         {currentFlashWord.word}
                         {currentFlashWord.kanji ? `（${currentFlashWord.kanji}）` : ''}
                       </span>
-                      <span className="font-mono text-[#6B635B]">No.{currentFlashWord.id}</span>
+                      <span className="font-mono text-[var(--wa-ink-muted)]">
+                        No.{currentFlashWord.id}
+                      </span>
                     </div>
 
                     <div className="py-3 w-full">
@@ -3089,32 +3157,17 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       />
                     </div>
 
-                    <div className="text-xs text-[#8C8378] shrink-0">下のボタンで記憶状況を記録</div>
+                    <div className="text-xs text-[var(--wa-ink-muted)] shrink-0">
+                      下のボタンで記録して次へ
+                    </div>
                   </div>
                 </div>
               </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() => handleFlashJudge(false)}
-                  className="min-h-[52px] px-4 py-3 rounded-xl border border-[#B46914] bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#92400E] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-                >
-                  <Star className="w-4 h-4 fill-[#B46914]" />
-                  <span>まだ・要復習</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleFlashJudge(true)}
-                  className="min-h-[52px] px-4 py-3 rounded-xl bg-[#2F5D46] hover:bg-[#234735] text-[#FCF9F2] font-bold text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-                >
-                  <CheckCircle className="w-4 h-4" />
-                  <span>覚えた！次へ</span>
-                </button>
-              </div>
-            </div>
+            </QuizStageFrame>
           )
         )}
+          </div>
+        </div>
       </main>
     </div>
   );

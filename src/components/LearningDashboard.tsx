@@ -39,7 +39,6 @@ import { getForgettingCurveSummary } from '../utils/forgettingCurve';
 import { POS_LEGEND_ITEMS, getPartOfSpeechInfo } from '../utils/pos';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { UmeBlossomSvg } from './JapaneseDecorations';
-import { RpgCrestDivider } from './RpgDecorations';
 import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../utils/meaning';
 import { DojoMode } from './PracticeDojoScreen';
 
@@ -246,42 +245,42 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
       case 4:
         return {
           container:
-            'bg-gradient-to-br from-[#FDF2F0] via-[#FCE4DF] to-[#FEF3C7] dark:from-[#3B1917] dark:via-[#4A201A] dark:to-[#3A2B14] border-[#B83B2A] dark:border-[#E5B85C] shadow-[inset_0_0_0_1px_rgba(198,164,99,0.5)]',
-          seal: 'bg-[#B83B2A] text-[#FCF9F2] border border-[#F5E6B8]',
-          accentText: 'text-[#8C2A1C] dark:text-[#FDE68A]',
+            'bg-[var(--wa-season-soft)] dark:bg-[#3A2023] border-[var(--wa-season-accent)] dark:border-[#D79199]',
+          seal: 'bg-[var(--wa-season-accent)] text-[#FDFBF6] border border-[#FDFBF6]/40',
+          accentText: 'text-[var(--wa-season-accent-deep)] dark:text-[#F8C4C9]',
           label: 'とてもよく学習',
         };
       case 3:
         return {
           container:
-            'bg-gradient-to-br from-[#FEF8EC] to-[#FDE68A]/75 dark:from-[#342611] dark:to-[#4A3516] border-[#C68B2C] dark:border-[#E5B85C]/80',
-          seal: 'bg-[#B46914] text-[#FCF9F2] border border-[#FEF3C7]/60',
-          accentText: 'text-[#92400E] dark:text-[#FDE68A]',
+            'bg-[#FAF2E6] dark:bg-[#2F2519] border-[#C2A477] dark:border-[#E8BA78]/75',
+          seal: 'bg-[#A86D3A] text-[#FDFBF6] border border-[#FAF2E6]/50',
+          accentText: 'text-[#8C5B32] dark:text-[#E8BA78]',
           label: 'しっかり学習',
         };
       case 2:
         return {
           container:
-            'bg-gradient-to-br from-[#ECFDF5] to-[#D1FAE5]/70 dark:from-[#162F24] dark:to-[#1D3E30] border-[#2F5D46]/70 dark:border-[#6EE7B7]/55',
-          seal: 'bg-[#2F5D46] text-[#FCF9F2] border border-[#A7F3D0]/50',
-          accentText: 'text-[#1D402E] dark:text-[#86EFAC]',
-          label: '優・堅実習得',
+            'bg-[#EEF3EF] dark:bg-[#192D1A] border-[#3F6351]/70 dark:border-[#86CE9F]/55',
+          seal: 'bg-[#3F6351] text-[#FDFBF6] border border-[#EEF3EF]/40',
+          accentText: 'text-[#3F6351] dark:text-[#86CE9F]',
+          label: 'しっかり継続',
         };
       case 1:
         return {
           container:
-            'bg-gradient-to-br from-[#EEF4F8] to-[#DCE8F2]/80 dark:from-[#182634] dark:to-[#1F3244] border-[#3B6E8C]/55 dark:border-[#60A5FA]/45',
-          seal: 'bg-[#1E3F5A] text-[#FCF9F2] border border-[#93C5FD]/40',
-          accentText: 'text-[#1E3F5A] dark:text-[#93C5FD]',
-          label: '精・着手の印',
+            'bg-[#F1F3F6] dark:bg-[#1D252E] border-[#5D6B7A]/55 dark:border-[#B5C4D4]/45',
+          seal: 'bg-[#5D6B7A] text-[#FDFBF6] border border-[#F1F3F6]/40',
+          accentText: 'text-[#4C5C6C] dark:text-[#B5C4D4]',
+          label: '着手の日',
         };
       default:
         return {
           container:
-            'bg-[#F5F0E6]/85 dark:bg-[#221D19] border-[#D4CBB8] dark:border-[#3E362E]',
-          seal: 'bg-[#E5DEC9] dark:bg-[#352E27] text-[#6B635B] dark:text-[#9A8F82]',
-          accentText: 'text-[#6B635B] dark:text-[#9A8F82]',
-          label: '休・未記録',
+            'bg-[var(--wa-surface-alt)] border-[var(--wa-border)]',
+          seal: 'bg-[var(--wa-surface-elevated)] text-[var(--wa-ink-muted)]',
+          accentText: 'text-[var(--wa-ink-muted)]',
+          label: 'お休み',
         };
     }
   };
@@ -289,16 +288,16 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
   return (
     <section
       id="learning-dashboard"
-      className="rpg-frame rounded-3xl p-4 sm:p-7 space-y-6 animate-wa-rise relative overflow-hidden"
+      className="rounded-3xl border border-[var(--wa-border)] bg-[var(--wa-surface)] text-[var(--wa-ink)] p-4 sm:p-7 space-y-6 animate-wa-rise relative overflow-hidden shadow-sm"
     >
       {/* Section Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[#C6A463]/35 relative z-10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[var(--wa-border-subtle)] relative z-10">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-mincho font-bold text-[#8C2A1C] dark:text-[#E5B85C] tracking-[0.18em]">
+          <div className="flex items-center gap-1.5 text-xs font-mincho font-bold text-[var(--wa-season-accent-deep)] dark:text-[#F09BA4] tracking-[0.18em]">
             <UmeBlossomSvg className="w-4 h-4" />
             <span>毎日の学習記録</span>
           </div>
-          <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18] dark:text-[#F4EFE6] mt-0.5">
+          <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[var(--wa-ink)] mt-0.5">
             学習分析ダッシュボード
           </h2>
         </div>
@@ -308,7 +307,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
             <button
               type="button"
               onClick={() => onStartFocusWords(weakWordsList.map(w => w.item.id))}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl rpg-btn-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="wa-tactile-cta wa-tactile-cta--enji min-h-[40px] px-4 py-2 text-xs flex items-center gap-1.5 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>苦手 {weakWordsList.length}語をまとめて練習</span>
@@ -317,9 +316,9 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
           <button
             type="button"
             onClick={() => onStartDojo('timeattack')}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl rpg-btn-wood text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface-elevated)] text-xs font-semibold text-[var(--wa-ink)] flex items-center gap-1.5 cursor-pointer transition-colors"
           >
-            <Sparkles className="w-3.5 h-3.5 text-[#B46914]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#A86D3A]" />
             <span>60秒チャレンジ</span>
           </button>
         </div>
@@ -327,80 +326,80 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
 
       {/* 4 KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 relative z-10">
-        <div className="p-3.5 sm:p-4 rounded-xl bg-[#F5F0E6] border border-[#C6A463]/45 space-y-1 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] text-[#5C544B]">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] space-y-1">
+          <div className="flex items-center justify-between text-[11px] text-[var(--wa-ink-muted)]">
             <span>習得済み単語</span>
-            <BookOpen className="w-3.5 h-3.5 text-[#2F5D46]" />
+            <BookOpen className="w-3.5 h-3.5 text-[#3F6351] dark:text-[#86CE9F]" />
           </div>
-          <div className="font-mono text-2xl font-bold text-[#2F5D46] tabular-nums">
+          <div className="font-mono text-2xl font-bold text-[#3F6351] dark:text-[#86CE9F] tabular-nums">
             {mastered.size}
-            <span className="text-xs font-normal text-[#6B635B] ml-1">/ {words.length}語</span>
+            <span className="text-xs font-normal text-[var(--wa-ink-muted)] ml-1">/ {words.length}語</span>
           </div>
-          <div className="w-full h-1.5 bg-[#E5DEC9] rounded-full overflow-hidden">
-            <div style={{ width: `${masteredPct}%` }} className="h-full bg-[#2F5D46]" />
+          <div className="w-full h-1.5 bg-[var(--wa-surface-elevated)] rounded-full overflow-hidden">
+            <div style={{ width: `${masteredPct}%` }} className="h-full bg-[#3F6351] dark:bg-[#86CE9F]" />
           </div>
         </div>
 
-        <div className="p-3.5 sm:p-4 rounded-xl bg-[#F5F0E6] border border-[#C6A463]/45 space-y-1 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] text-[#5C544B]">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] space-y-1">
+          <div className="flex items-center justify-between text-[11px] text-[var(--wa-ink-muted)]">
             <span>累計学習語数</span>
-            <TrendingUp className="w-3.5 h-3.5 text-[#1E3F5A]" />
+            <TrendingUp className="w-3.5 h-3.5 text-[#5D6B7A] dark:text-[#B5C4D4]" />
           </div>
-          <div className="font-mono text-2xl font-bold text-[#1E3F5A] tabular-nums">
+          <div className="font-mono text-2xl font-bold text-[var(--wa-ink)] tabular-nums">
             {profile.totalWordsLearned}
-            <span className="text-xs font-normal text-[#6B635B] ml-1">語</span>
+            <span className="text-xs font-normal text-[var(--wa-ink-muted)] ml-1">語</span>
           </div>
-          <div className="text-[11px] text-[#6B635B] font-mono tabular-nums">
+          <div className="text-[11px] text-[var(--wa-ink-muted)] font-mono tabular-nums">
             累計時間 {formatDurationShort(profile.totalStudySeconds)}
           </div>
         </div>
 
-        <div className="p-3.5 sm:p-4 rounded-xl bg-[#F5F0E6] border border-[#C6A463]/45 space-y-1 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] text-[#5C544B]">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] space-y-1">
+          <div className="flex items-center justify-between text-[11px] text-[var(--wa-ink-muted)]">
             <span>要復習・苦手語</span>
-            <AlertCircle className="w-3.5 h-3.5 text-[#B83B2A]" />
+            <AlertCircle className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
           </div>
-          <div className="font-mono text-2xl font-bold text-[#B83B2A] tabular-nums">
+          <div className="font-mono text-2xl font-bold text-[var(--wa-season-accent-deep)] dark:text-[#F09BA4] tabular-nums">
             {weakWordsList.length}
-            <span className="text-xs font-normal text-[#6B635B] ml-1">語</span>
+            <span className="text-xs font-normal text-[var(--wa-ink-muted)] ml-1">語</span>
           </div>
-          <div className="text-[11px] text-[#6B635B]">要復習マーク＋ゲーム誤答を集計</div>
+          <div className="text-[11px] text-[var(--wa-ink-muted)]">要復習マーク＋クイズ誤答</div>
         </div>
 
-        <div className="p-3.5 sm:p-4 rounded-xl bg-[#F5F0E6] border border-[#C6A463]/45 space-y-1 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] text-[#5C544B]">
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] space-y-1">
+          <div className="flex items-center justify-between text-[11px] text-[var(--wa-ink-muted)]">
             <span>連続学習 / 最高記録</span>
-            <Flame className="w-3.5 h-3.5 text-[#B46914]" />
+            <Flame className="w-3.5 h-3.5 text-[#A86D3A] dark:text-[#E8BA78]" />
           </div>
-          <div className="font-mono text-2xl font-bold text-[#1F1B18] tabular-nums">
+          <div className="font-mono text-2xl font-bold text-[var(--wa-ink)] tabular-nums">
             {profile.streakDays}
-            <span className="text-xs font-normal text-[#6B635B] ml-1">日連続</span>
+            <span className="text-xs font-normal text-[var(--wa-ink-muted)] ml-1">日連続</span>
           </div>
-          <div className="text-[11px] text-[#6B635B] font-mono tabular-nums flex items-center gap-1">
-            <Award className="w-3 h-3 text-[#B46914]" />
+          <div className="text-[11px] text-[var(--wa-ink-muted)] font-mono tabular-nums flex items-center gap-1">
+            <Award className="w-3 h-3 text-[#A86D3A]" />
             <span>60秒チャレンジ {gameStats.bestTimeAttackScore}点</span>
           </div>
         </div>
       </div>
 
-      {/* ★ NEW: 過去7日間・学習日数・学習時間・正答率 和風格子カレンダー（ヒートマップ） */}
-      <div className="rounded-2xl border-2 border-[#C6A463]/65 bg-gradient-to-br from-[#FCF9F2] via-[#F7F1E3] to-[#F2E9D6] dark:from-[#1E1915] dark:via-[#241E19] dark:to-[#191512] p-4 sm:p-5 space-y-4 relative overflow-hidden">
+      {/* 過去7日間カレンダー */}
+      <div className="rounded-2xl border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] p-4 sm:p-5 space-y-4 relative overflow-hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="w-7 h-7 rounded-lg bg-[#B83B2A] text-[#FCF9F2] flex items-center justify-center border border-[#E5B85C]/65 shrink-0">
+              <span className="w-7 h-7 rounded-lg bg-[var(--wa-season-accent)] text-[#FDFBF6] flex items-center justify-center shrink-0">
                 <CalendarDays className="w-4 h-4" />
               </span>
-              <h3 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
-                過去7日間の学習日数・時間・正答率カレンダー
+              <h3 className="font-mincho text-base sm:text-lg font-bold text-[var(--wa-ink)]">
+                過去7日間の学習記録カレンダー
               </h3>
             </div>
-            <p className="text-[11px] text-[#5C544B]">
-              直近7日間の学習日数・学習時間・問題正答率を一覧で確認できます（各日をタップで詳細表示）。
+            <p className="text-[11px] text-[var(--wa-ink-muted)]">
+              直近7日間の学習日数・学習時間・問題正答率を確認できます（各日をタップで詳細表示）。
             </p>
           </div>
 
-          <div className="inline-flex p-0.5 rounded-lg bg-[#EFE8D8] border border-[#C6A463]/50 text-xs self-start lg:self-auto shrink-0">
+          <div className="inline-flex p-0.5 rounded-xl bg-[var(--wa-surface)] border border-[var(--wa-border)] text-xs self-start lg:self-auto shrink-0">
             {[
               { id: 'combined' as const, label: '総合（時間＋正答率）' },
               { id: 'duration' as const, label: '学習時間' },
@@ -410,10 +409,10 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setHeatmapFocusMode(tab.id)}
-                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors whitespace-nowrap ${
                   heatmapFocusMode === tab.id
-                    ? 'bg-[#FCF9F2] font-bold text-[#1F1B18] shadow-xs'
-                    : 'text-[#5C544B] hover:text-[#1F1B18]'
+                    ? 'bg-[var(--wa-season-accent)] font-bold text-[#FDFBF6]'
+                    : 'text-[var(--wa-ink-muted)] hover:text-[var(--wa-ink)]'
                 }`}
               >
                 {tab.label}
@@ -424,52 +423,52 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
 
         {/* Weekly Summary Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <div className="px-3 py-2.5 rounded-xl bg-[#FCF9F2]/90 border border-[#D4CBB8] flex items-center justify-between gap-2">
+          <div className="px-3 py-2.5 rounded-xl bg-[var(--wa-surface)] border border-[var(--wa-border)] flex items-center justify-between gap-2">
             <div>
-              <div className="text-[10px] text-[#6B635B]">過去7日間の学習日数</div>
-              <div className="font-mono text-lg font-bold text-[#B83B2A] tabular-nums">
+              <div className="text-[10px] text-[var(--wa-ink-muted)]">7日間の学習日数</div>
+              <div className="font-mono text-lg font-bold text-[var(--wa-season-accent-deep)] dark:text-[#F09BA4] tabular-nums">
                 {sevenDayHeatmap.activeDaysCount}
-                <span className="text-xs font-normal text-[#6B635B] ml-0.5">/ 7日</span>
+                <span className="text-xs font-normal text-[var(--wa-ink-muted)] ml-0.5">/ 7日</span>
               </div>
             </div>
-            <Flame className="w-4 h-4 text-[#B83B2A] shrink-0" />
+            <Flame className="w-4 h-4 text-[var(--wa-season-accent)] shrink-0" />
           </div>
 
-          <div className="px-3 py-2.5 rounded-xl bg-[#FCF9F2]/90 border border-[#D4CBB8] flex items-center justify-between gap-2">
+          <div className="px-3 py-2.5 rounded-xl bg-[var(--wa-surface)] border border-[var(--wa-border)] flex items-center justify-between gap-2">
             <div>
-              <div className="text-[10px] text-[#6B635B]">7日間 合計学習時間</div>
-              <div className="font-mono text-lg font-bold text-[#1E3F5A] tabular-nums">
+              <div className="text-[10px] text-[var(--wa-ink-muted)]">7日間 合計時間</div>
+              <div className="font-mono text-lg font-bold text-[var(--wa-ink)] tabular-nums">
                 {sevenDayHeatmap.totalMinutes}
-                <span className="text-xs font-normal text-[#6B635B] ml-0.5">分</span>
+                <span className="text-xs font-normal text-[var(--wa-ink-muted)] ml-0.5">分</span>
               </div>
             </div>
-            <Clock className="w-4 h-4 text-[#1E3F5A] shrink-0" />
+            <Clock className="w-4 h-4 text-[#5D6B7A] dark:text-[#B5C4D4] shrink-0" />
           </div>
 
-          <div className="px-3 py-2.5 rounded-xl bg-[#FCF9F2]/90 border border-[#D4CBB8] flex items-center justify-between gap-2">
+          <div className="px-3 py-2.5 rounded-xl bg-[var(--wa-surface)] border border-[var(--wa-border)] flex items-center justify-between gap-2">
             <div>
-              <div className="text-[10px] text-[#6B635B]">7日間 平均正答率</div>
-              <div className="font-mono text-lg font-bold text-[#2F5D46] tabular-nums">
+              <div className="text-[10px] text-[var(--wa-ink-muted)]">7日間 平均正答率</div>
+              <div className="font-mono text-lg font-bold text-[#3F6351] dark:text-[#86CE9F] tabular-nums">
                 {sevenDayHeatmap.overallAccuracyPct !== null ? `${sevenDayHeatmap.overallAccuracyPct}%` : '—'}
               </div>
             </div>
-            <Target className="w-4 h-4 text-[#2F5D46] shrink-0" />
+            <Target className="w-4 h-4 text-[#3F6351] dark:text-[#86CE9F] shrink-0" />
           </div>
 
-          <div className="px-3 py-2.5 rounded-xl bg-[#FCF9F2]/90 border border-[#D4CBB8] flex items-center justify-between gap-2">
+          <div className="px-3 py-2.5 rounded-xl bg-[var(--wa-surface)] border border-[var(--wa-border)] flex items-center justify-between gap-2">
             <div>
-              <div className="text-[10px] text-[#6B635B]">7日間 学習語数</div>
-              <div className="font-mono text-lg font-bold text-[#92400E] dark:text-[#E5B85C] tabular-nums">
+              <div className="text-[10px] text-[var(--wa-ink-muted)]">7日間 学習語数</div>
+              <div className="font-mono text-lg font-bold text-[#A86D3A] dark:text-[#E8BA78] tabular-nums">
                 {sevenDayHeatmap.totalWords}
-                <span className="text-xs font-normal text-[#6B635B] ml-0.5">語</span>
+                <span className="text-xs font-normal text-[var(--wa-ink-muted)] ml-0.5">語</span>
               </div>
             </div>
-            <Award className="w-4 h-4 text-[#B46914] shrink-0" />
+            <Award className="w-4 h-4 text-[#A86D3A] dark:text-[#E8BA78] shrink-0" />
           </div>
         </div>
 
-        {/* 7-Day Japanese Wooden Lattice Calendar Grid (格子カレンダー) */}
-        <div className="p-2.5 sm:p-3 rounded-2xl bg-[#D8CBB4]/55 dark:bg-[#14110E] border-2 border-[#B99E72]/70 dark:border-[#4A3D2D] shadow-inner">
+        {/* 7-Day Lattice Calendar Grid */}
+        <div className="p-2.5 sm:p-3 rounded-2xl bg-[var(--wa-surface)] border border-[var(--wa-border)]">
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
             {sevenDayHeatmap.days.map(day => {
               const visual = getLatticeCellStyle(day);
@@ -483,27 +482,26 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
                   type="button"
                   onClick={() => setSelectedDayKey(day.dateKey)}
                   aria-pressed={isSelected}
-                  className={`relative rounded-xl border-2 p-2.5 text-left transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[128px] ${
+                  className={`relative rounded-xl border p-2.5 text-left transition-all cursor-pointer flex flex-col justify-between gap-2 min-h-[128px] ${
                     visual.container
                   } ${
                     isSelected
-                      ? 'ring-2 ring-[#B83B2A] dark:ring-[#E5B85C] scale-[1.01] shadow-md'
+                      ? 'ring-2 ring-[var(--wa-season-accent)] shadow-md'
                       : 'hover:brightness-[0.98]'
                   }`}
                 >
-                  {/* Top Row: Date + Traditional Seal */}
                   <div className="flex items-start justify-between gap-1">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1">
-                        <span className="font-mono text-xs font-bold text-[#1F1B18] tabular-nums">
+                        <span className="font-mono text-xs font-bold text-[var(--wa-ink)] tabular-nums">
                           {day.shortDate}
                         </span>
-                        <span className="text-[10px] font-mincho text-[#5C544B]">
+                        <span className="text-[10px] font-mincho text-[var(--wa-ink-muted)]">
                           ({day.weekdayLabel})
                         </span>
                       </div>
                       {day.isToday && (
-                        <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-[#1F1B18] text-[#FCF9F2] text-[9px] font-bold">
+                        <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-[var(--wa-season-accent)] text-[#FDFBF6] text-[9px] font-bold">
                           本日
                         </span>
                       )}
@@ -517,12 +515,11 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
                     </span>
                   </div>
 
-                  {/* Middle Metrics: Duration + Accuracy (Dual Coded Numerals) */}
                   <div className="space-y-1.5">
                     {(heatmapFocusMode === 'combined' || heatmapFocusMode === 'duration') && (
                       <div className="space-y-0.5">
                         <div className="flex items-baseline justify-between gap-1">
-                          <span className="text-[10px] text-[#5C544B]">時間</span>
+                          <span className="text-[10px] text-[var(--wa-ink-muted)]">時間</span>
                           <span className={`font-mono text-xs font-bold tabular-nums ${visual.accentText}`}>
                             {day.durationMinutes > 0 ? `${day.durationMinutes}分` : '0分'}
                           </span>
@@ -530,7 +527,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
                         <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
                           <div
                             style={{ width: `${durationFillPct}%` }}
-                            className="h-full bg-[#1E3F5A] dark:bg-[#60A5FA] transition-all duration-300"
+                            className="h-full bg-[#5D6B7A] dark:bg-[#B5C4D4] transition-all duration-300"
                           />
                         </div>
                       </div>
@@ -539,7 +536,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
                     {(heatmapFocusMode === 'combined' || heatmapFocusMode === 'accuracy') && (
                       <div className="space-y-0.5">
                         <div className="flex items-baseline justify-between gap-1">
-                          <span className="text-[10px] text-[#5C544B]">正答率</span>
+                          <span className="text-[10px] text-[var(--wa-ink-muted)]">正答率</span>
                           <span className={`font-mono text-xs font-bold tabular-nums ${visual.accentText}`}>
                             {day.accuracyPct !== null ? `${day.accuracyPct}%` : '—'}
                           </span>
@@ -547,15 +544,14 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
                         <div className="w-full h-1.5 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
                           <div
                             style={{ width: `${accFillPct}%` }}
-                            className="h-full bg-[#B83B2A] dark:bg-[#F59E0B] transition-all duration-300"
+                            className="h-full bg-[var(--wa-season-accent)] transition-all duration-300"
                           />
                         </div>
                       </div>
                     )}
                   </div>
 
-                  {/* Bottom micro stat */}
-                  <div className="flex items-center justify-between text-[10px] font-mono text-[#5C544B] pt-1 border-t border-black/10 dark:border-white/10 tabular-nums">
+                  <div className="flex items-center justify-between text-[10px] font-mono text-[var(--wa-ink-muted)] pt-1 border-t border-black/10 dark:border-white/10 tabular-nums">
                     <span>{day.wordsCount}語</span>
                     <span>
                       {day.totalQuestions > 0 ? `${day.hits}/${day.totalQuestions}問` : '記録なし'}
@@ -567,67 +563,50 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
           </div>
         </div>
 
-        {/* Japanese Color Scale Legend + Selected Day Detail Inspector */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-            <span className="font-mincho font-semibold text-[#5C544B] mr-1">和色練磨度:</span>
-            {[
-              { seal: '休', label: '未記録', cls: 'bg-[#F5F0E6] border-[#D4CBB8] text-[#6B635B]' },
-              { seal: '精', label: '〜4分', cls: 'bg-[#EEF4F8] border-[#3B6E8C]/60 text-[#1E3F5A]' },
-              { seal: '優', label: '5分〜', cls: 'bg-[#ECFDF5] border-[#2F5D46]/70 text-[#2F5D46]' },
-              { seal: '秀', label: '12分〜', cls: 'bg-[#FEF3C7] border-[#C68B2C] text-[#92400E]' },
-              { seal: '極', label: '25分〜/高正答', cls: 'bg-[#FDF2F0] border-[#B83B2A] text-[#B83B2A]' },
-            ].map(item => (
-              <span
-                key={item.seal}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-mincho text-[10px] font-bold ${item.cls}`}
-              >
-                <span>{item.seal}</span>
-                <span className="font-sans font-medium">{item.label}</span>
-              </span>
-            ))}
+        {/* Selected Day Detail */}
+        {selectedHeatmapDay && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-[var(--wa-surface)] border border-[var(--wa-border)] text-xs flex flex-wrap items-center gap-2.5">
+            <span className="font-mincho font-bold text-[var(--wa-season-accent-deep)] dark:text-[#F09BA4]">
+              {selectedHeatmapDay.shortDate}({selectedHeatmapDay.weekdayLabel})の記録:
+            </span>
+            <span className="font-mono text-[var(--wa-ink)] font-semibold tabular-nums">
+              {formatDurationHuman(selectedHeatmapDay.durationSeconds)}
+            </span>
+            <span className="text-[var(--wa-border-strong)]">｜</span>
+            <span className="font-mono text-[var(--wa-ink)] tabular-nums">
+              {selectedHeatmapDay.wordsCount}語・{selectedHeatmapDay.sessionsCount}回
+            </span>
+            <span className="text-[var(--wa-border-strong)]">｜</span>
+            <span className="font-mono font-bold text-[#3F6351] dark:text-[#86CE9F] tabular-nums">
+              {selectedHeatmapDay.totalQuestions > 0
+                ? `正答率 ${selectedHeatmapDay.accuracyPct}% (${selectedHeatmapDay.hits}/${selectedHeatmapDay.totalQuestions})`
+                : '正誤記録なし'}
+            </span>
           </div>
-
-          {selectedHeatmapDay && (
-            <div className="px-3 py-2 rounded-xl bg-[#FCF9F2] border border-[#C6A463]/55 text-xs flex flex-wrap items-center gap-2.5 shadow-xs">
-              <span className="font-mincho font-bold text-[#8C2A1C]">
-                {selectedHeatmapDay.shortDate}({selectedHeatmapDay.weekdayLabel})の記録:
-              </span>
-              <span className="font-mono text-[#1E3F5A] font-semibold tabular-nums">
-                {formatDurationHuman(selectedHeatmapDay.durationSeconds)}
-              </span>
-              <span className="text-[#9E9382]">｜</span>
-              <span className="font-mono text-[#1F1B18] tabular-nums">
-                {selectedHeatmapDay.wordsCount}語・{selectedHeatmapDay.sessionsCount}回
-              </span>
-              <span className="text-[#9E9382]">｜</span>
-              <span className="font-mono font-bold text-[#2F5D46] tabular-nums">
-                {selectedHeatmapDay.totalQuestions > 0
-                  ? `正答率 ${selectedHeatmapDay.accuracyPct}% (${selectedHeatmapDay.hits}/${selectedHeatmapDay.totalQuestions})`
-                  : '正誤記録なし'}
-              </span>
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
-      <RpgCrestDivider label="忘却曲線・分析グラフ" />
+      <div className="flex items-center gap-3 text-xs font-mincho text-[var(--wa-ink-muted)]">
+        <div className="h-px flex-1 bg-[var(--wa-border-subtle)]" />
+        <span>復習の目安・推移グラフ</span>
+        <div className="h-px flex-1 bg-[var(--wa-border-subtle)]" />
+      </div>
 
-      {/* Forgetting Curve / Today's Review 10 Card */}
-      <div className="p-4 sm:p-5 rounded-xl bg-gradient-to-br from-[#F0F4F8] via-[#F7F3EA] to-[#FCF9F2] border border-[#1E3F5A]/30 space-y-3">
+      {/* Today's Review 10 Card */}
+      <div className="p-4 sm:p-5 rounded-2xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <CalendarCheck className="w-4 h-4 text-[#1E3F5A]" />
-              <h3 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18]">
-                忘却曲線リマインド・今日の復習タイミング
+              <CalendarCheck className="w-4 h-4 text-[var(--wa-season-accent)]" />
+              <h3 className="font-mincho text-sm sm:text-base font-bold text-[var(--wa-ink)]">
+                忘却曲線にもとづく今日の復習タイミング
               </h3>
-              <span className="px-2 py-0.5 rounded bg-[#1E3F5A] text-[#FCF9F2] text-[10px] font-mono font-bold">
+              <span className="text-xs font-mono font-bold text-[var(--wa-season-accent-deep)] dark:text-[#F09BA4]">
                 要復習 {memorySummary.dueWords.length}語
               </span>
             </div>
-            <p className="text-[11px] text-[#5C544B]">
-              誤答した語や前回学習から復習期日（1日・3日・7日・14日・30日）を迎えた語を自動で優先選出します（期日到来 {memorySummary.overdueCount}語 ／ 学習履歴あり {memorySummary.studiedCount}語）。
+            <p className="text-[11px] text-[var(--wa-ink-muted)]">
+              間違えた単語や復習期日（1日・3日・7日・14日・30日）を迎えた単語を優先して選びます（期日到来 {memorySummary.overdueCount}語 ／ 学習履歴あり {memorySummary.studiedCount}語）。
             </p>
           </div>
 
@@ -636,7 +615,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
               type="button"
               onClick={() => onStartTodayReview10('timer')}
               disabled={memorySummary.todayReview10.length === 0}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#1E3F5A] hover:bg-[#173248] disabled:opacity-45 text-[#FCF9F2] text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[var(--wa-season-accent)] hover:bg-[var(--wa-season-accent-hover)] disabled:opacity-45 text-[#FDFBF6] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Clock className="w-3.5 h-3.5" />
               <span>今日の復習10語（タイマー）</span>
@@ -645,9 +624,9 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
               type="button"
               onClick={() => onStartTodayReview10('select')}
               disabled={memorySummary.todayReview10.length < 4}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#1E3F5A]/40 bg-[#FCF9F2] hover:bg-[#EFE8D8] disabled:opacity-45 text-[#1E3F5A] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface)] hover:bg-[var(--wa-surface-elevated)] disabled:opacity-45 text-[var(--wa-ink)] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
               <span>今日の復習10語（クイズ）</span>
             </button>
           </div>
@@ -660,10 +639,10 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
               return (
                 <div
                   key={w.id}
-                  className={`px-2.5 py-1 rounded-lg border text-[11px] flex items-center gap-1.5 ${
+                  className={`px-2.5 py-1 rounded-xl border text-[11px] flex items-center gap-1.5 ${
                     prio?.isDue
-                      ? 'bg-[#FDF2F0] border-[#B83B2A]/35 text-[#8C2A1C]'
-                      : 'bg-[#FCF9F2] border-[#DDD4C0] text-[#1F1B18]'
+                      ? 'bg-[var(--wa-season-soft)] border-[var(--wa-season-accent)]/35 text-[var(--wa-season-accent-deep)] dark:text-[#F09BA4]'
+                      : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink)]'
                   }`}
                 >
                   <span className="font-mono text-[10px] opacity-75">No.{w.id}</span>
@@ -680,23 +659,23 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
 
       {/* Two Recharts Visualizations */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
-        {/* Chart 1: Daily Learned Words Trend */}
-        <div className="p-4 sm:p-5 rounded-xl bg-[#FCF9F2] border border-[#E5DEC9] space-y-3">
+        {/* Chart 1 */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <h3 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18]">
+              <h3 className="font-mincho text-sm sm:text-base font-bold text-[var(--wa-ink)]">
                 学習した単語数・時間の推移
               </h3>
-              <p className="text-[11px] text-[#6B635B] font-mono tabular-nums">
+              <p className="text-[11px] text-[var(--wa-ink-muted)] font-mono tabular-nums">
                 期間合計 {totalLearnedInWindow}語
               </p>
             </div>
-            <div className="inline-flex p-0.5 rounded-lg bg-[#EFE8D8] border border-[#DDD4C0] text-xs">
+            <div className="inline-flex p-0.5 rounded-xl bg-[var(--wa-surface)] border border-[var(--wa-border)] text-xs">
               <button
                 type="button"
                 onClick={() => setTrendRange(7)}
-                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
-                  trendRange === 7 ? 'bg-[#FCF9F2] font-bold text-[#1F1B18] shadow-xs' : 'text-[#5C544B]'
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                  trendRange === 7 ? 'bg-[var(--wa-season-accent)] font-bold text-[#FDFBF6]' : 'text-[var(--wa-ink-muted)]'
                 }`}
               >
                 7日間
@@ -704,8 +683,8 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => setTrendRange(14)}
-                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
-                  trendRange === 14 ? 'bg-[#FCF9F2] font-bold text-[#1F1B18] shadow-xs' : 'text-[#5C544B]'
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                  trendRange === 14 ? 'bg-[var(--wa-season-accent)] font-bold text-[#FDFBF6]' : 'text-[var(--wa-ink-muted)]'
                 }`}
               >
                 14日間
@@ -717,31 +696,31 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={trendData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="waCrimsonGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#B83B2A" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#B83B2A" stopOpacity={0.03} />
+                  <linearGradient id="waEnjiGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#9E4B54" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="#9E4B54" stopOpacity={0.03} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5DEC9" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DCCFC5" vertical={false} />
                 <XAxis
                   dataKey="dateLabel"
-                  tick={{ fontSize: 11, fill: '#6B635B' }}
-                  axisLine={{ stroke: '#D4CBB8' }}
+                  tick={{ fontSize: 11, fill: '#665553' }}
+                  axisLine={{ stroke: '#CBB8AF' }}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: '#6B635B' }}
+                  tick={{ fontSize: 11, fill: '#665553' }}
                   axisLine={false}
                   tickLine={false}
                   allowDecimals={false}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#FCF9F2',
-                    borderColor: '#D4CBB8',
+                    backgroundColor: '#FDFBF6',
+                    borderColor: '#DCCFC5',
                     borderRadius: '10px',
                     fontSize: '12px',
-                    color: '#1F1B18',
+                    color: '#2A2020',
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: '11px' }} />
@@ -749,15 +728,15 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
                   type="monotone"
                   dataKey="wordsCount"
                   name="学習語数(語)"
-                  stroke="#B83B2A"
+                  stroke="#9E4B54"
                   strokeWidth={2.2}
                   fillOpacity={1}
-                  fill="url(#waCrimsonGrad)"
+                  fill="url(#waEnjiGrad)"
                 />
                 <Bar
                   dataKey="minutes"
                   name="学習時間(分)"
-                  fill="#1E3F5A"
+                  fill="#5D6B7A"
                   radius={[4, 4, 0, 0]}
                   barSize={trendRange === 7 ? 18 : 10}
                 />
@@ -765,31 +744,29 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
             </ResponsiveContainer>
           </div>
           {totalLearnedInWindow === 0 && (
-            <p className="text-[11px] text-[#6B635B] text-center">
+            <p className="text-[11px] text-[var(--wa-ink-muted)] text-center">
               タイマーやクイズ・ゲームで学習すると、日々の推移がグラフで表示されます。
             </p>
           )}
         </div>
 
-        {/* Chart 2: Weakness & Mastery Breakdown */}
-        <div className="p-4 sm:p-5 rounded-xl bg-[#FCF9F2] border border-[#E5DEC9] space-y-3">
+        {/* Chart 2 */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
-              <h3 className="font-mincho text-sm sm:text-base font-bold text-[#1F1B18]">
+              <h3 className="font-mincho text-sm sm:text-base font-bold text-[var(--wa-ink)]">
                 苦手単語・習得状況の傾向
               </h3>
-              <p className="text-[11px] text-[#6B635B]">
+              <p className="text-[11px] text-[var(--wa-ink-muted)]">
                 {weakBreakdownMode === 'chapter' ? '第1章〜第7章の分布' : '品詞別の分布'}
               </p>
             </div>
-            <div className="inline-flex p-0.5 rounded-lg bg-[#EFE8D8] border border-[#DDD4C0] text-xs">
+            <div className="inline-flex p-0.5 rounded-xl bg-[var(--wa-surface)] border border-[var(--wa-border)] text-xs">
               <button
                 type="button"
                 onClick={() => setWeakBreakdownMode('chapter')}
-                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
-                  weakBreakdownMode === 'chapter'
-                    ? 'bg-[#FCF9F2] font-bold text-[#1F1B18] shadow-xs'
-                    : 'text-[#5C544B]'
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                  weakBreakdownMode === 'chapter' ? 'bg-[var(--wa-season-accent)] font-bold text-[#FDFBF6]' : 'text-[var(--wa-ink-muted)]'
                 }`}
               >
                 章別
@@ -797,10 +774,8 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => setWeakBreakdownMode('pos')}
-                className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
-                  weakBreakdownMode === 'pos'
-                    ? 'bg-[#FCF9F2] font-bold text-[#1F1B18] shadow-xs'
-                    : 'text-[#5C544B]'
+                className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                  weakBreakdownMode === 'pos' ? 'bg-[var(--wa-season-accent)] font-bold text-[#FDFBF6]' : 'text-[var(--wa-ink-muted)]'
                 }`}
               >
                 品詞別
@@ -814,32 +789,32 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
                 data={activeBreakdownData}
                 margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E5DEC9" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DCCFC5" vertical={false} />
                 <XAxis
                   dataKey="name"
-                  tick={{ fontSize: 11, fill: '#6B635B' }}
-                  axisLine={{ stroke: '#D4CBB8' }}
+                  tick={{ fontSize: 11, fill: '#665553' }}
+                  axisLine={{ stroke: '#CBB8AF' }}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: '#6B635B' }}
+                  tick={{ fontSize: 11, fill: '#665553' }}
                   axisLine={false}
                   tickLine={false}
                   allowDecimals={false}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#FCF9F2',
-                    borderColor: '#D4CBB8',
+                    backgroundColor: '#FDFBF6',
+                    borderColor: '#DCCFC5',
                     borderRadius: '10px',
                     fontSize: '12px',
-                    color: '#1F1B18',
+                    color: '#2A2020',
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: '11px' }} />
-                <Bar dataKey="習得済み" stackId="a" fill="#2F5D46" />
-                <Bar dataKey="要復習・苦手" stackId="a" fill="#B83B2A" />
-                <Bar dataKey="未着手" stackId="a" fill="#D4CBB8" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="習得済み" stackId="a" fill="#3F6351" />
+                <Bar dataKey="要復習・苦手" stackId="a" fill="#9E4B54" />
+                <Bar dataKey="未着手" stackId="a" fill="#DCCFC5" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -847,11 +822,11 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
       </div>
 
       {/* Weak Words Pickup Strip */}
-      <div className="p-4 rounded-xl bg-[#F5F0E6] border border-[#E5DEC9] space-y-3">
+      <div className="p-4 rounded-2xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-[#B83B2A]" />
-            <h3 className="font-mincho text-sm font-bold text-[#1F1B18]">
+            <AlertCircle className="w-4 h-4 text-[var(--wa-season-accent)]" />
+            <h3 className="font-mincho text-sm font-bold text-[var(--wa-ink)]">
               苦手単語ピックアップ（上位6語）
             </h3>
           </div>
@@ -859,7 +834,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
             <button
               type="button"
               onClick={() => onStartFocusWords(weakWordsList.map(w => w.item.id))}
-              className="text-xs font-semibold text-[#B83B2A] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[var(--wa-season-accent)] hover:underline cursor-pointer"
             >
               すべてをタイマーで練習
             </button>
@@ -867,26 +842,26 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
         </div>
 
         {weakWordsList.length === 0 ? (
-          <div className="text-xs text-[#6B635B] py-2">
-            まだ苦手単語はありません。「要復習マーク」を付けた単語やゲームで間違えた単語がここに自動で集約されます。
+          <div className="text-xs text-[var(--wa-ink-muted)] py-2">
+            まだ苦手単語はありません。「要復習マーク」を付けた単語やクイズで間違えた単語がここに自動でまとまります。
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {weakWordsList.slice(0, 6).map(({ item, missCount, isBookmarked, shortMeaning }) => (
               <div
                 key={item.id}
-                className="p-3 rounded-xl bg-[#FCF9F2] border border-[#DDD4C0] flex items-start justify-between gap-2"
+                className="p-3 rounded-xl bg-[var(--wa-surface)] border border-[var(--wa-border)] flex items-start justify-between gap-2"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-mono text-[11px] text-[#6B635B]">No.{item.id}</span>
-                    <span className="font-mincho font-bold text-sm text-[#1F1B18]">
+                    <span className="font-mono text-[11px] text-[var(--wa-ink-muted)]">No.{item.id}</span>
+                    <span className="font-mincho font-bold text-sm text-[var(--wa-ink)]">
                       {item.word}
                     </span>
                     <PartOfSpeechBadge partOfSpeech={item.partOfSpeech} size="sm" />
                   </div>
-                  <p className="text-xs text-[#5C544B] truncate">{shortMeaning}</p>
-                  <div className="text-[10px] font-mono text-[#B83B2A] font-semibold">
+                  <p className="text-xs text-[var(--wa-ink-muted)] truncate">{shortMeaning}</p>
+                  <div className="text-[10px] font-mono text-[var(--wa-season-accent-deep)] dark:text-[#F09BA4] font-semibold">
                     {missCount > 0 ? `誤答 ${missCount}回` : ''}
                     {missCount > 0 && isBookmarked ? ' ｜ ' : ''}
                     {isBookmarked ? '要復習' : ''}

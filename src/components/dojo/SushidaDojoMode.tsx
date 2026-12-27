@@ -106,7 +106,7 @@ const COURSES: Record<CourseId, CourseConfig> = {
       gold: 450,
     },
     showcaseSushi: SUSHI_VARIETIES[0], // 玉子
-    accentColor: '#D97706',
+    accentColor: '#A67C46',
     desc: '制限時間：60秒 ／ 目標 3,000円以上',
   },
   normal: {
@@ -122,7 +122,7 @@ const COURSES: Record<CourseId, CourseConfig> = {
       gold: 550,
     },
     showcaseSushi: SUSHI_VARIETIES[1], // まぐろ
-    accentColor: '#2563EB',
+    accentColor: '#9E4B54',
     desc: '制限時間：90秒 ／ 目標 5,000円以上',
   },
   hard: {
@@ -138,7 +138,7 @@ const COURSES: Record<CourseId, CourseConfig> = {
       gold: 800,
     },
     showcaseSushi: SUSHI_VARIETIES[6], // うに
-    accentColor: '#B83B2A',
+    accentColor: '#72323A',
     desc: '制限時間：120秒 ／ 目標 10,000円以上',
   },
 };
@@ -1021,37 +1021,31 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
       <div className="w-full max-w-3xl my-auto animate-wa-rise">
         <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
 
-        <div className="relative sushi-wood-frame rounded-2xl border-4 border-[#9C6624] p-3 sm:p-5 shadow-2xl">
-          {/* Decorative Corner Wood Pegs */}
-          <span className="absolute top-2 left-2 w-2.5 h-2.5 rounded-full bg-[#B67C34] border border-[#7C4F19]" />
-          <span className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-[#B67C34] border border-[#7C4F19]" />
-          <span className="absolute bottom-2 left-2 w-2.5 h-2.5 rounded-full bg-[#B67C34] border border-[#7C4F19]" />
-          <span className="absolute bottom-2 right-2 w-2.5 h-2.5 rounded-full bg-[#B67C34] border border-[#7C4F19]" />
-
-          <div className="space-y-3 sm:space-y-4">
+        <div className="relative sushi-wood-frame rounded-2xl border-2 border-[var(--wa-border-strong)] p-3.5 sm:p-5 shadow-xl">
+          <div className="space-y-3.5 sm:space-y-4">
             {/* Title Header */}
             <div className="text-center space-y-1">
-              <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-[#FCF6E8] border border-[#A66E2B] text-[11px] font-bold text-[#7C4A12]">
-                <span>ローマ字入力専用 ・ 3,000円(60秒) / 5,000円(90秒) / 10,000円(120秒)</span>
+              <div className="text-xs font-bold text-[var(--wa-season-accent)]">
+                ローマ字入力専用 · 60秒 / 90秒 / 120秒
               </div>
-              <h2 className="font-mincho text-lg sm:text-2xl font-black text-[#2B1B0C] dark:text-[#FEF3C7]">
+              <h2 className="font-mincho text-lg sm:text-2xl font-bold text-[var(--wa-ink)]">
                 設定を決めた後、コースを選んでください。
               </h2>
             </div>
 
             {/* Settings Cream Strip */}
-            <div className="rounded-xl bg-[#F9F0DB] dark:bg-[#2A1E13] border-2 border-[#B37C3A] p-2 sm:p-2.5 flex flex-wrap items-center justify-between gap-2 shadow-inner">
+            <div className="rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] font-bold text-[#6E491E] dark:text-[#D4CBB8]">
+                <span className="text-[11px] font-bold text-[var(--wa-ink-muted)]">
                   出題({validSourceCount}語):
                 </span>
                 <button
                   type="button"
                   onClick={() => setSourceMode('supplement')}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border-2 transition-colors ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors whitespace-nowrap ${
                     sourceMode === 'supplement'
-                      ? 'bg-[#FFFDF8] text-[#B83B2A] border-[#B83B2A]'
-                      : 'bg-transparent text-[#5C4630] dark:text-[#C2B8AA] border-transparent hover:bg-white/50'
+                      ? 'bg-[var(--wa-season-accent)] text-[#FDFBF6] border-[var(--wa-season-accent-deep)]'
+                      : 'bg-[var(--wa-surface)] text-[var(--wa-ink-muted)] border-[var(--wa-border)] hover:text-[var(--wa-ink)]'
                   }`}
                 >
                   範囲＋補充
@@ -1059,10 +1053,10 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                 <button
                   type="button"
                   onClick={() => setSourceMode('range_only')}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border-2 transition-colors ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors whitespace-nowrap ${
                     sourceMode === 'range_only'
-                      ? 'bg-[#FFFDF8] text-[#B83B2A] border-[#B83B2A]'
-                      : 'bg-transparent text-[#5C4630] dark:text-[#C2B8AA] border-transparent hover:bg-white/50'
+                      ? 'bg-[var(--wa-season-accent)] text-[#FDFBF6] border-[var(--wa-season-accent-deep)]'
+                      : 'bg-[var(--wa-surface)] text-[var(--wa-ink-muted)] border-[var(--wa-border)] hover:text-[var(--wa-ink)]'
                   }`}
                 >
                   選択範囲のみ
@@ -1070,7 +1064,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] font-bold text-[#6E491E] dark:text-[#D4CBB8]">
+                <span className="text-[11px] font-bold text-[var(--wa-ink-muted)]">
                   ヒント:
                 </span>
                 {[
@@ -1082,10 +1076,10 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                     key={h.id}
                     type="button"
                     onClick={() => setHintPolicy(h.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border-2 transition-colors ${
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors whitespace-nowrap ${
                       hintPolicy === h.id
-                        ? 'bg-[#FFFDF8] text-[#B83B2A] border-[#B83B2A]'
-                        : 'bg-transparent text-[#5C4630] dark:text-[#C2B8AA] border-transparent hover:bg-white/50'
+                        ? 'bg-[var(--wa-season-accent)] text-[#FDFBF6] border-[var(--wa-season-accent-deep)]'
+                        : 'bg-[var(--wa-surface)] text-[var(--wa-ink-muted)] border-[var(--wa-border)] hover:text-[var(--wa-ink)]'
                     }`}
                   >
                     {h.label}
@@ -1105,37 +1099,39 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                     type="button"
                     disabled={allWords.length === 0}
                     onClick={() => startGame(id)}
-                    className={`w-full group relative pl-24 sm:pl-32 pr-4 py-3 rounded-xl border-2 text-left transition-all cursor-pointer flex items-center justify-between gap-2 bg-[#FAF2E1] dark:bg-[#2B2015] hover:bg-[#FFFDF7] hover:-translate-y-0.5 active:scale-[0.99] shadow-md ${
+                    className={`w-full group px-3 sm:px-4 py-3 rounded-xl border-2 text-left transition-all cursor-pointer flex items-center justify-between gap-3 bg-[var(--wa-surface)] hover:bg-[var(--wa-season-soft)]/45 hover:-translate-y-0.5 active:scale-[0.99] shadow-xs ${
                       selected
-                        ? 'border-[#B83B2A] ring-2 ring-[#B83B2A]/40'
-                        : 'border-[#8D5A20]'
+                        ? 'border-[var(--wa-season-accent)] ring-2 ring-[var(--wa-season-accent)]/25'
+                        : 'border-[var(--wa-border-strong)] hover:border-[var(--wa-season-accent)]/60'
                     }`}
                   >
-                    <div className="absolute -left-2 sm:left-1 top-1/2 -translate-y-1/2 pointer-events-none group-hover:scale-105 transition-transform">
-                      <SushiPlateIllustration
-                        variety={c.showcaseSushi}
-                        className="w-24 h-16 sm:w-28 sm:h-20"
-                      />
-                    </div>
-
-                    <div className="min-w-0">
-                      <div
-                        className="font-mincho text-xs sm:text-sm font-black"
-                        style={{ color: c.accentColor }}
-                      >
-                        {c.shortLabel}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="shrink-0 group-hover:scale-105 transition-transform">
+                        <SushiPlateIllustration
+                          variety={c.showcaseSushi}
+                          className="w-16 h-12 sm:w-24 sm:h-16"
+                        />
                       </div>
-                      <div className="font-mincho text-base sm:text-xl font-black text-[#1F1B18] truncate">
-                        {c.entryFeeYen.toLocaleString()}円コース
+
+                      <div className="min-w-0">
+                        <div
+                          className="font-mincho text-xs sm:text-sm font-bold"
+                          style={{ color: c.accentColor }}
+                        >
+                          {c.shortLabel}
+                        </div>
+                        <div className="font-mincho text-base sm:text-xl font-bold text-[var(--wa-ink)]">
+                          {c.entryFeeYen.toLocaleString()}円コース
+                        </div>
                       </div>
                     </div>
 
                     <div className="text-right shrink-0 space-y-0.5">
-                      <div className="text-xs sm:text-sm font-bold text-[#3B2A18] dark:text-[#F4EFE6]">
+                      <div className="text-[11px] sm:text-xs font-semibold text-[var(--wa-ink-muted)]">
                         {c.desc}
                       </div>
-                      <div className="text-[11px] font-bold text-[#B83B2A]">
-                        タップして開店スタート
+                      <div className="text-[11px] font-bold text-[var(--wa-season-accent)]">
+                        タップして開始
                       </div>
                     </div>
                   </button>
@@ -1144,7 +1140,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
             </div>
 
             {/* Footer Record & Note */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#4A2E10] dark:text-[#FDE68A] px-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--wa-ink-muted)] px-1 pt-1">
               <span>
                 {bestRecord.plates > 0
                   ? `自己ベスト：${bestRecord.plates}皿（${
@@ -1157,9 +1153,9 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
               <button
                 type="button"
                 onClick={onBackToDojo}
-                className="px-3 py-1 rounded-lg bg-[#FAF2E1] border border-[#8D5A20] text-[#3B2611] hover:bg-white cursor-pointer"
+                className="min-h-[34px] px-3 py-1 rounded-lg bg-[var(--wa-surface)] border border-[var(--wa-border)] hover:border-[var(--wa-season-accent)] text-[var(--wa-ink)] cursor-pointer whitespace-nowrap transition-colors"
               >
-                ゲーム一覧へ戻る
+                練習一覧へ戻る
               </button>
             </div>
           </div>
@@ -1180,15 +1176,15 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
         {/* Missed Words Review Modal */}
         {showMissedModal && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="w-full max-w-lg rounded-2xl bg-[#FCF9F2] dark:bg-[#1E1A17] border-2 border-[#B83B2A] p-4 space-y-3 shadow-2xl max-h-[80vh] flex flex-col">
-              <div className="flex items-center justify-between border-b border-[#E5DEC9] pb-2">
-                <h3 className="font-mincho font-bold text-base text-[#8C2A1C]">
+            <div className="w-full max-w-lg rounded-2xl bg-[var(--wa-surface)] border-2 border-[var(--wa-season-accent)] p-4 space-y-3 shadow-2xl max-h-[80vh] flex flex-col">
+              <div className="flex items-center justify-between border-b border-[var(--wa-border)] pb-2">
+                <h3 className="font-mincho font-bold text-base text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE]">
                   間違えた・流れたお寿司（復習・{missedPlates.length}語）
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowMissedModal(false)}
-                  className="w-8 h-8 rounded-lg bg-[#F5F0E6] flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-lg bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] text-[var(--wa-ink)] flex items-center justify-center cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1199,15 +1195,15 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                   return (
                     <div
                       key={mp.uid}
-                      className="p-2.5 rounded-xl bg-[#F5F0E6] dark:bg-[#25201C] border border-[#E5DEC9] text-xs space-y-1"
+                      className="p-2.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] text-xs space-y-1"
                     >
-                      <div className="font-mincho font-bold text-sm text-[#1F1B18]">
+                      <div className="font-mincho font-bold text-sm text-[var(--wa-ink)]">
                         {mp.word.word}
                         {mp.word.kanji ? `【${mp.word.kanji}】` : ''}
                       </div>
-                      <div className="text-[#5C544B]">{mp.meaningSummary}</div>
+                      <div className="text-[var(--wa-ink-muted)]">{mp.meaningSummary}</div>
                       {kn?.mnemonic && (
-                        <div className="text-[11px] text-[#92400E] dark:text-[#EBB862]">
+                        <div className="text-[11px] text-[var(--wa-warning)]">
                           覚え方：{kn.mnemonic}
                         </div>
                       )}
@@ -1219,10 +1215,10 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
           </div>
         )}
 
-        <div className="relative sushi-wood-frame rounded-2xl border-4 border-[#9C6624] p-3 sm:p-4 shadow-2xl space-y-3">
-          {/* Top Wood Bar */}
-          <div className="flex items-center justify-between px-1 text-[#2B1B0C] dark:text-[#FEF3C7]">
-            <span className="font-mincho text-lg sm:text-xl font-black tabular-nums">
+        <div className="relative sushi-wood-frame rounded-2xl border-2 border-[var(--wa-border-strong)] p-3.5 sm:p-4 shadow-xl space-y-3">
+          {/* Top Bar */}
+          <div className="flex items-center justify-between px-1 text-[var(--wa-ink)]">
+            <span className="font-mincho text-lg sm:text-xl font-bold tabular-nums">
               完食 {eatenPlates.length} 皿（{course.totalSeconds}秒コース）
             </span>
             <SushiChefIllustration
@@ -1231,26 +1227,26 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
             />
           </div>
 
-          {/* Crisp White Paper Settlement Slip */}
-          <div className="rounded-xl bg-[#FFFDF9] dark:bg-[#221D18] border-2 border-[#A66E2B] overflow-hidden shadow-md">
-            <div className="bg-[#2D2823] text-[#FDE68A] px-4 py-2 text-center font-mincho text-base sm:text-lg font-black">
+          {/* Crisp Cream Settlement Slip */}
+          <div className="rounded-xl bg-[var(--wa-surface)] border border-[var(--wa-border-strong)] overflow-hidden shadow-sm">
+            <div className="bg-[#2B1F21] text-[#F4EAE2] px-4 py-2 text-center font-mincho text-base sm:text-lg font-bold">
               {course.label}（{course.totalSeconds}秒）
             </div>
 
             <div className="p-4 sm:p-5 space-y-3.5">
               <div className="flex items-center justify-center gap-4">
-                <div className="-rotate-12 border-2 border-[#B83B2A] rounded-md px-2.5 py-1 font-mincho font-black text-base text-[#B83B2A] shrink-0">
+                <div className="-rotate-12 border-2 border-[var(--wa-season-accent)] rounded-md px-2.5 py-1 font-mincho font-bold text-base text-[var(--wa-season-accent)] shrink-0">
                   成績
                 </div>
                 <div className="space-y-1 text-left">
-                  <div className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] tabular-nums">
-                    <span className="text-2xl sm:text-3xl font-black mr-1">
+                  <div className="font-mincho text-base sm:text-xl font-bold text-[var(--wa-ink)] tabular-nums">
+                    <span className="text-2xl sm:text-3xl font-bold mr-1">
                       {earnedYen.toLocaleString()}
                     </span>
                     円分のお寿司をゲット！
                   </div>
-                  <div className="font-mincho text-sm sm:text-base font-bold text-[#5C544B] tabular-nums">
-                    <span className="text-lg sm:text-xl font-black text-[#1F1B18] mr-1">
+                  <div className="font-mincho text-sm sm:text-base font-bold text-[var(--wa-ink-muted)] tabular-nums">
+                    <span className="text-lg sm:text-xl font-bold text-[var(--wa-ink)] mr-1">
                       {course.entryFeeYen.toLocaleString()}
                     </span>
                     円 払って…
@@ -1260,12 +1256,12 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
               {/* Profit / Loss Box */}
               <div
-                className={`rounded-xl border-2 px-4 py-2.5 text-center font-mincho font-black tabular-nums ${
+                className={`rounded-xl border-2 px-4 py-2.5 text-center font-mincho font-bold tabular-nums ${
                   isProfit
-                    ? 'border-[#6CA336] bg-[#F5FBEF] dark:bg-[#1A2B16] text-[#4E841F] dark:text-[#9BE15D]'
+                    ? 'border-[var(--wa-success)] bg-[var(--wa-success-bg)] text-[var(--wa-success)]'
                     : isBreakEven
-                      ? 'border-[#1E3F5A] bg-[#F0F4F8] text-[#1E3F5A]'
-                      : 'border-[#B83B2A] bg-[#FDF2F0] dark:bg-[#311A18] text-[#B83B2A]'
+                      ? 'border-[var(--wa-info)] bg-[var(--wa-info-bg)] text-[var(--wa-info)]'
+                      : 'border-[var(--wa-season-accent)] bg-[var(--wa-season-soft)] dark:bg-[#361D22] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE]'
                 }`}
               >
                 <span className="text-2xl sm:text-3xl mr-2">
@@ -1281,24 +1277,24 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
               </div>
 
               {/* 3 Stat Columns */}
-              <div className="grid grid-cols-3 gap-2 pt-1 border-t border-dashed border-[#D4CBB8] text-center">
+              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-dashed border-[var(--wa-border)] text-center">
                 <div>
-                  <div className="text-[11px] font-bold text-[#B83B2A]">正しく打った数</div>
-                  <div className="font-mono text-xl sm:text-2xl font-black text-[#1F1B18] tabular-nums">
+                  <div className="text-[11px] font-bold text-[var(--wa-season-accent)]">正しく打った数</div>
+                  <div className="font-mono text-xl sm:text-2xl font-bold text-[var(--wa-ink)] tabular-nums">
                     {eatenPlates.length}
                     <span className="text-xs font-normal"> 皿</span>
                   </div>
                 </div>
-                <div className="border-x border-dashed border-[#D4CBB8]">
-                  <div className="text-[11px] font-bold text-[#B83B2A]">最高連続コンボ</div>
-                  <div className="font-mono text-xl sm:text-2xl font-black text-[#1F1B18] tabular-nums">
+                <div className="border-x border-dashed border-[var(--wa-border)]">
+                  <div className="text-[11px] font-bold text-[var(--wa-season-accent)]">最高連続コンボ</div>
+                  <div className="font-mono text-xl sm:text-2xl font-bold text-[var(--wa-ink)] tabular-nums">
                     {bestCombo}
                     <span className="text-xs font-normal"> 連</span>
                   </div>
                 </div>
                 <div>
-                  <div className="text-[11px] font-bold text-[#B83B2A]">ミス・流れ皿</div>
-                  <div className="font-mono text-xl sm:text-2xl font-black text-[#1F1B18] tabular-nums">
+                  <div className="text-[11px] font-bold text-[var(--wa-season-accent)]">ミス・流れ皿</div>
+                  <div className="font-mono text-xl sm:text-2xl font-bold text-[var(--wa-ink)] tabular-nums">
                     {missedPlates.length}
                     <span className="text-xs font-normal"> 皿</span>
                   </div>
@@ -1306,17 +1302,17 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
               </div>
 
               {/* 皿ランク内訳バー */}
-              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-1 border-t border-dashed border-[#D4CBB8] text-[11px] font-bold font-num">
-                <span className="inline-flex items-center gap-1.5 text-[#564E45] dark:text-[#C6BCAD]">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#D6382E]" />
+              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-2 border-t border-dashed border-[var(--wa-border)] text-[11px] font-bold font-num">
+                <span className="inline-flex items-center gap-1.5 text-[var(--wa-ink-muted)]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#B8525B]" />
                   並皿 {plateTierCounts.regular}皿
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-[#8F540E] dark:text-[#F2C86D]">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#2A221F] ring-1 ring-[#E5B85C]" />
+                <span className="inline-flex items-center gap-1.5 text-[var(--wa-warning)]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#2B1F21] ring-1 ring-[#C2A477]" />
                   特選（大トロ・ウニ等） {plateTierCounts.premium}皿
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-[#78350F] dark:text-[#FDE68A]">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] ring-1 ring-[#FEF08A]" />
+                <span className="inline-flex items-center gap-1.5 text-[var(--wa-warning)]">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#D99B26] ring-1 ring-[#FEF08A]" />
                   極上金皿 {plateTierCounts.gold}皿
                 </span>
               </div>
@@ -1328,7 +1324,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
             <button
               type="button"
               onClick={() => startGame()}
-              className="flex-1 min-w-[130px] min-h-[42px] px-4 py-2 rounded-xl bg-[#FAF2E1] hover:bg-white border-2 border-[#8D5A20] text-[#1F1B18] font-mincho text-sm font-black cursor-pointer shadow-sm"
+              className="flex-1 min-w-[130px] min-h-[42px] px-4 py-2 rounded-xl bg-[var(--wa-season-accent)] hover:bg-[var(--wa-season-accent-hover)] border border-[var(--wa-season-accent-deep)] text-[#FDFBF6] font-mincho text-sm font-bold cursor-pointer shadow-xs"
             >
               もう一度
             </button>
@@ -1338,7 +1334,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                 playCardFlipSound(0.35);
                 setPhase('TITLE_MENU');
               }}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#FAF2E1] hover:bg-white border-2 border-[#8D5A20] text-[#1F1B18] font-mincho text-sm font-bold cursor-pointer shadow-sm"
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--wa-surface)] hover:bg-[var(--wa-surface-alt)] border border-[var(--wa-border-strong)] text-[var(--wa-ink)] font-mincho text-sm font-bold cursor-pointer shadow-2xs"
             >
               コース選択
             </button>
@@ -1346,7 +1342,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
               <button
                 type="button"
                 onClick={() => setShowMissedModal(true)}
-                className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#FDF2F0] hover:bg-[#FCE6E2] border-2 border-[#B83B2A] text-[#B83B2A] text-xs font-bold flex items-center gap-1 cursor-pointer shadow-sm"
+                className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[var(--wa-season-soft)] dark:bg-[#3A2226] hover:bg-[var(--wa-season-soft-hover)] border border-[var(--wa-season-accent)]/40 text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] text-xs font-bold flex items-center gap-1 cursor-pointer shadow-2xs"
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>誤答復習({missedPlates.length})</span>
@@ -1355,9 +1351,9 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
             <button
               type="button"
               onClick={onBackToDojo}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#FAF2E1] hover:bg-white border-2 border-[#8D5A20] text-[#5C544B] font-mincho text-sm font-bold cursor-pointer shadow-sm"
+              className="min-h-[42px] px-4 py-2 rounded-xl bg-[var(--wa-surface)] hover:bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] text-[var(--wa-ink-muted)] font-mincho text-sm font-bold cursor-pointer shadow-2xs"
             >
-              ゲーム一覧に戻る
+              練習一覧に戻る
             </button>
           </div>
         </div>
@@ -1380,7 +1376,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
     : [];
 
   return (
-    <div className="w-full max-w-4xl h-full max-h-full flex flex-col justify-center animate-wa-rise">
+    <div className="w-full max-w-4xl my-auto flex flex-col animate-wa-rise">
       {/* ④ 誤答・時間切れ時の単語詳細モーダル（確認中は制限時間停止、「次へ」で次の問題へ） */}
       {wrongDetail && (
         <div
@@ -1389,10 +1385,10 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
           aria-label="間違えた単語の詳細"
           className="fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
         >
-          <div className="w-full max-w-lg rounded-2xl bg-[#FCF9F2] dark:bg-[#1E1A17] border-2 border-[#B83B2A] shadow-2xl overflow-hidden animate-wa-rise">
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--wa-surface)] border-2 border-[var(--wa-season-accent)] shadow-2xl overflow-hidden animate-wa-rise">
             {/* Modal Header */}
-            <div className="bg-gradient-to-r from-[#8C2A1C] to-[#B83B2A] px-4 py-2.5 flex items-center justify-between gap-2 text-[#FCF9F2]">
-              <div className="flex items-center gap-2 font-mincho font-black text-sm sm:text-base">
+            <div className="bg-gradient-to-r from-[var(--wa-season-accent-deep)] to-[var(--wa-season-accent)] px-4 py-2.5 flex items-center justify-between gap-2 text-[#FDFBF6]">
+              <div className="flex items-center gap-2 font-mincho font-bold text-sm sm:text-base">
                 {wrongDetail.reason === 'wrong' ? (
                   <>
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1418,26 +1414,26 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
             {/* Word Detail Body */}
             <div className="p-4 sm:p-5 space-y-3 max-h-[70vh] overflow-y-auto">
               {wrongDetail.userTyped && (
-                <div className="px-3 py-1.5 rounded-lg bg-[#FDF2F0] dark:bg-[#311A18] border border-[#B83B2A]/40 text-xs text-[#8C2A1C] font-bold">
+                <div className="px-3 py-1.5 rounded-lg bg-[var(--wa-danger-bg)] border border-[var(--wa-danger-border)] text-xs text-[var(--wa-danger)] font-bold">
                   あなたの入力：「{wrongDetail.userTyped}」
                 </div>
               )}
 
               {/* Correct Word Card */}
-              <div className="rounded-xl bg-[#F5F0E6] dark:bg-[#25201C] border border-[#D4CBB8] p-3.5 text-center space-y-1">
-                <div className="text-[11px] font-bold text-[#6E491E] dark:text-[#D4CBB8]">
+              <div className="rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] p-3.5 text-center space-y-1">
+                <div className="text-[11px] font-bold text-[var(--wa-ink-muted)]">
                   正解の古文単語
                 </div>
-                <div className="font-mincho text-2xl sm:text-3xl font-black text-[#1F1B18] leading-snug">
+                <div className="font-mincho text-2xl sm:text-3xl font-bold text-[var(--wa-ink)] leading-snug">
                   {wrongDetail.order.word.word}
                   {wrongDetail.order.word.kanji && (
-                    <span className="text-lg sm:text-xl text-[#8C2A1C] ml-1.5">
+                    <span className="text-lg sm:text-xl text-[var(--wa-season-accent)] ml-1.5">
                       【{wrongDetail.order.word.kanji}】
                     </span>
                   )}
                 </div>
                 {(wrongDetail.order.word.partOfSpeech || wrongDetail.order.word.conjugation) && (
-                  <div className="text-[11px] font-bold text-[#6E491E] dark:text-[#D4CBB8]">
+                  <div className="text-[11px] font-bold text-[var(--wa-ink-muted)]">
                     {[wrongDetail.order.word.partOfSpeech, wrongDetail.order.word.conjugation]
                       .filter(Boolean)
                       .join(' ／ ')}
@@ -1445,7 +1441,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                 )}
                 {wrongDetail.order.word.relatedForms &&
                   wrongDetail.order.word.relatedForms.length > 0 && (
-                    <div className="text-xs text-[#5C544B] font-medium">
+                    <div className="text-xs text-[var(--wa-ink-muted)] font-medium">
                       関連語：
                       {wrongDetail.order.word.relatedForms
                         .map(rf => (rf.kanji ? `${rf.word}（${rf.kanji}）` : rf.word))
@@ -1456,23 +1452,23 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
               {/* Meanings */}
               <div className="space-y-1.5">
-                <div className="text-xs font-bold text-[#5C544B] flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5 text-[#B83B2A]" />
+                <div className="text-xs font-bold text-[var(--wa-ink-muted)] flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
                   <span>意味</span>
                 </div>
-                <div className="rounded-xl bg-[#FFFDF9] dark:bg-[#241F1B] border border-[#E5DEC9] p-3 space-y-1">
+                <div className="rounded-xl bg-[var(--wa-surface)] border border-[var(--wa-border)] p-3 space-y-1">
                   {wrongDetailMeanings.length > 0 ? (
                     wrongDetailMeanings.map((m, idx) => (
                       <div
                         key={idx}
                         className={`text-sm leading-relaxed ${
                           m.isBold
-                            ? 'font-bold text-[#B83B2A]'
-                            : 'text-[#1F1B18]'
+                            ? 'font-bold text-[var(--wa-season-accent)]'
+                            : 'text-[var(--wa-ink)]'
                         }`}
                       >
                         {wrongDetailMeanings.length > 1 && (
-                          <span className="inline-block mr-1.5 text-xs font-mono text-[#8C8378]">
+                          <span className="inline-block mr-1.5 text-xs font-mono text-[var(--wa-ink-muted)]">
                             ({idx + 1})
                           </span>
                         )}
@@ -1480,7 +1476,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                       </div>
                     ))
                   ) : (
-                    <div className="text-sm text-[#1F1B18]">
+                    <div className="text-sm text-[var(--wa-ink)]">
                       {wrongDetail.order.meaningSummary}
                     </div>
                   )}
@@ -1492,49 +1488,49 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                 wrongDetailKnowledge?.coreImage ||
                 wrongDetail.order.word.notes ||
                 (wrongDetailKnowledge?.examples && wrongDetailKnowledge.examples.length > 0)) && (
-                <div className="rounded-xl bg-[#FEF8EC] dark:bg-[#2B2418] border border-[#D97706]/35 p-3 space-y-2 text-xs">
+                <div className="rounded-xl bg-[var(--wa-warning-bg)] border border-[var(--wa-warning-border)] p-3 space-y-2 text-xs">
                   {wrongDetailKnowledge?.coreImage && (
                     <div>
-                      <span className="font-bold text-[#92400E] dark:text-[#FDE68A]">
+                      <span className="font-bold text-[var(--wa-warning)]">
                         コアイメージ：
                       </span>
-                      <span className="text-[#3B2A18] dark:text-[#F4EFE6]">
+                      <span className="text-[var(--wa-ink)]">
                         {wrongDetailKnowledge.coreImage}
                       </span>
                     </div>
                   )}
                   {wrongDetailKnowledge?.mnemonic && (
                     <div>
-                      <span className="font-bold text-[#92400E] dark:text-[#FDE68A]">
+                      <span className="font-bold text-[var(--wa-warning)]">
                         覚え方：
                       </span>
-                      <span className="text-[#3B2A18] dark:text-[#F4EFE6]">
+                      <span className="text-[var(--wa-ink)]">
                         {wrongDetailKnowledge.mnemonic}
                       </span>
                     </div>
                   )}
                   {wrongDetail.order.word.notes && (
                     <div>
-                      <span className="font-bold text-[#92400E] dark:text-[#FDE68A]">
+                      <span className="font-bold text-[var(--wa-warning)]">
                         解説・ポイント：
                       </span>
-                      <span className="text-[#3B2A18] dark:text-[#F4EFE6]">
+                      <span className="text-[var(--wa-ink)]">
                         {wrongDetail.order.word.notes}
                       </span>
                     </div>
                   )}
                   {wrongDetailKnowledge?.examples && wrongDetailKnowledge.examples[0] && (
-                    <div className="pt-1 border-t border-[#D97706]/25 space-y-0.5">
-                      <div className="font-mincho text-sm text-[#1F1B18]">
+                    <div className="pt-1 border-t border-[var(--wa-warning-border)] space-y-0.5">
+                      <div className="font-mincho text-sm text-[var(--wa-ink)]">
                         「{wrongDetailKnowledge.examples[0].excerpt}」
                         {wrongDetailKnowledge.examples[0].source && (
-                          <span className="text-[11px] text-[#8C8378] ml-1.5">
+                          <span className="text-[11px] text-[var(--wa-ink-muted)] ml-1.5">
                             （{wrongDetailKnowledge.examples[0].source}）
                           </span>
                         )}
                       </div>
                       {wrongDetailKnowledge.examples[0].fullTranslation && (
-                        <div className="text-[#5C544B]">
+                        <div className="text-[var(--wa-ink-muted)]">
                           訳：{wrongDetailKnowledge.examples[0].fullTranslation}
                         </div>
                       )}
@@ -1545,11 +1541,11 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
             </div>
 
             {/* Footer Next CTA */}
-            <div className="px-4 py-3 bg-[#EFE8D8] dark:bg-[#2A231D] border-t border-[#D4CBB8] flex justify-end">
+            <div className="px-4 py-3 bg-[var(--wa-surface-alt)] border-t border-[var(--wa-border)] flex justify-end">
               <button
                 type="button"
                 onClick={handleProceedFromWrongDetail}
-                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] font-mincho text-sm sm:text-base font-black flex items-center justify-center gap-2 cursor-pointer shadow-md"
+                className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-xl bg-[var(--wa-season-accent)] hover:bg-[var(--wa-season-accent-hover)] text-[#FDFBF6] font-mincho text-sm sm:text-base font-bold flex items-center justify-center gap-2 cursor-pointer shadow-sm"
               >
                 <span>次の問題へ進む</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1572,8 +1568,8 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
           <div
             className={`px-5 py-1.5 rounded-full border-2 shadow-2xl flex items-center gap-2.5 whitespace-nowrap ${
               feverCutin.tier === 'super'
-                ? 'bg-gradient-to-r from-[#7C1D24] via-[#B45309] to-[#7C1D24] border-[#FEF08A] text-[#FEF9C3]'
-                : 'bg-gradient-to-r from-[#9D174D] via-[#B83B2A] to-[#B45309] border-[#FDE68A] text-[#FFFDF5]'
+                ? 'bg-gradient-to-r from-[#72323A] via-[#9E4B54] to-[#72323A] border-[#E6C78A] text-[#FEF9C3]'
+                : 'bg-gradient-to-r from-[#873E46] via-[#9E4B54] to-[#A67C46] border-[#FDE68A] text-[#FFFDF5]'
             }`}
           >
             <Flame className="w-4 h-4 text-[#FDE047] fill-current shrink-0" />
@@ -1589,36 +1585,36 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
       <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
 
-      {/* Outer Authentic Wooden Sushida Cabinet */}
+      {/* Outer Refined Cream & Enji Sushida Cabinet */}
       <div
-        className={`sushi-wood-frame w-full max-h-full rounded-2xl border-2 sm:border-4 p-1.5 sm:p-2.5 flex flex-col justify-between gap-1.5 shadow-2xl transition-all ${
+        className={`sushi-wood-frame w-full rounded-2xl border-2 p-2 sm:p-3 flex flex-col justify-between gap-2 shadow-xl transition-all ${
           wrongShake
-            ? 'animate-battle-shake border-[#DC2626]'
+            ? 'animate-battle-shake border-[var(--wa-danger)]'
             : isFever
-              ? 'border-[#EAB308] animate-sushi-fever-border'
-              : 'border-[#9C6624]'
+              ? 'border-[#C49A45] animate-sushi-fever-border'
+              : 'border-[var(--wa-border-strong)]'
         }`}
       >
-        {/* 1. Wooden Top Header Bar: Remaining Global Seconds + Earned Yen + Streak Meter + Controls */}
-        <div className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 px-1.5 py-0.5 text-[#2B1B0C] dark:text-[#FEF3C7]">
-          <div className="flex items-center gap-2 sm:gap-3">
+        {/* 1. Cream & Enji Top Header Bar: Remaining Global Seconds + Earned Yen + Streak Meter + Controls */}
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 px-1.5 py-0.5 text-[var(--wa-ink)]">
+          <div className="flex items-center gap-2 sm:gap-2.5">
             <span
-              className={`font-mincho text-sm sm:text-lg font-black tabular-nums ${
-                isCourseUrgent ? 'text-[#B91C1C] animate-pulse' : ''
+              className={`font-mincho text-sm sm:text-lg font-bold tabular-nums ${
+                isCourseUrgent ? 'text-[var(--wa-danger)] animate-pulse' : ''
               }`}
             >
               残り{String(courseRemainingSec).padStart(3, '0')}秒
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-[#FAF2E1] dark:bg-[#2A1F14] border border-[#9C6624] font-mono text-xs font-black text-[#B83B2A] tabular-nums">
+            <span className="px-2 py-0.5 rounded-lg bg-[var(--wa-surface)] border border-[var(--wa-border)] font-mono text-xs font-bold text-[var(--wa-season-accent)] tabular-nums">
               ¥{earnedYen.toLocaleString()} / ¥{course.entryFeeYen.toLocaleString()}
             </span>
             <span
-              className={`hidden sm:inline-block px-2 py-0.5 rounded-md border font-mono text-[11px] font-black tabular-nums ${
+              className={`hidden sm:inline-block px-2 py-0.5 rounded-lg border font-mono text-[11px] font-bold tabular-nums ${
                 netProfitYen > 0
-                  ? 'bg-[#ECFDF5] border-[#2F5D46] text-[#2F5D46]'
+                  ? 'bg-[var(--wa-success-bg)] border-[var(--wa-success-border)] text-[var(--wa-success)]'
                   : netProfitYen === 0
-                    ? 'bg-[#F0F4F8] border-[#1E3F5A] text-[#1E3F5A]'
-                    : 'bg-[#FFFDF7] border-[#9C6624] text-[#8C2A1C]'
+                    ? 'bg-[var(--wa-info-bg)] border-[var(--wa-info-border)] text-[var(--wa-info)]'
+                    : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-season-accent)]'
               }`}
             >
               {netProfitYen > 0
@@ -1631,8 +1627,8 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
           {/* 連打メーター（5連ごとに秒数ボーナス！） */}
           <div className="hidden md:flex items-center gap-2">
-            <span className="font-mincho text-xs font-black">連打メーター</span>
-            <div className="flex items-center gap-1 bg-[#7C4E19]/25 px-2 py-1 rounded-full border border-[#8D5A20]/50">
+            <span className="font-mincho text-xs font-bold text-[var(--wa-ink-muted)]">連打メーター</span>
+            <div className="flex items-center gap-1 bg-[var(--wa-surface-alt)] px-2 py-1 rounded-lg border border-[var(--wa-border)]">
               {comboGaugeSlots.map(slot => {
                 const active = combo >= slot;
                 return (
@@ -1641,16 +1637,16 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                     className={`w-4 h-2 rounded-full transition-all ${
                       active
                         ? isFever
-                          ? 'bg-[#DC2626] ring-1 ring-[#FDE68A]'
-                          : 'bg-[#B83B2A]'
-                        : 'bg-[#FAF2E1]/60'
+                          ? 'bg-[#C49A45] ring-1 ring-[#FDE68A]'
+                          : 'bg-[var(--wa-season-accent)]'
+                        : 'bg-[var(--wa-border)]'
                     }`}
                   />
                 );
               })}
             </div>
             {combo >= 2 && (
-              <span className="text-xs font-mono font-black text-[#B83B2A] flex items-center gap-0.5">
+              <span className="text-xs font-mono font-bold text-[var(--wa-season-accent)] flex items-center gap-0.5">
                 <Flame className="w-3.5 h-3.5 fill-current" />
                 {combo}
               </span>
@@ -1658,14 +1654,14 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
           </div>
 
           {/* Utility Controls */}
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setBgmEnabled(b => !b)}
-              className={`h-7 px-2 rounded-md border text-[11px] font-bold flex items-center gap-1 cursor-pointer ${
+              className={`h-8 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
                 bgmEnabled && !muted
-                  ? 'bg-[#FFF8E6] border-[#9C6624] text-[#92400E]'
-                  : 'bg-[#EAD9BC] border-[#A67438] text-[#7A6248]'
+                  ? 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] border-[var(--wa-season-accent)]/45 text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE]'
+                  : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink-muted)]'
               }`}
             >
               <Music className="w-3 h-3" />
@@ -1675,10 +1671,10 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
               type="button"
               onClick={() => setMuted(m => !m)}
               aria-label={muted ? '音声をオンにする' : '音声をオフにする'}
-              className="w-7 h-7 rounded-md border border-[#9C6624] bg-[#FAF2E1] text-[#2B1B0C] flex items-center justify-center cursor-pointer"
+              className="w-8 h-8 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-surface)] hover:border-[var(--wa-season-accent)] text-[var(--wa-ink)] flex items-center justify-center cursor-pointer transition-colors"
             >
               {muted ? (
-                <VolumeX className="w-3.5 h-3.5 text-[#B83B2A]" />
+                <VolumeX className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
               ) : (
                 <Volume2 className="w-3.5 h-3.5" />
               )}
@@ -1686,7 +1682,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
             <button
               type="button"
               onClick={handlePauseToggle}
-              className="h-7 px-2 rounded-md border border-[#9C6624] bg-[#FAF2E1] text-[#2B1B0C] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+              className="h-8 px-2.5 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-surface)] hover:border-[var(--wa-season-accent)] text-[var(--wa-ink)] text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
             >
               {phase === 'PAUSED' ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
               <span>{phase === 'PAUSED' ? '再開' : '休憩'}</span>
@@ -1981,14 +1977,14 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
 
         {/* 3. Centered Large Input Display Box (Zero native iPad keyboard, direct Romaji-to-Kana!) */}
         <div
-          className={`shrink-0 mx-auto w-full max-w-2xl rounded-xl border-2 px-3 py-1 bg-[#FFFDF8] dark:bg-[#241C14] shadow-inner flex items-center justify-between gap-2 transition-all ${
+          className={`shrink-0 mx-auto w-full max-w-2xl rounded-xl border-2 px-3 py-1.5 bg-[var(--wa-surface)] shadow-inner flex items-center justify-between gap-2 transition-all ${
             correctFlash
-              ? 'border-[#2F5D46] animate-sushi-correct-box'
+              ? 'border-[var(--wa-success)] animate-sushi-correct-box'
               : wrongShake
-                ? 'border-[#DC2626] bg-[#FEF2F2] animate-battle-shake'
+                ? 'border-[var(--wa-danger)] bg-[var(--wa-danger-bg)] animate-battle-shake'
                 : matchedPrefixLen > 0
-                  ? 'border-[#2F5D46]'
-                  : 'border-[#9C6624]'
+                  ? 'border-[var(--wa-success)]'
+                  : 'border-[var(--wa-border-strong)]'
           }`}
         >
           {/* Left: Match Dots */}
@@ -1998,7 +1994,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                 <span
                   key={i}
                   className={`w-2 h-2 rounded-full transition-all ${
-                    i < matchedPrefixLen ? 'bg-[#2F5D46] scale-125' : 'bg-[#D4CBB8]'
+                    i < matchedPrefixLen ? 'bg-[var(--wa-success)] scale-125' : 'bg-[var(--wa-border)]'
                   }`}
                 />
               ))}
@@ -2007,22 +2003,22 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
           {/* Center: Extra Large Typed Characters */}
           <div className="flex-1 min-h-[36px] sm:min-h-[42px] flex items-center justify-center text-center overflow-hidden">
             {!confirmedKana && !pendingRomaji ? (
-              <span className="text-xs sm:text-sm text-[#8C8378] font-medium">
+              <span className="text-xs sm:text-sm text-[var(--wa-ink-muted)] font-medium">
                 ローマ字で古文単語を入力（1文字ずつ消去できます）
               </span>
             ) : (
               <div className="inline-flex items-baseline justify-center gap-0.5">
-                <span className="font-mincho text-2xl sm:text-4xl font-black tracking-[0.12em] text-[#1F1B18] leading-none">
+                <span className="font-mincho text-2xl sm:text-4xl font-bold tracking-[0.12em] text-[var(--wa-ink)] leading-none">
                   {confirmedKana}
                 </span>
                 {pendingRomaji && (
-                  <span className="font-mono text-xl sm:text-2xl font-bold text-[#B46914] opacity-90 leading-none">
+                  <span className="font-mono text-xl sm:text-2xl font-bold text-[var(--wa-season-accent)] opacity-90 leading-none">
                     {pendingRomaji}
                   </span>
                 )}
                 <span
                   aria-hidden="true"
-                  className="inline-block w-0.5 h-6 sm:h-8 bg-[#B83B2A] ml-1 animate-pulse align-middle"
+                  className="inline-block w-0.5 h-6 sm:h-8 bg-[var(--wa-season-accent)] ml-1 animate-pulse align-middle"
                 />
               </div>
             )}
@@ -2032,7 +2028,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
           <div className="shrink-0">
             {currentOrder &&
               (showHintBox ? (
-                <span className="px-2 py-0.5 rounded-md bg-[#FEF8EC] border border-[#B46914]/45 text-[11px] font-bold text-[#92400E]">
+                <span className="px-2 py-0.5 rounded-md bg-[var(--wa-warning-bg)] border border-[var(--wa-warning-border)] text-[11px] font-bold text-[var(--wa-warning)]">
                   {hintText}
                 </span>
               ) : (
@@ -2040,7 +2036,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                   <button
                     type="button"
                     onClick={() => setManualHintRevealed(true)}
-                    className="px-2 py-0.5 rounded-md bg-[#FAF2E1] border border-[#C6A463] text-[11px] font-bold text-[#92400E] hover:bg-[#FEF3C7] flex items-center gap-1 cursor-pointer"
+                    className="px-2.5 py-1 rounded-md bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] hover:border-[var(--wa-season-accent)] text-[11px] font-bold text-[var(--wa-warning)] flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <Lightbulb className="w-3 h-3" />
                     <span>ヒント</span>
