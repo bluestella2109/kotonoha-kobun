@@ -41,9 +41,9 @@ const BOSS_STAGES: BossStage[] = [
   {
     id: 1,
     name: '初陣の門下生',
-    title: '壱の陣・道場入門戦',
-    seal: '壱',
-    quote: '基本の古語、まずはお手並み拝見！',
+    title: 'ステージ1・基本の古語',
+    seal: '一',
+    quote: '基本の古語から、まずは力試し！',
     bossHp: 100,
     playerHp: 100,
     turnSeconds: 15,
@@ -53,9 +53,9 @@ const BOSS_STAGES: BossStage[] = [
   {
     id: 2,
     name: '雅の歌仙',
-    title: '弐の陣・和歌連撃戦',
-    seal: '弐',
-    quote: '連勝を重ねねば、わが一撃を防げまい。',
+    title: 'ステージ2・連続正解',
+    seal: '二',
+    quote: '連勝を重ねると大きなダメージになります。',
     bossHp: 140,
     playerHp: 100,
     turnSeconds: 13,
@@ -65,9 +65,9 @@ const BOSS_STAGES: BossStage[] = [
   {
     id: 3,
     name: '紫式部',
-    title: '参の陣・源氏の奥義',
+    title: 'ステージ3・源氏物語',
     seal: '紫',
-    quote: '「あはれ」の機微、読み解くことができますか。',
+    quote: '「あはれ」の意味、正しく読み解けますか。',
     bossHp: 180,
     playerHp: 100,
     turnSeconds: 12,
@@ -77,9 +77,9 @@ const BOSS_STAGES: BossStage[] = [
   {
     id: 4,
     name: '清少納言',
-    title: '肆の陣・枕の疾風',
+    title: 'ステージ4・枕草子',
     seal: '清',
-    quote: 'いみじうをかしき言葉、瞬時に見極めてみせよ！',
+    quote: 'いみじうをかしき言葉、素早く答えてみよう！',
     bossHp: 220,
     playerHp: 100,
     turnSeconds: 10,
@@ -89,9 +89,9 @@ const BOSS_STAGES: BossStage[] = [
   {
     id: 5,
     name: '古語大師範',
-    title: '終の陣・師範代昇格戦',
+    title: '最終ステージ・総仕上げ',
     seal: '極',
-    quote: 'これぞ道場最高峰。全問会心で打ち破れ！',
+    quote: 'ここまでの実力をすべて出し切ろう！',
     bossHp: 280,
     playerHp: 100,
     turnSeconds: 9,
@@ -311,7 +311,7 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
       }
       if (nextCombo === 3 || nextCombo === 5) {
         triggerWaCutin({
-          sealText: nextCombo >= 5 ? '奥義' : '一閃',
+          sealText: nextCombo >= 5 ? '連続' : '連勝',
           title: `会心の一撃！（${nextCombo}連撃）`,
           subtitle: `倍率 ${multiplier}倍 で ${damage} ダメージ`,
           tone: nextCombo >= 5 ? 'gold' : 'crimson',
@@ -388,7 +388,7 @@ export const BossBattleMode: React.FC<BossBattleModeProps> = ({
             <Swords className="w-4 h-4" />
             <span>連勝で強敵を討つ</span>
           </div>
-          <h2 className="font-mincho text-2xl font-bold">道場バトル — 対戦相手を選ぶ</h2>
+          <h2 className="font-mincho text-2xl font-bold">ボス戦クイズ（対戦相手を選ぶ）</h2>
           <p className="text-xs text-[#5C544B]">
             連続正解で会心倍率（最大2.0倍）が発動します。制限時間内に討ち取れ！
           </p>

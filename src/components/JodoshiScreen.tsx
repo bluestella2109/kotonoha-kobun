@@ -979,7 +979,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
         setStamp({
           id: Date.now(),
           sealText: '免許',
-          label: '助動詞道場 修了！',
+          label: '助動詞練習 修了！',
           subLabel: `${correctCount}/${activeDeckLength} 問正解`,
           tone: 'gold',
         });
@@ -1463,7 +1463,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
             <SiteLogo className="w-6 h-6 shrink-0" />
             <div className="min-w-0">
               <h1 className="font-mincho text-sm sm:text-lg font-bold text-[#1F1B18] truncate">
-                古文助動詞 活用表＆専用道場
+                古文助動詞 活用表・練習
               </h1>
             </div>
           </div>
@@ -1507,13 +1507,13 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                   onStartJodoshiTimer(list, lbl);
                 }}
                 className="rpg-btn-primary min-h-[38px] px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                title="選択中または現在の範囲でタイマー稽古を開始"
+                title="選択中または現在の範囲でタイマー練習を開始"
               >
                 <Clock className="w-3.5 h-3.5" />
                 <span>
                   {selectedEntries.length > 0
                     ? `選択${selectedEntries.length}語でタイマー`
-                    : 'タイマー稽古へ'}
+                    : 'タイマー練習へ'}
                 </span>
               </button>
             )}
@@ -1551,7 +1551,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
               className="rpg-btn-wood min-h-[38px] px-2.5 py-1 rounded-lg text-xs font-medium text-[#1E3F5A] flex items-center gap-1 cursor-pointer"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">秘録図鑑</span>
+              <span className="hidden sm:inline">単語帳</span>
             </button>
           </div>
         </div>
@@ -1584,7 +1584,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
               }`}
             >
               <Target className="w-3.5 h-3.5" />
-              <span>助動詞 練習道場</span>
+              <span>助動詞 練習モード</span>
             </button>
           </div>
 
@@ -1705,7 +1705,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                     className="px-3 py-1 rounded-lg bg-[#1E3F5A] text-[#FCF9F2] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                   >
                     <Target className="w-3 h-3" />
-                    <span>選択語で道場</span>
+                    <span>選択語で練習</span>
                   </button>
                 </div>
               </div>
@@ -1811,14 +1811,14 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
             {dojoStage === 'select' && (
               <div className="space-y-4 animate-wa-rise max-w-4xl mx-auto w-full">
                 <div className="rpg-frame rounded-2xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
-                  <RpgCrestDivider label="助動詞 修練場" />
+                  <RpgCrestDivider label="助動詞 練習モード" />
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C6A463]/35 pb-3">
                     <div>
                       <h2 className="font-mincho text-lg sm:text-xl font-bold text-[#1F1B18] dark:text-[#F4EFE6]">
-                        助動詞 練習道場を選択
+                        助動詞 練習メニューを選択
                       </h2>
                       <p className="text-xs text-[#564E45] dark:text-[#C6BCAD] mt-0.5">
-                        道場を選ぶと「範囲・出題設定」画面へ進み、開始すると全画面で集中演習できます。
+                        モードを選ぶと「範囲・出題設定」画面へ進み、開始すると全画面で集中練習できます。
                       </p>
                     </div>
                   </div>
@@ -1952,7 +1952,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                       className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>道場選択へ</span>
+                      <span>メニュー選択へ</span>
                     </button>
                     <div>
                       <div className="text-[10px] font-bold text-[#8C2A1C]">出題範囲と設定</div>
@@ -2165,7 +2165,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                       className="min-h-[42px] px-4 py-2 rounded-xl border border-[#B83B2A]/45 bg-[#FDF2F0] hover:bg-[#FCE6E2] text-[#8C2A1C] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Clock className="w-4 h-4" />
-                      <span>この対象をタイマーで稽古</span>
+                      <span>この対象をタイマーで練習</span>
                     </button>
                   ) : (
                     <div />
@@ -2178,7 +2178,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                     className="min-h-[48px] px-6 py-2.5 rounded-xl bg-[#B83B2A] hover:bg-[#9E3021] disabled:opacity-45 text-[#FCF9F2] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer shadow-sm"
                   >
                     <Play className="w-4 h-4 fill-current" />
-                    <span>全画面で道場を開始</span>
+                    <span>全画面で練習を開始</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -2242,7 +2242,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                           <span className="font-mono font-semibold tabular-nums">
                             札 {(flashIndex % activeFlashPool.length) + 1} / {activeFlashPool.length}
                           </span>
-                          <span>タップして意味・縦書き活用表・覚え方を確認 ↻</span>
+                          <span>タップして意味・縦書き活用表・覚え方を確認</span>
                         </div>
 
                         <div
@@ -2276,7 +2276,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                               </div>
 
                               <div className="text-xs text-[#8C8378] font-mincho">
-                                タップして裏面を表示 ↻
+                                タップして裏面を表示
                               </div>
                             </div>
 
@@ -2365,7 +2365,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                       </div>
 
                       <div>
-                        <h2 className="font-mincho text-2xl font-bold text-[#1F1B18]">助動詞道場 完了</h2>
+                        <h2 className="font-mincho text-2xl font-bold text-[#1F1B18]">助動詞練習 完了</h2>
                         <p className="text-xs text-[#5C544B] mt-1">
                           正答率 {Math.round((correctCount / Math.max(1, activeDeckLength)) * 100)}% ・ 最高 {bestCombo} 連勝
                         </p>

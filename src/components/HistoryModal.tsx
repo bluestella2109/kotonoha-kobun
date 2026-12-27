@@ -158,7 +158,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
-                  稽古の記録・朱印帳
+                  学習履歴
                 </h2>
                 {profile.nickname && (
                   <span className="text-xs text-[#5C544B]">｜ {profile.nickname}</span>
@@ -253,7 +253,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
                   {masteredCount}語
                 </div>
                 <div className="text-[10px] text-[#6B635B] mt-0.5">
-                  連勝 {gameStats.bestKarutaCombo} ｜ 疾風 {gameStats.bestTimeAttackScore}点
+                  連勝 {gameStats.bestKarutaCombo} ｜ 60秒 {gameStats.bestTimeAttackScore}点
                 </div>
               </div>
             </div>
@@ -280,7 +280,7 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({
             <div className="flex items-center justify-between text-xs">
               <span className="font-mincho font-bold text-[#1F1B18] flex items-center gap-1.5">
                 <Award className="w-4 h-4 text-[#B83B2A]" />
-                <span>稽古の朱印スタンプ帳</span>
+                <span>学習スタンプ帳</span>
               </span>
               <span className="font-mono text-[#5C544B] font-semibold">
                 {unlockedStampsCount} / {stamps.length} 獲得

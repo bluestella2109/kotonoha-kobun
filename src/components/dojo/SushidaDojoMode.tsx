@@ -1159,7 +1159,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                 onClick={onBackToDojo}
                 className="px-3 py-1 rounded-lg bg-[#FAF2E1] border border-[#8D5A20] text-[#3B2611] hover:bg-white cursor-pointer"
               >
-                道場選択へ戻る
+                ゲーム一覧へ戻る
               </button>
             </div>
           </div>
@@ -1357,7 +1357,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
               onClick={onBackToDojo}
               className="min-h-[42px] px-4 py-2 rounded-xl bg-[#FAF2E1] hover:bg-white border-2 border-[#8D5A20] text-[#5C544B] font-mincho text-sm font-bold cursor-pointer shadow-sm"
             >
-              道場に戻る
+              ゲーム一覧に戻る
             </button>
           </div>
         </div>

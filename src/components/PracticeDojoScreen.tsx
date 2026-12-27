@@ -697,7 +697,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
         triggerWaCutin({
           sealText: nextCombo >= 10 ? '無双' : '連閃',
           title: `${nextCombo}連続正解！`,
-          subtitle: 'かるた道場・集中冴えわたる',
+          subtitle: '四択かるた・集中力アップ',
           tone: nextCombo >= 10 ? 'gold' : 'crimson',
         });
       }
@@ -1025,7 +1025,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
         setRushRemainingSec(sec => Math.min(60, sec + timeBonus));
         fireConfetti(false);
         triggerWaCutin({
-          sealText: nextCombo >= 10 ? '疾風' : '連撃',
+          sealText: nextCombo >= 10 ? '連続' : '連勝',
           title: `${nextCombo}連勝・制限時間 +2秒！`,
           subtitle: '怒涛の勢いで言葉を射抜く',
           tone: nextCombo >= 10 ? 'gold' : 'crimson',
@@ -1206,7 +1206,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
       return '古文神経衰弱を始めるには、異なる意味を持つ単語が2語以上必要です。';
     }
     if (mode === 'flashcard' && flashDeck.length === 0) {
-      return 'めくり稽古を行う単語がありません。ホーム画面で範囲を確認してください。';
+      return 'めくり暗記を行う単語がありません。ホーム画面で範囲を確認してください。';
     }
     return null;
   }, [
@@ -1229,14 +1229,14 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
   }> = [
     { id: 'sushida', label: '古文寿司打', shortLabel: '寿司打', icon: Utensils, activeBg: 'bg-[#B83B2A]' },
     { id: 'quiz', label: 'かるた四択', shortLabel: 'かるた', icon: Sparkles, activeBg: 'bg-[#B83B2A]' },
-    { id: 'typing', label: '記述道場', shortLabel: '記述', icon: Keyboard, activeBg: 'bg-[#1E3F5A]' },
-    { id: 'boss_battle', label: '道場バトル', shortLabel: '決戦', icon: Swords, activeBg: 'bg-[#B83B2A]' },
+    { id: 'typing', label: 'タイピング入力', shortLabel: '入力', icon: Keyboard, activeBg: 'bg-[#1E3F5A]' },
+    { id: 'boss_battle', label: 'ボス戦クイズ', shortLabel: 'ボス戦', icon: Swords, activeBg: 'bg-[#B83B2A]' },
     { id: 'context_quiz', label: '文脈クイズ', shortLabel: '文脈', icon: ScrollText, activeBg: 'bg-[#6B3FA0]' },
     { id: 'bold_quiz', label: '太字限定かるた', shortLabel: '太字', icon: Highlighter, activeBg: 'bg-[#8C2A1C]' },
     { id: 'reverse_quiz', label: '逆引き古語', shortLabel: '逆引き', icon: ArrowRightLeft, activeBg: 'bg-[#4C327A]' },
     { id: 'polysemy_quiz', label: '多義語全当て', shortLabel: '多義語', icon: ListChecks, activeBg: 'bg-[#0F766E]' },
-    { id: 'timeattack', label: '60秒疾風', shortLabel: '60秒', icon: Zap, activeBg: 'bg-[#B46914]' },
-    { id: 'memory', label: '神経衰弱', shortLabel: '札合', icon: Grid2x2, activeBg: 'bg-[#2F5D46]' },
+    { id: 'timeattack', label: '60秒チャレンジ', shortLabel: '60秒', icon: Zap, activeBg: 'bg-[#B46914]' },
+    { id: 'memory', label: '神経衰弱', shortLabel: '神経衰弱', icon: Grid2x2, activeBg: 'bg-[#2F5D46]' },
     { id: 'flashcard', label: 'めくり札', shortLabel: 'めくり', icon: Layers, activeBg: 'bg-[#1E3F5A]' },
   ];
 
@@ -1261,8 +1261,8 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               onClick={() => switchMode('select')}
               className="rpg-btn-wood min-h-[40px] px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#8C2A1C] cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center"
             >
-              <span className="sm:hidden">道場</span>
-              <span className="hidden sm:inline">道場選択</span>
+              <span className="sm:hidden">一覧</span>
+              <span className="hidden sm:inline">ゲーム一覧</span>
             </button>
           )}
         </div>
@@ -1270,7 +1270,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
         {/* Mode Switcher or Hub Title */}
         {mode === 'select' ? (
           <div className="flex items-center gap-2 font-mincho font-bold text-sm sm:text-base text-[#1F1B18]">
-            <span>武芸ゲーム道場</span>
+            <span>クイズ・ゲーム</span>
             {isCustomFocus && (
               <span className="px-2 py-0.5 rounded bg-[#B83B2A] text-[#FCF9F2] text-[10px] font-sans font-bold">
                 今日の復習10語
@@ -1362,16 +1362,16 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
           <div className="w-full max-w-4xl space-y-5 sm:space-y-6 animate-wa-rise my-auto py-2">
             <div className="text-center space-y-2 px-2">
               <RpgCrestDivider
-                label={isCustomFocus ? 'FOCUS QUEST · 今日の復習10語' : 'DOJO QUESTS · 十一の武芸修練'}
+                label={isCustomFocus ? '今日の復習10語' : 'クイズ・ゲーム一覧'}
                 className="max-w-md mx-auto"
               />
               <h1 className="font-mincho text-2xl sm:text-3xl font-bold text-[#1F1B18]">
-                どの道場で稽古しますか？
+                どのモードで練習しますか？
               </h1>
               <p className="text-xs sm:text-sm text-[#5C544B]">
                 {isCustomFocus
-                  ? `忘却曲線で選ばれた優先復習 ${words.length} 語を対象に稽古します。`
-                  : `現在の選択範囲（No.${settings.rangeStart}〜${settings.rangeEnd}・${words.length}語）をもとに挑戦するクエストを選べます。`}
+                  ? `忘却曲線で選ばれた優先復習 ${words.length} 語を対象に練習します。`
+                  : `現在の選択範囲（No.${settings.rangeStart}〜${settings.rangeEnd}・${words.length}語）をもとに挑戦するゲームを選べます。`}
               </p>
             </div>
 
@@ -1417,8 +1417,8 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 {
                   id: 'quiz' as DojoMode,
                   title: 'かるた',
-                  subtitle: 'CORE QUEST · 四択10問勝負',
-                  desc: '古語に合う現代語訳を4択から選ぶ王道稽古。連勝コンボに対応しています。',
+                  subtitle: '四択10問チャレンジ',
+                  desc: '古語に合う現代語訳を4択から選ぶ基本クイズ。連勝コンボに対応しています。',
                   recordLabel: `最高連勝：${bestKarutaComboRecord}連勝`,
                   icon: Sparkles,
                   iconBg: 'bg-[#B83B2A] text-[#FCF9F2]',
@@ -1428,20 +1428,20 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                 },
                 {
                   id: 'timeattack' as DojoMode,
-                  title: '60秒疾風',
-                  subtitle: 'SPEED QUEST · タイムアタック',
+                  title: '60秒チャレンジ',
+                  subtitle: 'タイムアタック',
                   desc: '60秒間で何語答えられるか挑戦！連勝でスコア倍率が上がり、5連勝ごとに+2秒延長されます。',
                   recordLabel: `歴代最高：${bestTimeAttackRecord}点`,
                   icon: Zap,
                   iconBg: 'bg-[#B46914] text-[#FCF9F2]',
-                  actionText: '60秒疾風へ',
+                  actionText: '60秒チャレンジへ',
                   actionColor: 'text-[#B46914]',
                   disabled: validAllForRush.length < 4,
                 },
                 {
                   id: 'memory' as DojoMode,
                   title: '神経衰弱',
-                  subtitle: 'MEMORY QUEST · 古語と意味の札合',
+                  subtitle: '古語と意味のペア合わせ',
                   desc: '裏返った12枚の札から「古文単語」と「現代語訳」のペアを揃える記憶パズルです。',
                   recordLabel:
                     bestMemoryRecord !== null ? `最速記録：${bestMemoryRecord}秒` : '最速記録：未挑戦',
@@ -1584,15 +1584,15 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
             {/* 3 Interactive Modes: Typing Dojo, Boss Battle, Context Quiz */}
             <div className="space-y-2.5 pt-1">
-              <RpgCrestDivider label="決戦・実戦道場" />
+              <RpgCrestDivider label="応用・実践モード" />
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {[
                   {
                     id: 'boss_battle' as DojoMode,
-                    title: '道場バトル（ボス戦）',
-                    badge: 'BOSS · 5人の強敵',
-                    desc: '連勝で会心ダメージを与え、紫式部や清少納言ら強敵5人を討ち取る白熱バトルです。',
+                    title: 'ボス戦クイズ',
+                    badge: '5人の相手',
+                    desc: '連勝で大きなダメージを与え、紫式部や清少納言など5人の相手に挑戦するクイズです。',
                     icon: Swords,
                     iconBg: 'bg-[#B83B2A] text-[#FCF9F2]',
                     actionColor: 'text-[#B83B2A]',
@@ -1600,8 +1600,8 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   },
                   {
                     id: 'typing' as DojoMode,
-                    title: '記述・タイピング道場',
-                    badge: 'TYPING · 自力入力',
+                    title: '記述・タイピング練習',
+                    badge: '自力入力',
                     desc: '意味や古文単語をキーボードで直接入力して判定！ヒント機能や語呂メモ付きで確実に定着します。',
                     icon: Keyboard,
                     iconBg: 'bg-[#1E3F5A] text-[#FCF9F2]',
@@ -1708,7 +1708,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
               <div>
                 <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
-                  かるた道場 稽古完了
+                  四択かるた 完了
                 </h2>
                 <p className="text-xs text-[#5C544B] mt-1">
                   正答率 {Math.round((correctCount / Math.max(1, quizDeck.length)) * 100)}%
@@ -2109,7 +2109,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   現代語から古文単語
                 </div>
                 <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
-                  逆引きクイズ 稽古完了
+                  逆引きクイズ 完了
                 </h2>
                 <p className="text-xs text-[#5C544B] mt-1">
                   正答率 {Math.round((reverseCorrectCount / Math.max(1, reverseDeck.length)) * 100)}%
@@ -2367,7 +2367,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                   多義語 全意味当て切り
                 </div>
                 <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18]">
-                  多義語道場 稽古完了
+                  多義語クイズ 完了
                 </h2>
                 <p className="text-xs text-[#5C544B] mt-1">
                   完全制覇率 {Math.round((polyCorrectCount / Math.max(1, polyDeck.length)) * 100)}%
@@ -2593,7 +2593,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               </div>
 
               <div className="space-y-2">
-                <h2 className="font-mincho text-2xl font-bold text-[#1F1B18]">60秒 疾風タイムアタック</h2>
+                <h2 className="font-mincho text-2xl font-bold text-[#1F1B18]">60秒チャレンジ</h2>
                 <p className="text-xs sm:text-sm text-[#5C544B] leading-relaxed">
                   60秒間に何語答えられるか挑戦！連続正解で倍率が上がり、5連勝ごとに <strong className="text-[#B83B2A]">+2.0秒</strong> 延長されます。
                 </p>
@@ -2814,7 +2814,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     最速クリア更新！
                   </div>
                 )}
-                <h2 className="font-mincho text-2xl font-bold text-[#1F1B18]">札合わせ 制覇！</h2>
+                <h2 className="font-mincho text-2xl font-bold text-[#1F1B18]">神経衰弱 クリア！</h2>
                 <p className="text-xs text-[#5C544B] mt-1">すべての古文単語と意味を揃えました。</p>
               </div>
 
@@ -2961,7 +2961,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
             </div>
 
             <div>
-              <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">めくり稽古 完了</h2>
+              <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">めくり暗記 完了</h2>
               <p className="text-xs text-[#5C544B] mt-1">
                 {flashDeck.length} 枚の札を確認しました。
               </p>

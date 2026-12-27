@@ -89,7 +89,7 @@ export const NicknameModal: React.FC<NicknameModalProps> = ({
         <div className="p-6 space-y-5">
           <div className="space-y-2">
             <label className="text-xs font-semibold text-[#57534E] flex items-center justify-between">
-              <span>お名前（雅号）</span>
+              <span>お名前</span>
               <span className="font-mono tabular-nums">{nicknameInput.length}/20文字</span>
             </label>
             <div className="relative flex items-center">

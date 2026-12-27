@@ -197,10 +197,13 @@ export default function App() {
   const [seriousTestInitialSubject, setSeriousTestInitialSubject] = useState<'words' | 'jodoshi'>('words');
   const [dojoMode, setDojoMode] = useState<DojoMode>('select');
   const prevViewRef = useRef<string>(view);
+  const [pageVeilKey, setPageVeilKey] = useState(0);
 
   useEffect(() => {
     if (prevViewRef.current !== view) {
       prevViewRef.current = view;
+      setPageVeilKey(k => k + 1);
+      window.scrollTo({ top: 0, behavior: 'auto' });
       if (settings.soundEnabled && settings.soundVolume > 0.01) {
         playPageSlideSound(settings.soundVolume);
       }
@@ -1821,6 +1824,13 @@ export default function App() {
         hasBottomNav={showMobileNav}
       />
 
+      {pageVeilKey > 0 && (
+        <div
+          key={pageVeilKey}
+          className="wa-page-transition-veil"
+          aria-hidden="true"
+        />
+      )}
       <div key={view} className="animate-wa-page-slide min-h-screen flex flex-col flex-1">
         {view === 'home' && (
         <HomeScreen
@@ -1947,6 +1957,12 @@ export default function App() {
           onStartDojoWithWords={handleStartDojoWithWords}
           onStartTodayReview10={() => handleStartTodayReview10('timer')}
           onOpenJodoshi={() => setView('jodoshi')}
+          onOpenConsole={() => setView('console')}
+          onOpenDojo={() => handleStartDojo('select')}
+          onOpenHyakunin={() => setView('hyakunin')}
+          onOpenKanbun={() => setView('kanbun')}
+          onOpenAnalytics={() => setView('analytics')}
+          onOpenSettings={() => handleOpenSettings('display')}
           isSyncingSheet={isSyncingSheet}
           hasCustomSheetUrl={Boolean(sheetUrl || isValidGasWebAppUrl(gasUrl))}
           onSyncSheet={() => handleSyncSheet(true)}

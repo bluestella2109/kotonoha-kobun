@@ -59,7 +59,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
                 学習記録と分析
               </div>
               <h1 className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] dark:text-[#F4EFE6] truncate">
-                学習分析・7日格子暦
+                学習記録・グラフ
               </h1>
             </div>
           </div>
@@ -74,7 +74,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
               className="min-h-[44px] px-3 py-1.5 rounded-lg rpg-btn-wood text-xs font-semibold text-[#8C2A1C] dark:text-[#E5B85C] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Award className="w-4 h-4 text-[#B32E3C]" />
-              <span className="hidden sm:inline">朱印帳・履歴</span>
+              <span className="hidden sm:inline">学習履歴</span>
             </button>
             <button
               type="button"
@@ -90,7 +90,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
               className="min-h-[44px] px-3 py-1.5 rounded-lg rpg-btn-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Clock className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">稽古台へ</span>
+              <span className="hidden sm:inline">タイマーへ</span>
             </button>
           </div>
         </div>

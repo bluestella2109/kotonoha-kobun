@@ -829,7 +829,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   <label className="flex items-center justify-between gap-4 cursor-pointer min-h-[44px]">
                     <div>
                       <h3 className="font-semibold text-[#1F1B18] text-sm">合図音・効果音を有効にする</h3>
-                      <p className="text-xs text-[#5C544B] mt-0.5">タイマー終了時の合図音およびゲーム道場の正解・不正解効果音を鳴らします</p>
+                      <p className="text-xs text-[#5C544B] mt-0.5">タイマー終了時の合図音およびクイズ・ゲームの正解・不正解効果音を鳴らします</p>
                     </div>
                     <input
                       type="checkbox"

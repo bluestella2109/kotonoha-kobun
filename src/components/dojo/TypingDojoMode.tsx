@@ -188,7 +188,7 @@ export const TypingDojoMode: React.FC<TypingDojoModeProps> = ({
         setStamp({
           id: Date.now(),
           sealText: '見事',
-          label: '記述道場 修了！',
+          label: 'タイピング練習 修了！',
           subLabel: `${correctCount}/${deck.length} 問正解`,
           tone: 'gold',
         });
@@ -226,7 +226,7 @@ export const TypingDojoMode: React.FC<TypingDojoModeProps> = ({
           <Trophy className="w-8 h-8" />
         </div>
         <div>
-          <h2 className="font-mincho text-2xl font-bold">記述・タイピング道場 完了</h2>
+          <h2 className="font-mincho text-2xl font-bold">記述・タイピング練習 完了</h2>
           <p className="text-xs text-[#5C544B] mt-1">
             正答率 {rate}% ・ 最高 {bestCombo} 連続記述
           </p>

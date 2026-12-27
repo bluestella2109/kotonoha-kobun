@@ -365,7 +365,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
             />
             <div className="min-w-0">
               <h1 className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] truncate">
-                タイマー稽古台
+                単語タイマー
               </h1>
             </div>
           </div>
@@ -393,7 +393,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
               className="rpg-btn-wood min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <BookOpen className="w-4 h-4 text-[#1E3F5A]" />
-              <span className="hidden sm:inline">秘録図鑑</span>
+              <span className="hidden sm:inline">単語帳</span>
             </button>
 
             {onOpenJodoshi && (
@@ -401,7 +401,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                 type="button"
                 onClick={onOpenJodoshi}
                 className="rpg-btn-wood min-h-[40px] px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#7A3540] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-                title="助動詞・縦書き活用表＆専用道場を開く"
+                title="助動詞の活用表・練習画面を開く"
               >
                 <ScrollText className="w-4 h-4 text-[#9E5B63]" />
                 <span className="hidden sm:inline">助動詞</span>
@@ -435,7 +435,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   古文単語 韻律時計
                 </h2>
                 <p className="text-xs sm:text-sm text-[#5C544B] mt-1 leading-relaxed">
-                  持ち時間と表示形式を整えてタイマー稽古、または4種の道場へ。
+                  時間と表示方法を選んでタイマー練習やクイズを始められます。
                 </p>
               </div>
               <div
@@ -567,7 +567,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#1F1B18] truncate">かるた四択道場</div>
+                    <div className="text-xs font-bold text-[#1F1B18] truncate">かるた四択クイズ</div>
                     <div className="text-[10px] text-[#8C2A1C] truncate">連勝を狙って10問勝負</div>
                   </div>
                 </button>
@@ -582,7 +582,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     <Zap className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#1F1B18] truncate">60秒疾風アタック</div>
+                    <div className="text-xs font-bold text-[#1F1B18] truncate">60秒チャレンジ</div>
                     <div className="text-[10px] text-[#92400E] truncate">連続ボーナスで高得点</div>
                   </div>
                 </button>
@@ -597,7 +597,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                     <Grid2x2 className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#1F1B18] truncate">古文神経衰弱（札合）</div>
+                    <div className="text-xs font-bold text-[#1F1B18] truncate">古文神経衰弱</div>
                     <div className="text-[10px] text-[#2F5D46] truncate">古語と現代語訳を揃える</div>
                   </div>
                 </button>
@@ -896,7 +896,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   )}
 
                   <p className="text-[11px] text-[#6B635B] leading-relaxed">
-                    タイマー中は各助動詞の意味・縦書き活用表（基本形→未然→命令）・覚え方を表示します。
+                    タイマー中は各助動詞の意味・縦書き活用表（基本形から未然形・命令形）・覚え方を表示します。
                   </p>
                 </div>
               ) : (
@@ -1063,7 +1063,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                         onClick={() => onOpenSettings('range')}
                         className="text-[11px] text-[#1E3F5A] hover:underline cursor-pointer font-medium"
                       >
-                        詳細設定へ →
+                        詳細設定へ
                       </button>
                     </div>
 
@@ -1160,7 +1160,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                 >
                   <Play className="w-5 h-5 fill-current" />
                   <span className="font-mincho tracking-wider text-lg">
-                    助動詞タイマーを出陣（{filteredJodoshi.length}語）
+                    助動詞タイマーを開始（{filteredJodoshi.length}語）
                   </span>
                 </button>
               ) : (
@@ -1178,7 +1178,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                       ? isSyncingSheet
                         ? 'シート読込中...'
                         : '該当範囲に単語なし'
-                      : 'いざ出陣・タイマー稽古を開始'}
+                      : 'タイマー学習を開始'}
                   </span>
                 </button>
               )}
@@ -1192,7 +1192,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                       className="rpg-btn-wood min-h-[44px] py-2 px-3 rounded-xl text-[#7A3540] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <ScrollText className="w-4 h-4 shrink-0" />
-                      <span>助動詞 活用表・道場へ</span>
+                      <span>助動詞 活用表・練習へ</span>
                     </button>
                   )}
                   {onOpenJodoshiTest && (
@@ -1246,7 +1246,7 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
                   onClick={onOpenWordbook}
                   className="rpg-btn-wood min-h-[44px] py-2.5 px-2.5 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap"
                 >
-                  古文秘録図鑑
+                  古文単語帳
                 </button>
                 <button
                   type="button"

@@ -491,10 +491,10 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           <div>
             <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18] tracking-tight">
               {isJodoshiMode
-                ? '助動詞タイマー稽古 完了'
+                ? '助動詞タイマー練習 完了'
                 : boldOnly
-                ? '試験直前モード 稽古完了'
-                : '古文単語の稽古 完了'}
+                ? '試験直前モード 完了'
+                : '古文単語の練習 完了'}
             </h2>
             <p className="text-xs sm:text-sm text-[#5C544B] mt-1">
               {isJodoshiMode
@@ -506,7 +506,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           </div>
 
           <div className="w-full urushi-surface rounded-xl p-4 flex items-center justify-between border border-[#2F2824]">
-            <span className="text-xs text-[#C2B8A3]">今回の稽古時間</span>
+            <span className="text-xs text-[#C2B8A3]">今回の学習時間</span>
             <span className="font-7seg text-2xl sm:text-3xl font-bold italic text-[#FCF9F2] digital-glow-white tracking-wider">
               {totalFormatted}
             </span>
@@ -519,7 +519,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
                 className="w-full min-h-[44px] py-2.5 px-3 rounded-xl border border-[#CFC5B0] bg-[#F5F0E6] hover:bg-[#EFE8D8] text-xs font-semibold text-[#1F1B18] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <History className="w-3.5 h-3.5 text-[#5C544B]" />
-                <span>学習履歴・朱印帳を見る</span>
+                <span>学習履歴を見る</span>
               </button>
             )}
 

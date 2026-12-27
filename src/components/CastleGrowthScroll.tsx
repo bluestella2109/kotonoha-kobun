@@ -300,7 +300,7 @@ export const CastleGrowthScroll: React.FC<CastleGrowthScrollProps> = ({
               className="rpg-btn-wood min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <BookOpen className="w-3.5 h-3.5 text-[#1E3F5A]" />
-              <span>秘録図鑑</span>
+              <span>単語帳</span>
             </button>
           </div>
         </div>

@@ -526,10 +526,10 @@ export const WordSetQuickBar: React.FC<WordSetQuickBarProps> = ({
                             onClick={() => onApplyWordSet(set, 'dojo')}
                             disabled={matchedCount === 0}
                             className="min-h-[30px] px-2.5 py-1 rounded-lg bg-[#B46914] hover:bg-[#92540F] disabled:opacity-40 text-[#FCF9F2] text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                            title="このセットでゲーム道場"
+                            title="このセットでクイズ・ゲーム"
                           >
                             <Zap className="w-3 h-3" />
-                            <span>道場</span>
+                            <span>クイズ</span>
                           </button>
                         </>
                       )}

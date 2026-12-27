@@ -7,262 +7,202 @@
   --font-sans: 'Noto Sans JP', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Core Washi & Sumi Palette */
-  --wa-canvas-bg: #F5F0E6;
-  --wa-surface: #FCF9F2;
-  --wa-surface-alt: #F5F0E6;
-  --wa-surface-elevated: #EFE8D8;
-  --wa-ink: #1F1B18;
-  --wa-ink-muted: #564E45;
-  --wa-border: #D4CBB8;
-  --wa-border-subtle: #E5DEC9;
-  --wa-border-strong: #CFC5B0;
+  /* Core Cream & Soft Enji Palette (クリーム × 淡いえんじ色) */
+  --wa-canvas-bg: #F8F3EA;
+  --wa-surface: #FDFBF6;
+  --wa-surface-alt: #F4ECE1;
+  --wa-surface-elevated: #ECE1D6;
+  --wa-ink: #2A2020;
+  --wa-ink-muted: #665553;
+  --wa-border: #DCCFC5;
+  --wa-border-subtle: #EAE0D7;
+  --wa-border-strong: #CBB8AF;
 
-  /* Season Accent Tokens */
-  --wa-season-accent: #B32E3C;
-  --wa-season-accent-hover: #96232F;
-  --wa-season-accent-deep: #851D28;
-  --wa-season-secondary: #3B6E8C;
-  --wa-season-secondary-hover: #2C5670;
-  --wa-season-secondary-soft: #EDF4F8;
-  --wa-season-soft: #FDF2F3;
-  --wa-season-soft-hover: #FCE4E7;
-  --wa-hero-from: #FCF9F2;
-  --wa-hero-via: #F7EFE0;
-  --wa-hero-to: #EFE2CA;
-  --wa-gold: #C6A463;
+  /* Unified Soft Enji Accent Tokens */
+  --wa-season-accent: #9E4B54;
+  --wa-season-accent-hover: #873E46;
+  --wa-season-accent-deep: #72323A;
+  --wa-season-secondary: #B47B7E;
+  --wa-season-secondary-hover: #996266;
+  --wa-season-secondary-soft: #F6ECEB;
+  --wa-season-soft: #F7ECEB;
+  --wa-season-soft-hover: #EEDDDD;
+  --wa-hero-from: #FDFBF6;
+  --wa-hero-via: #F7EFE5;
+  --wa-hero-to: #EFE2D7;
+  --wa-gold: #C2A477;
 
-  /* Semantic Status Tokens (WCAG AA Light) */
-  --wa-success: #2A5C44;
-  --wa-success-bg: #EDF6F1;
-  --wa-success-border: rgba(42, 92, 68, 0.38);
-  --wa-warning: #8F540E;
-  --wa-warning-bg: #FCF4E4;
-  --wa-warning-border: rgba(180, 105, 20, 0.42);
-  --wa-danger: #9B2B22;
-  --wa-danger-bg: #FDF1EF;
-  --wa-danger-border: rgba(184, 59, 42, 0.42);
-  --wa-info: #1E4463;
-  --wa-info-bg: #EEF4F9;
-  --wa-info-border: rgba(30, 68, 99, 0.36);
+  /* Semantic Status Tokens (WCAG AA Light, softened to harmonize with Cream & Enji) */
+  --wa-success: #3F6351;
+  --wa-success-bg: #EEF3EF;
+  --wa-success-border: rgba(63, 99, 81, 0.34);
+  --wa-warning: #8C5B32;
+  --wa-warning-bg: #FAF2E6;
+  --wa-warning-border: rgba(140, 91, 50, 0.36);
+  --wa-danger: #923B45;
+  --wa-danger-bg: #F9EBEC;
+  --wa-danger-border: rgba(146, 59, 69, 0.38);
+  --wa-info: #5A4B56;
+  --wa-info-bg: #F3EEF1;
+  --wa-info-border: rgba(90, 75, 86, 0.32);
 
   /* Elevation & Motion Tokens */
-  --wa-shadow-card: 0 2px 10px -6px rgba(31, 27, 24, 0.12);
-  --wa-shadow-elevated: 0 10px 26px -14px rgba(31, 27, 24, 0.2);
-  --wa-radius-sm: 0.5rem;
-  --wa-radius-md: 0.75rem;
-  --wa-radius-lg: 1rem;
-  --wa-radius-xl: 1.5rem;
+  --wa-shadow-card: 0 2px 12px -8px rgba(42, 32, 32, 0.14);
+  --wa-shadow-elevated: 0 12px 28px -16px rgba(42, 32, 32, 0.22);
+  --wa-radius-sm: 0.25rem;
+  --wa-radius-md: 0.375rem;
+  --wa-radius-lg: 0.5rem;
+  --wa-radius-xl: 0.75rem;
   --wa-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --wa-dur-tap: 160ms;
-  --wa-dur-page: 460ms;
+  --wa-dur-tap: 180ms;
+  --wa-dur-page: 540ms;
 }
 
-/* 春・桜：柔らかな桜色・薄紅和紙と新芽の配色 */
+/* 春・桜：クリームと薄桜えんじ */
 :root[data-season="sakura"] {
-  --wa-canvas-bg: #F9EEF1;
-  --wa-surface: #FFF9FA;
-  --wa-surface-alt: #F7E8EC;
-  --wa-surface-elevated: #F1DCE3;
-  --wa-border: #DEC3CA;
-  --wa-border-subtle: #EDD8DF;
-  --wa-border-strong: #D4B4BE;
-  --wa-season-accent: #C93B5B;
-  --wa-season-accent-hover: #AD2C49;
-  --wa-season-accent-deep: #96223C;
-  --wa-season-secondary: #5C8040;
-  --wa-season-secondary-hover: #496731;
-  --wa-season-secondary-soft: #F1F6EB;
-  --wa-season-soft: #FDF0F3;
-  --wa-season-soft-hover: #FBE0E6;
-  --wa-hero-from: #FFF9FA;
-  --wa-hero-via: #FAEBF0;
-  --wa-hero-to: #F4DAE2;
-  --wa-gold: #D49B72;
+  --wa-canvas-bg: #F9F2EE;
+  --wa-surface: #FDFBF7;
+  --wa-surface-alt: #F5EAE6;
+  --wa-surface-elevated: #ECDFDC;
+  --wa-border: #DFCEC9;
+  --wa-border-subtle: #EDE1DD;
+  --wa-border-strong: #CFB8B3;
+  --wa-season-accent: #A55360;
+  --wa-season-accent-hover: #8E4450;
+  --wa-season-accent-deep: #783742;
+  --wa-season-secondary: #BA848A;
+  --wa-season-secondary-hover: #A16B71;
+  --wa-season-secondary-soft: #F7ECEE;
+  --wa-season-soft: #F8ECEE;
+  --wa-season-soft-hover: #F0DDE1;
+  --wa-hero-from: #FDFBF7;
+  --wa-hero-via: #F7ECE8;
+  --wa-hero-to: #EFE0DD;
+  --wa-gold: #C6A47E;
 }
 
-/* 夏・青葉：清涼な若葉和紙と深い翡翠・藍の配色 */
+/* 夏・青葉：生成りクリームと落ち着いた蘇芳えんじ */
 :root[data-season="aoba"] {
-  --wa-canvas-bg: #EBF4EE;
-  --wa-surface: #F7FCF8;
-  --wa-surface-alt: #E9F4EC;
-  --wa-surface-elevated: #DCECE1;
-  --wa-border: #BED4C6;
-  --wa-border-subtle: #D3E4D9;
-  --wa-border-strong: #ACC6B5;
-  --wa-season-accent: #1F6F5B;
-  --wa-season-accent-hover: #175948;
-  --wa-season-accent-deep: #144D3F;
-  --wa-season-secondary: #2C6B9E;
-  --wa-season-secondary-hover: #21537C;
-  --wa-season-secondary-soft: #EBF4FA;
-  --wa-season-soft: #EBF7F2;
-  --wa-season-soft-hover: #D8EFE6;
-  --wa-hero-from: #F8FCF9;
-  --wa-hero-via: #EAF5ED;
-  --wa-hero-to: #DCECE1;
-  --wa-gold: #8CA97B;
+  --wa-canvas-bg: #F6F2EB;
+  --wa-surface: #FCF9F4;
+  --wa-surface-alt: #F2EBE2;
+  --wa-surface-elevated: #E9DFD6;
+  --wa-border: #D9CEC4;
+  --wa-border-subtle: #E8DFD6;
+  --wa-border-strong: #C9B9AF;
+  --wa-season-accent: #954C55;
+  --wa-season-accent-hover: #7F3E46;
+  --wa-season-accent-deep: #6A333A;
+  --wa-season-secondary: #A9777B;
+  --wa-season-secondary-hover: #906165;
+  --wa-season-secondary-soft: #F4EAE9;
+  --wa-season-soft: #F5EBEA;
+  --wa-season-soft-hover: #ECDDDD;
+  --wa-hero-from: #FCF9F4;
+  --wa-hero-via: #F4ECE3;
+  --wa-hero-to: #ECE0D6;
+  --wa-gold: #BEA073;
 }
 
-/* 秋・紅葉：温かな秋茜・山吹和紙と深紅・琥珀の配色 */
+/* 秋・紅葉：暖かなクリームと深紅えんじ */
 :root[data-season="momiji"] {
-  --wa-canvas-bg: #F6ECE1;
-  --wa-surface: #FFF9F1;
-  --wa-surface-alt: #F5E8D9;
-  --wa-surface-elevated: #EDE0CE;
-  --wa-border: #DEC8AE;
-  --wa-border-subtle: #EAD9C4;
-  --wa-border-strong: #CEB597;
-  --wa-season-accent: #C03D1F;
-  --wa-season-accent-hover: #A13016;
-  --wa-season-accent-deep: #8A2610;
-  --wa-season-secondary: #B87B14;
-  --wa-season-secondary-hover: #96630D;
-  --wa-season-secondary-soft: #FDF5E6;
-  --wa-season-soft: #FDF0EB;
-  --wa-season-soft-hover: #FADFD5;
-  --wa-hero-from: #FFF9F1;
-  --wa-hero-via: #F9ECDB;
-  --wa-hero-to: #F1DCC1;
-  --wa-gold: #C68B2C;
+  --wa-canvas-bg: #F7F0E6;
+  --wa-surface: #FCF8F2;
+  --wa-surface-alt: #F2E7DC;
+  --wa-surface-elevated: #E9DBD0;
+  --wa-border: #DACAC0;
+  --wa-border-subtle: #E8DDD5;
+  --wa-border-strong: #CBB6AA;
+  --wa-season-accent: #9D4748;
+  --wa-season-accent-hover: #853A3B;
+  --wa-season-accent-deep: #6E2F30;
+  --wa-season-secondary: #B5756D;
+  --wa-season-secondary-hover: #9B5F57;
+  --wa-season-secondary-soft: #F6EAE8;
+  --wa-season-soft: #F7EAE8;
+  --wa-season-soft-hover: #EFDBD8;
+  --wa-hero-from: #FCF8F2;
+  --wa-hero-via: #F4E9DE;
+  --wa-hero-to: #ECDDD1;
+  --wa-gold: #C29969;
 }
 
-/* 冬・雪梅：象牙和紙と紅梅・雪藍の配色 */
+/* 冬・雪梅：白練クリームと淡い紅梅えんじ */
 :root[data-season="yukiume"] {
-  --wa-canvas-bg: #F3EFE7;
-  --wa-surface: #FCF9F2;
-  --wa-surface-alt: #F4EFE5;
-  --wa-surface-elevated: #EBE4D5;
-  --wa-border: #D4CBB8;
-  --wa-border-subtle: #E5DEC9;
-  --wa-border-strong: #C9BFA9;
-  --wa-season-accent: #B32E3C;
-  --wa-season-accent-hover: #96232F;
-  --wa-season-accent-deep: #851D28;
-  --wa-season-secondary: #335C7A;
-  --wa-season-secondary-hover: #25465F;
-  --wa-season-secondary-soft: #EEF4F8;
-  --wa-season-soft: #FDF2F3;
-  --wa-season-soft-hover: #FCE2E5;
-  --wa-hero-from: #FCF9F2;
-  --wa-hero-via: #F6EFE2;
-  --wa-hero-to: #EDE4D3;
-  --wa-gold: #C6A463;
+  --wa-canvas-bg: #F8F3EC;
+  --wa-surface: #FDFBF6;
+  --wa-surface-alt: #F4ECE3;
+  --wa-surface-elevated: #ECE1D8;
+  --wa-border: #DCD0C7;
+  --wa-border-subtle: #EBE1DA;
+  --wa-border-strong: #CCBAB1;
+  --wa-season-accent: #9E4B54;
+  --wa-season-accent-hover: #873E46;
+  --wa-season-accent-deep: #72323A;
+  --wa-season-secondary: #B27B82;
+  --wa-season-secondary-hover: #986369;
+  --wa-season-secondary-soft: #F6ECEC;
+  --wa-season-soft: #F7ECEC;
+  --wa-season-soft-hover: #EEDDDD;
+  --wa-hero-from: #FDFBF6;
+  --wa-hero-via: #F6EEE6;
+  --wa-hero-to: #EEE2D9;
+  --wa-gold: #C2A477;
 }
 
-/* 墨色ダーク和風モード（各季節の夜色調） */
+/* 夜の墨えんじダークモード（クリーム文字 × 淡い紅梅えんじ） */
 :root.dark {
-  --wa-canvas-bg: #141210;
-  --wa-surface: #1E1A17;
-  --wa-surface-alt: #25201C;
-  --wa-surface-elevated: #2E2822;
-  --wa-ink: #F4EFE6;
-  --wa-ink-muted: #C6BCAD;
-  --wa-border: #3E362E;
-  --wa-border-subtle: #352E27;
-  --wa-border-strong: #4C4238;
-  --wa-gold: #E5B85C;
+  --wa-canvas-bg: #1B1515;
+  --wa-surface: #241C1D;
+  --wa-surface-alt: #2C2223;
+  --wa-surface-elevated: #362A2C;
+  --wa-ink: #F6EFE6;
+  --wa-ink-muted: #CEBEBB;
+  --wa-border: #4A3A3C;
+  --wa-border-subtle: #3D3032;
+  --wa-border-strong: #5B474A;
+  --wa-gold: #D9BA8A;
 
   /* Semantic Status Tokens (WCAG AA Dark) */
-  --wa-success: #79D4A5;
-  --wa-success-bg: #152920;
-  --wa-success-border: rgba(121, 212, 165, 0.36);
-  --wa-warning: #F2C86D;
-  --wa-warning-bg: #2B2214;
-  --wa-warning-border: rgba(242, 200, 109, 0.38);
-  --wa-danger: #F5948A;
-  --wa-danger-bg: #321A18;
-  --wa-danger-border: rgba(245, 148, 138, 0.4);
-  --wa-info: #89C2EE;
-  --wa-info-bg: #172736;
-  --wa-info-border: rgba(137, 194, 238, 0.36);
+  --wa-success: #8CCBA9;
+  --wa-success-bg: #1A2B23;
+  --wa-success-border: rgba(140, 203, 169, 0.34);
+  --wa-warning: #ECC884;
+  --wa-warning-bg: #2E2318;
+  --wa-warning-border: rgba(236, 200, 132, 0.36);
+  --wa-danger: #E6A0A7;
+  --wa-danger-bg: #361F22;
+  --wa-danger-border: rgba(230, 160, 167, 0.38);
+  --wa-info: #D2B8C2;
+  --wa-info-bg: #2B2125;
+  --wa-info-border: rgba(210, 184, 194, 0.34);
 
   --wa-shadow-card: 0 6px 20px -10px rgba(0, 0, 0, 0.55);
   --wa-shadow-elevated: 0 14px 32px -12px rgba(0, 0, 0, 0.72);
 }
 
-:root.dark[data-season="sakura"] {
-  --wa-canvas-bg: #191315;
-  --wa-surface: #231A1D;
-  --wa-surface-alt: #2B2024;
-  --wa-surface-elevated: #36282D;
-  --wa-border: #4A353D;
-  --wa-border-subtle: #3E2C33;
-  --wa-border-strong: #5C434D;
-  --wa-season-accent: #E25C7B;
-  --wa-season-accent-hover: #CF4B69;
-  --wa-season-accent-deep: #F694AA;
-  --wa-season-secondary: #76A453;
-  --wa-season-secondary-hover: #628B42;
-  --wa-season-secondary-soft: #212D1C;
-  --wa-season-soft: #311F26;
-  --wa-season-soft-hover: #3D262F;
-  --wa-hero-from: #231A1D;
-  --wa-hero-via: #1C1517;
-  --wa-hero-to: #151012;
-}
-
-:root.dark[data-season="aoba"] {
-  --wa-canvas-bg: #101815;
-  --wa-surface: #17221E;
-  --wa-surface-alt: #1E2C27;
-  --wa-surface-elevated: #263831;
-  --wa-border: #314940;
-  --wa-border-subtle: #283D35;
-  --wa-border-strong: #3E5B50;
-  --wa-season-accent: #2D9677;
-  --wa-season-accent-hover: #247E63;
-  --wa-season-accent-deep: #6ED4B6;
-  --wa-season-secondary: #4B8EC2;
-  --wa-season-secondary-hover: #3B77A6;
-  --wa-season-secondary-soft: #182734;
-  --wa-season-soft: #192E27;
-  --wa-season-soft-hover: #203B32;
-  --wa-hero-from: #17221E;
-  --wa-hero-via: #131C18;
-  --wa-hero-to: #0E1512;
-}
-
-:root.dark[data-season="momiji"] {
-  --wa-canvas-bg: #18120F;
-  --wa-surface: #221A16;
-  --wa-surface-alt: #2B211C;
-  --wa-surface-elevated: #362922;
-  --wa-border: #4A382E;
-  --wa-border-subtle: #3D2E26;
-  --wa-border-strong: #5B4539;
-  --wa-season-accent: #DB5B3C;
-  --wa-season-accent-hover: #C24A2D;
-  --wa-season-accent-deep: #F5947B;
-  --wa-season-secondary: #C68B2C;
-  --wa-season-secondary-hover: #AA7520;
-  --wa-season-secondary-soft: #2D2315;
-  --wa-season-soft: #311F19;
-  --wa-season-soft-hover: #3E271F;
-  --wa-hero-from: #221A16;
-  --wa-hero-via: #1B1411;
-  --wa-hero-to: #140F0C;
-}
-
+:root.dark[data-season="sakura"],
+:root.dark[data-season="aoba"],
+:root.dark[data-season="momiji"],
 :root.dark[data-season="yukiume"] {
-  --wa-canvas-bg: #141210;
-  --wa-surface: #1E1A17;
-  --wa-surface-alt: #25201C;
-  --wa-surface-elevated: #2F2823;
-  --wa-border: #3E362E;
-  --wa-border-subtle: #342D26;
-  --wa-border-strong: #4E443A;
-  --wa-season-accent: #D65361;
-  --wa-season-accent-hover: #BF424F;
-  --wa-season-accent-deep: #F38E98;
-  --wa-season-secondary: #4D86AC;
-  --wa-season-secondary-hover: #3D7093;
-  --wa-season-secondary-soft: #1A2732;
-  --wa-season-soft: #2D1D1F;
-  --wa-season-soft-hover: #3A2528;
-  --wa-hero-from: #1E1A17;
-  --wa-hero-via: #181412;
-  --wa-hero-to: #120F0D;
+  --wa-canvas-bg: #1B1515;
+  --wa-surface: #241C1D;
+  --wa-surface-alt: #2C2223;
+  --wa-surface-elevated: #362A2C;
+  --wa-border: #4A3A3C;
+  --wa-border-subtle: #3D3032;
+  --wa-border-strong: #5B474A;
+  --wa-season-accent: #D79199;
+  --wa-season-accent-hover: #C87F88;
+  --wa-season-accent-deep: #EBB5BB;
+  --wa-season-secondary: #C69A9F;
+  --wa-season-secondary-hover: #B4848A;
+  --wa-season-secondary-soft: #2E2224;
+  --wa-season-soft: #312124;
+  --wa-season-soft-hover: #3D282C;
+  --wa-hero-from: #241C1D;
+  --wa-hero-via: #1E1718;
+  --wa-hero-to: #171213;
 }
 
 @font-face {
@@ -341,24 +281,26 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Warm Torinoko Washi paper with subtle traditional Asanoha (麻の葉) + Kozo fiber texture */
+/* Genuine cream unryu-shi (fibrous washi paper) canvas inspired by IMG_0130 */
 .washi-canvas {
   background-color: var(--wa-canvas-bg);
   background-image:
-    radial-gradient(ellipse 95% 42% at 50% 0%, var(--wa-time-sky, rgba(255, 255, 255, 0)), transparent 75%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%238C7B65' stroke-width='0.5' stroke-opacity='0.08'%3E%3Cpath d='M8 14c9-3 17 2 26-1M52 34c11 4 21-2 32 2M14 78c13-2 22 4 34 0M72 96c10-4 20 3 31-1M92 20c5 8 1 17 4 25M28 46c-3 10 4 19 0 28M62 62c7 7 1 16 5 24'/%3E%3C/g%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%238C7B65' stroke-width='0.6' stroke-opacity='0.14'%3E%3Cpath d='M30 0L60 15L60 45L30 60L0 45L0 15Z'/%3E%3Cpath d='M30 0L30 60M0 15L60 45M60 15L0 45'/%3E%3Cpath d='M30 0L15 22.5L0 15M30 0L45 22.5L60 15M30 60L15 37.5L0 45M30 60L45 37.5L60 45M15 22.5L15 37.5M45 22.5L45 37.5M15 22.5L30 30L45 22.5M15 37.5L30 30L45 37.5'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 100% 420px, 120px 120px, 60px 60px;
-  background-repeat: no-repeat, repeat, repeat;
+    linear-gradient(180deg, rgba(248, 243, 234, 0.72) 0%, rgba(248, 243, 234, 0.84) 100%),
+    url('/assets/aistudio/IMG_0130_e205d6ab.jpeg');
+  background-size: 100% 100%, 420px auto;
+  background-repeat: no-repeat, repeat;
+  background-attachment: scroll, fixed;
   transition: background-color 0.45s ease;
 }
 
 html.dark .washi-canvas {
   background-color: var(--wa-canvas-bg);
   background-image:
-    radial-gradient(ellipse 95% 42% at 50% 0%, var(--wa-time-sky, rgba(30, 58, 95, 0.2)), transparent 75%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23C6A463' stroke-width='0.5' stroke-opacity='0.06'%3E%3Cpath d='M8 14c9-3 17 2 26-1M52 34c11 4 21-2 32 2M14 78c13-2 22 4 34 0M72 96c10-4 20 3 31-1M92 20c5 8 1 17 4 25M28 46c-3 10 4 19 0 28M62 62c7 7 1 16 5 24'/%3E%3C/g%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cg fill='none' stroke='%23C6A463' stroke-width='0.55' stroke-opacity='0.09'%3E%3Cpath d='M30 0L60 15L60 45L30 60L0 45L0 15Z'/%3E%3Cpath d='M30 0L30 60M0 15L60 45M60 15L0 45'/%3E%3Cpath d='M30 0L15 22.5L0 15M30 0L45 22.5L60 15M30 60L15 37.5L0 45M30 60L45 37.5L60 45M15 22.5L15 37.5M45 22.5L45 37.5M15 22.5L30 30L45 22.5M15 37.5L30 30L45 37.5'/%3E%3C/g%3E%3C/svg%3E");
+    radial-gradient(ellipse 95% 42% at 50% 0%, rgba(158, 75, 84, 0.14), transparent 72%),
+    linear-gradient(180deg, rgba(27, 21, 21, 0.94) 0%, rgba(24, 18, 19, 0.97) 100%),
+    url('/assets/aistudio/IMG_0130_e205d6ab.jpeg');
+  background-size: 100% 420px, 100% 100%, 420px auto;
+  background-repeat: no-repeat, no-repeat, repeat;
 }
 
 :root[data-timemood="morning"] {
@@ -754,11 +696,26 @@ html.dark select {
 @keyframes waPageSlideSlow {
   0% {
     opacity: 0;
-    transform: translate3d(24px, 0, 0);
+    transform: translate3d(18px, 8px, 0) scale(0.992);
   }
   100% {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes waPageVeilSweep {
+  0% {
+    opacity: 0.48;
+    transform: translate3d(-105%, 0, 0);
+  }
+  42% {
+    opacity: 0.36;
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(105%, 0, 0);
   }
 }
 
@@ -781,7 +738,34 @@ html.dark select {
 }
 
 .animate-wa-page-slide {
-  animation: waPageSlideSlow 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: waPageSlideSlow 0.62s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.wa-page-transition-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(250, 244, 236, 0.85) 20%,
+    rgba(158, 75, 84, 0.22) 50%,
+    rgba(250, 244, 236, 0.85) 80%,
+    transparent 100%
+  );
+  animation: waPageVeilSweep 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+html.dark .wa-page-transition-veil {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(27, 21, 21, 0.88) 20%,
+    rgba(215, 145, 153, 0.2) 50%,
+    rgba(27, 21, 21, 0.88) 80%,
+    transparent 100%
+  );
 }
 
 .animate-wa-drawer-slide {
@@ -1615,7 +1599,8 @@ html.dark .rpg-frame {
 .rpg-quest-card {
   position: relative;
   background-color: var(--wa-surface);
-  border: 1px solid color-mix(in srgb, var(--wa-gold) 30%, var(--wa-border));
+  border: 1px solid var(--wa-border);
+  border-radius: 0.25rem;
   box-shadow: var(--wa-shadow-card);
   transition:
     transform var(--wa-dur-tap) var(--wa-ease-out),
@@ -1626,33 +1611,36 @@ html.dark .rpg-frame {
 .rpg-quest-card:hover {
   transform: translate3d(0, -2px, 0);
   border-color: var(--wa-season-accent);
+  background-color: var(--wa-surface-alt);
 }
 
 .rpg-quest-card:active {
-  transform: translate3d(0, 0.5px, 0) scale(0.988);
+  transform: translate3d(0, 0.5px, 0) scale(0.99);
 }
 
 .rpg-btn-primary {
-  background: linear-gradient(180deg, var(--wa-season-accent) 0%, var(--wa-season-accent-hover) 100%);
-  color: #FCF9F2;
+  background-color: var(--wa-season-accent);
+  color: #FDFBF6;
   border: 1px solid var(--wa-season-accent-deep);
-  box-shadow: 0 3px 10px -5px rgba(133, 29, 40, 0.36);
-  transition: transform var(--wa-dur-tap) var(--wa-ease-out), opacity var(--wa-dur-tap) ease;
+  border-radius: 0.2rem;
+  box-shadow: 0 3px 12px -6px rgba(114, 50, 58, 0.42);
+  transition: transform var(--wa-dur-tap) var(--wa-ease-out), background-color var(--wa-dur-tap) ease;
 }
 
 .rpg-btn-primary:hover:not(:disabled) {
   transform: translate3d(0, -1px, 0);
-  opacity: 0.94;
+  background-color: var(--wa-season-accent-hover);
 }
 
 .rpg-btn-primary:active:not(:disabled) {
-  transform: translate3d(0, 1px, 0) scale(0.982);
+  transform: translate3d(0, 1px, 0) scale(0.985);
 }
 
 .rpg-btn-wood {
   background-color: var(--wa-surface);
   color: var(--wa-ink);
-  border: 1px solid color-mix(in srgb, var(--wa-gold) 34%, var(--wa-border-strong));
+  border: 1px solid var(--wa-border-strong);
+  border-radius: 0.2rem;
   transition:
     transform var(--wa-dur-tap) var(--wa-ease-out),
     border-color var(--wa-dur-tap) ease,
@@ -1661,32 +1649,72 @@ html.dark .rpg-frame {
 
 .rpg-btn-wood:hover:not(:disabled) {
   transform: translate3d(0, -1px, 0);
-  border-color: var(--wa-gold);
-  background-color: var(--wa-surface-elevated);
+  border-color: var(--wa-season-accent);
+  background-color: var(--wa-season-soft);
 }
 
 .rpg-btn-wood:active:not(:disabled) {
-  transform: translate3d(0, 0.5px, 0) scale(0.982);
+  transform: translate3d(0, 0.5px, 0) scale(0.985);
 }
 
 .rpg-exp-track {
-  background: color-mix(in srgb, var(--wa-ink) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--wa-gold) 38%, transparent);
+  background: color-mix(in srgb, var(--wa-season-accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wa-season-accent) 32%, transparent);
 }
 
 html.dark .rpg-exp-track {
-  background: rgba(15, 12, 10, 0.45);
-  border: 1px solid rgba(229, 184, 92, 0.36);
+  background: rgba(15, 11, 11, 0.48);
+  border: 1px solid rgba(215, 145, 153, 0.36);
 }
 
 .rpg-exp-fill {
-  background: linear-gradient(90deg, var(--wa-season-accent) 0%, var(--wa-gold) 100%);
+  background: linear-gradient(90deg, var(--wa-season-accent) 0%, var(--wa-season-secondary) 100%);
 }
 
 .rpg-header-bar {
-  background: color-mix(in srgb, var(--wa-surface) 94%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--wa-gold) 34%, var(--wa-border));
-  box-shadow: 0 2px 10px -8px rgba(31, 27, 24, 0.14);
+  background: color-mix(in srgb, var(--wa-surface) 92%, transparent);
+  border-bottom: 1px solid var(--wa-border);
+  box-shadow: 0 2px 12px -10px rgba(42, 32, 32, 0.16);
+}
+
+/* Editorial book crop-mark corners (IMG_0132 参考) */
+.wa-crop-frame {
+  position: relative;
+}
+
+.wa-crop-frame::before,
+.wa-crop-frame::after {
+  content: '';
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  pointer-events: none;
+  border-color: color-mix(in srgb, var(--wa-season-accent) 55%, var(--wa-border));
+  border-style: solid;
+}
+
+.wa-crop-frame::before {
+  top: 6px;
+  left: 6px;
+  border-width: 1px 0 0 1px;
+}
+
+.wa-crop-frame::after {
+  bottom: 6px;
+  right: 6px;
+  border-width: 0 1px 1px 0;
+}
+
+/* Subtle refined scroll divider line (soft enji cream tone) */
+.wa-enji-hairline {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--wa-season-accent) 42%, transparent) 22%,
+    color-mix(in srgb, var(--wa-season-accent) 42%, transparent) 78%,
+    transparent 100%
+  );
 }
 
 /* 第4段階：正誤・節目・ボタン共通マイクロ演出（コンポジター専用） */
@@ -1771,31 +1799,31 @@ html.dark .rpg-exp-track {
   text-orientation: mixed;
 }
 
-/* 絵巻物の軸・金縁フレーム（鳥獣戯画参考） */
+/* 淡いえんじと生成りの細い縁取り */
 .wa-scroll-rod {
-  height: 7px;
+  height: 4px;
   background: linear-gradient(
     90deg,
-    #8C5E35 0%,
-    #C6945A 16%,
-    #B07842 50%,
-    #C6945A 84%,
-    #8C5E35 100%
+    #8A434B 0%,
+    #B56F77 25%,
+    #9E4B54 50%,
+    #B56F77 75%,
+    #8A434B 100%
   );
-  border-top: 1px solid rgba(252, 249, 242, 0.32);
-  border-bottom: 1px solid rgba(58, 36, 18, 0.38);
+  border-top: 1px solid rgba(253, 251, 246, 0.45);
+  border-bottom: 1px solid rgba(90, 42, 48, 0.28);
 }
 
 html.dark .wa-scroll-rod {
   background: linear-gradient(
     90deg,
-    #4A311C 0%,
-    #78532F 20%,
-    #634224 50%,
-    #78532F 80%,
-    #4A311C 100%
+    #5A3036 0%,
+    #925860 25%,
+    #78444B 50%,
+    #925860 75%,
+    #5A3036 100%
   );
-  border-top: 1px solid rgba(229, 184, 92, 0.32);
+  border-top: 1px solid rgba(235, 181, 187, 0.28);
   border-bottom: 1px solid rgba(0, 0, 0, 0.55);
 }
 
@@ -1813,9 +1841,14 @@ html.dark .wa-scroll-rod {
   .wa-card-interactive,
   .wa-correct-pop,
   .wa-wrong-shake,
-  .wa-gold-burst-particle {
+  .wa-gold-burst-particle,
+  .animate-wa-page-slide {
     transition: none !important;
     animation: none !important;
     transform: none !important;
+  }
+
+  .wa-page-transition-veil {
+    display: none !important;
   }
 }

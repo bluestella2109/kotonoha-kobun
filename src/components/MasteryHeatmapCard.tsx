@@ -223,7 +223,7 @@ export const MasteryHeatmapCard: React.FC<MasteryHeatmapCardProps> = ({
                 className="rpg-btn-primary min-h-[42px] px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
-                <span>苦手 {allWeakIds.length}語を集中稽古</span>
+                <span>苦手 {allWeakIds.length}語をまとめて練習</span>
               </button>
             )}
 
@@ -384,7 +384,7 @@ export const MasteryHeatmapCard: React.FC<MasteryHeatmapCardProps> = ({
                   className="min-h-[38px] px-3 py-1.5 rounded-lg bg-[#B83B2A] hover:bg-[#9E3021] text-[#FCF9F2] text-xs font-bold flex items-center gap-1 cursor-pointer wa-btn-spring"
                 >
                   <Clock className="w-3.5 h-3.5" />
-                  <span>この範囲をタイマー稽古</span>
+                  <span>この範囲をタイマーで練習</span>
                 </button>
                 <button
                   type="button"

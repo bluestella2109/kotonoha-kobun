@@ -249,7 +249,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
             'bg-gradient-to-br from-[#FDF2F0] via-[#FCE4DF] to-[#FEF3C7] dark:from-[#3B1917] dark:via-[#4A201A] dark:to-[#3A2B14] border-[#B83B2A] dark:border-[#E5B85C] shadow-[inset_0_0_0_1px_rgba(198,164,99,0.5)]',
           seal: 'bg-[#B83B2A] text-[#FCF9F2] border border-[#F5E6B8]',
           accentText: 'text-[#8C2A1C] dark:text-[#FDE68A]',
-          label: '極・最上精進',
+          label: 'とてもよく学習',
         };
       case 3:
         return {
@@ -257,7 +257,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
             'bg-gradient-to-br from-[#FEF8EC] to-[#FDE68A]/75 dark:from-[#342611] dark:to-[#4A3516] border-[#C68B2C] dark:border-[#E5B85C]/80',
           seal: 'bg-[#B46914] text-[#FCF9F2] border border-[#FEF3C7]/60',
           accentText: 'text-[#92400E] dark:text-[#FDE68A]',
-          label: '秀・充実稽古',
+          label: 'しっかり学習',
         };
       case 2:
         return {
@@ -296,7 +296,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
         <div>
           <div className="flex items-center gap-1.5 text-xs font-mincho font-bold text-[#8C2A1C] dark:text-[#E5B85C] tracking-[0.18em]">
             <UmeBlossomSvg className="w-4 h-4" />
-            <span>日々の精進録</span>
+            <span>毎日の学習記録</span>
           </div>
           <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18] dark:text-[#F4EFE6] mt-0.5">
             学習分析ダッシュボード
@@ -311,7 +311,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
               className="min-h-[40px] px-3.5 py-2 rounded-xl rpg-btn-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
-              <span>苦手 {weakWordsList.length}語を集中稽古</span>
+              <span>苦手 {weakWordsList.length}語をまとめて練習</span>
             </button>
           )}
           <button
@@ -378,7 +378,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
           </div>
           <div className="text-[11px] text-[#6B635B] font-mono tabular-nums flex items-center gap-1">
             <Award className="w-3 h-3 text-[#B46914]" />
-            <span>疾風 {gameStats.bestTimeAttackScore}点</span>
+            <span>60秒チャレンジ {gameStats.bestTimeAttackScore}点</span>
           </div>
         </div>
       </div>
@@ -392,11 +392,11 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
                 <CalendarDays className="w-4 h-4" />
               </span>
               <h3 className="font-mincho text-base sm:text-lg font-bold text-[#1F1B18]">
-                過去7日間・精進と正答率 和風格子暦（ヒートマップ）
+                過去7日間の学習日数・時間・正答率カレンダー
               </h3>
             </div>
             <p className="text-[11px] text-[#5C544B]">
-              直近7日間の学習日数・学習時間・問題正答率を和色の格子暦で一覧できます（各日をタップで詳細表示）。
+              直近7日間の学習日数・学習時間・問題正答率を一覧で確認できます（各日をタップで詳細表示）。
             </p>
           </div>
 
@@ -627,7 +627,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
               </span>
             </div>
             <p className="text-[11px] text-[#5C544B]">
-              誤答した語や前回学習から復習期日（1日→3日→7日→14日→30日）を迎えた語を自動で優先選出します（期日到来 {memorySummary.overdueCount}語 ／ 学習履歴あり {memorySummary.studiedCount}語）。
+              誤答した語や前回学習から復習期日（1日・3日・7日・14日・30日）を迎えた語を自動で優先選出します（期日到来 {memorySummary.overdueCount}語 ／ 学習履歴あり {memorySummary.studiedCount}語）。
             </p>
           </div>
 
@@ -648,7 +648,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
               className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[#1E3F5A]/40 bg-[#FCF9F2] hover:bg-[#EFE8D8] disabled:opacity-45 text-[#1E3F5A] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>今日の復習10語（道場）</span>
+              <span>今日の復習10語（クイズ）</span>
             </button>
           </div>
         </div>
@@ -766,7 +766,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
           </div>
           {totalLearnedInWindow === 0 && (
             <p className="text-[11px] text-[#6B635B] text-center">
-              タイマーやゲーム道場で学習すると、日々の推移がグラフで可視化されます。
+              タイマーやクイズ・ゲームで学習すると、日々の推移がグラフで表示されます。
             </p>
           )}
         </div>
@@ -861,7 +861,7 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
               onClick={() => onStartFocusWords(weakWordsList.map(w => w.item.id))}
               className="text-xs font-semibold text-[#B83B2A] hover:underline cursor-pointer"
             >
-              すべてをタイマー稽古 →
+              すべてをタイマーで練習
             </button>
           )}
         </div>
