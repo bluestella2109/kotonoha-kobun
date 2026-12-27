@@ -65,7 +65,7 @@ import { WordWithRelatedDisplay } from './WordWithRelatedDisplay';
 import { getWordKnowledge } from '../utils/wordKnowledge';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { WordSetQuickBar } from './WordSetQuickBar';
-import { RpgCornerOrnaments, RpgCrestDivider, RpgMonSeal } from './RpgDecorations';
+import { RpgCrestDivider, RpgMonSeal } from './RpgDecorations';
 import { SavedWordSet, resolveWordSetWords } from '../utils/wordSets';
 import { getSiteLogoSrc, DEFAULT_LOGO_PATH } from '../utils/logo';
 import { playCardFlipSound, playDojoFanfareSound } from '../utils/audio';

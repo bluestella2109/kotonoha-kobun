@@ -120,6 +120,7 @@ import { WaAmbientBackdrop } from './components/JapaneseDecorations';
 import { WaCutinOverlay } from './components/WaCutinOverlay';
 import { AmbientBgmPlayer } from './components/AmbientBgmPlayer';
 import { triggerWaCutin } from './utils/cutin';
+import { playPageSlideSound, playSoftWoodTapSound } from './utils/audio';
 import { getTodayWordsCount, getTodayKey } from './utils/history';
 import { SavedWordSet, resolveWordSetWords } from './utils/wordSets';
 import {
@@ -195,6 +196,32 @@ export default function App() {
   const [view, setView] = useState<'home' | 'console' | 'timer' | 'wordbook' | 'dojo' | 'test' | 'analytics' | 'jodoshi' | 'hyakunin' | 'kanbun' | 'editor'>('home');
   const [seriousTestInitialSubject, setSeriousTestInitialSubject] = useState<'words' | 'jodoshi'>('words');
   const [dojoMode, setDojoMode] = useState<DojoMode>('select');
+  const prevViewRef = useRef<string>(view);
+
+  useEffect(() => {
+    if (prevViewRef.current !== view) {
+      prevViewRef.current = view;
+      if (settings.soundEnabled && settings.soundVolume > 0.01) {
+        playPageSlideSound(settings.soundVolume);
+      }
+    }
+  }, [view, settings.soundEnabled, settings.soundVolume]);
+
+  useEffect(() => {
+    if (!settings.soundEnabled || settings.soundVolume <= 0.01) return;
+    const handleUiTap = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('[data-no-ui-sound], input, textarea, select')) return;
+      const btn = target.closest('button, [role="tab"], [role="button"]') as HTMLButtonElement | null;
+      if (!btn || btn.disabled) return;
+      if (view === 'dojo' && dojoMode === 'sushida') return;
+      playSoftWoodTapSound(settings.soundVolume);
+    };
+    document.addEventListener('pointerdown', handleUiTap, { passive: true });
+    return () => document.removeEventListener('pointerdown', handleUiTap);
+  }, [settings.soundEnabled, settings.soundVolume, view, dojoMode]);
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
   const [activeWordSetId, setActiveWordSetId] = useState<string | null>(null);
   const [timerBoldOnly, setTimerBoldOnly] = useState(false);

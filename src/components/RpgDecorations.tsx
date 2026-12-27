@@ -6,65 +6,69 @@ import React from 'react';
 export const RpgCornerOrnaments: React.FC<{
   colorClass?: string;
   sizeClass?: string;
-}> = ({ colorClass = 'text-[#C6A463]', sizeClass = 'w-4 h-4' }) => (
+}> = ({ colorClass = 'text-[#C6A463]', sizeClass = 'w-3.5 h-3.5' }) => (
   <>
     <svg
       viewBox="0 0 24 24"
-      className={`pointer-events-none absolute top-1.5 left-1.5 ${sizeClass} ${colorClass} opacity-75`}
+      className={`pointer-events-none absolute top-2 left-2 ${sizeClass} ${colorClass} opacity-45`}
       aria-hidden="true"
     >
-      <path d="M2 14 V4 Q2 2 4 2 H14" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M5 10 V5 H10" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M2 14 V4 Q2 2 4 2 H14" fill="none" stroke="currentColor" strokeWidth="1.3" />
     </svg>
     <svg
       viewBox="0 0 24 24"
-      className={`pointer-events-none absolute top-1.5 right-1.5 ${sizeClass} ${colorClass} opacity-75`}
+      className={`pointer-events-none absolute top-2 right-2 ${sizeClass} ${colorClass} opacity-45`}
       aria-hidden="true"
     >
-      <path d="M10 2 H20 Q22 2 22 4 V14" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M14 5 H19 V10" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M10 2 H20 Q22 2 22 4 V14" fill="none" stroke="currentColor" strokeWidth="1.3" />
     </svg>
     <svg
       viewBox="0 0 24 24"
-      className={`pointer-events-none absolute bottom-1.5 left-1.5 ${sizeClass} ${colorClass} opacity-75`}
+      className={`pointer-events-none absolute bottom-2 left-2 ${sizeClass} ${colorClass} opacity-45`}
       aria-hidden="true"
     >
-      <path d="M2 10 V20 Q2 22 4 22 H14" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M5 14 V19 H10" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M2 10 V20 Q2 22 4 22 H14" fill="none" stroke="currentColor" strokeWidth="1.3" />
     </svg>
     <svg
       viewBox="0 0 24 24"
-      className={`pointer-events-none absolute bottom-1.5 right-1.5 ${sizeClass} ${colorClass} opacity-75`}
+      className={`pointer-events-none absolute bottom-2 right-2 ${sizeClass} ${colorClass} opacity-45`}
       aria-hidden="true"
     >
-      <path d="M10 22 H20 Q22 22 22 20 V10" fill="none" stroke="currentColor" strokeWidth="1.8" />
-      <path d="M14 19 H19 V14" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M10 22 H20 Q22 22 22 20 V10" fill="none" stroke="currentColor" strokeWidth="1.3" />
     </svg>
   </>
 );
 
 /**
- * 金箔と和風ラインによるRPG見出し装飾ライン
+ * 金箔と和風ラインによる静かな見出し区切り
  */
 export const RpgCrestDivider: React.FC<{
   label?: string;
   className?: string;
 }> = ({ label, className = '' }) => (
-  <div className={`flex items-center gap-2.5 ${className}`} aria-hidden={!label}>
-    <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-[#C6A463]/70 to-[#C6A463]" />
-    <div className="flex items-center gap-1.5 shrink-0">
-      {label && (
-        <span className="font-mincho text-[11px] font-bold tracking-[0.22em] text-[#8C2A1C] dark:text-[#E5B85C]">
-          {label}
-        </span>
-      )}
-    </div>
-    <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent via-[#C6A463]/70 to-[#C6A463]" />
+  <div className={`flex items-center gap-3 ${className}`} aria-hidden={!label}>
+    <div
+      className="h-[1px] flex-1"
+      style={{
+        background: 'linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--wa-gold) 65%, transparent) 100%)',
+      }}
+    />
+    {label && (
+      <span className="font-mincho text-[11px] font-bold tracking-[0.2em] shrink-0 text-[#8C2A1C] dark:text-[#E5B85C]">
+        {label}
+      </span>
+    )}
+    <div
+      className="h-[1px] flex-1"
+      style={{
+        background: 'linear-gradient(270deg, transparent 0%, color-mix(in srgb, var(--wa-gold) 65%, transparent) 100%)',
+      }}
+    />
   </div>
 );
 
 /**
- * RPG家紋風シールド紋章（段位や図鑑ランクなどに使用）
+ * 家紋風印章（段位や図鑑ランクなどに使用）
  */
 export const RpgMonSeal: React.FC<{
   kanji: string;
@@ -77,22 +81,22 @@ export const RpgMonSeal: React.FC<{
     lg: 'w-16 h-16 text-2xl rounded-2xl',
   };
   const styleMap = {
-    gold: 'bg-gradient-to-br from-[#F5E6B8] via-[#C6A463] to-[#92621A] text-[#1F150B] border-2 border-[#FEF3C7] shadow-[0_6px_18px_-4px_rgba(198,164,99,0.55)]',
+    gold: 'bg-gradient-to-br from-[#F5E6B8] via-[#C6A463] to-[#92621A] text-[#1F150B] border border-[#FEF3C7] shadow-[0_4px_14px_-4px_rgba(198,164,99,0.45)]',
     crimson:
-      'bg-gradient-to-br from-[#D04533] via-[#B83B2A] to-[#7F1D1D] text-[#FCF9F2] border-2 border-[#E5B85C]/80 shadow-[0_6px_18px_-4px_rgba(184,59,42,0.45)]',
+      'bg-gradient-to-br from-[#C8402F] via-[#B32E3C] to-[#7F1D1D] text-[#FCF9F2] border border-[#E5B85C]/80 shadow-[0_4px_14px_-4px_rgba(133,29,40,0.4)]',
     emerald:
-      'bg-gradient-to-br from-[#3D7A5B] via-[#2F5D46] to-[#1A3B2B] text-[#FCF9F2] border-2 border-[#A7F3D0]/55 shadow-[0_6px_18px_-4px_rgba(47,93,70,0.45)]',
+      'bg-gradient-to-br from-[#377155] via-[#2A5C44] to-[#1A3B2B] text-[#FCF9F2] border border-[#A7F3D0]/50 shadow-[0_4px_14px_-4px_rgba(42,92,68,0.4)]',
     indigo:
-      'bg-gradient-to-br from-[#2B587D] via-[#1E3F5A] to-[#102536] text-[#FCF9F2] border-2 border-[#93C5FD]/55 shadow-[0_6px_18px_-4px_rgba(30,63,90,0.45)]',
+      'bg-gradient-to-br from-[#2B587D] via-[#1E4463] to-[#102536] text-[#FCF9F2] border border-[#93C5FD]/50 shadow-[0_4px_14px_-4px_rgba(30,68,99,0.4)]',
   };
 
   return (
     <div
       className={`relative font-mincho font-bold flex items-center justify-center shrink-0 select-none ${sizeMap[size]} ${styleMap[tier]}`}
     >
-      <span className="relative z-10 drop-shadow-xs">{kanji}</span>
+      <span className="relative z-10">{kanji}</span>
       <span
-        className="pointer-events-none absolute inset-1 rounded-[inherit] border border-white/25"
+        className="pointer-events-none absolute inset-1 rounded-[inherit] border border-white/20"
         aria-hidden="true"
       />
     </div>

@@ -54,7 +54,7 @@ import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { SiteLogo } from './SiteLogo';
 import { StampCelebrationOverlay, StampCelebrationData } from './StampCelebrationOverlay';
 import { UmeBlossomSvg } from './JapaneseDecorations';
-import { RpgCornerOrnaments, RpgCrestDivider } from './RpgDecorations';
+import { RpgCrestDivider } from './RpgDecorations';
 import {
   playQuizPinponSound,
   playQuizBubuuSound,
@@ -1764,7 +1764,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                           onClick={() => setSelectedVerb(entry)}
                           className="text-[11px] font-semibold text-[#1E3F5A] hover:underline cursor-pointer"
                         >
-                          活用詳細 →
+                          活用詳細を見る
                         </button>
                       </div>
 
@@ -1811,15 +1811,14 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
             {dojoStage === 'select' && (
               <div className="space-y-4 animate-wa-rise max-w-4xl mx-auto w-full">
                 <div className="rpg-frame rounded-2xl p-5 sm:p-6 space-y-4 relative overflow-hidden">
-                  <RpgCornerOrnaments sizeClass="w-4 h-4" />
-                  <RpgCrestDivider label="AUXILIARY QUESTS · 助動詞修練場" />
+                  <RpgCrestDivider label="助動詞 修練場" />
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#C6A463]/35 pb-3">
                     <div>
-                      <h2 className="font-mincho text-lg sm:text-xl font-bold text-[#1F1B18]">
-                        ① 助動詞 練習道場を選択
+                      <h2 className="font-mincho text-lg sm:text-xl font-bold text-[#1F1B18] dark:text-[#F4EFE6]">
+                        助動詞 練習道場を選択
                       </h2>
-                      <p className="text-xs text-[#5C544B] mt-0.5">
-                        道場を選ぶと「② 範囲・出題設定」画面へ進み、開始すると全画面で集中演習できます。
+                      <p className="text-xs text-[#564E45] dark:text-[#C6BCAD] mt-0.5">
+                        道場を選ぶと「範囲・出題設定」画面へ進み、開始すると全画面で集中演習できます。
                       </p>
                     </div>
                   </div>
@@ -1902,7 +1901,6 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                           }}
                           className={`rpg-quest-card p-4 rounded-xl text-left cursor-pointer flex flex-col justify-between gap-2.5 ${item.accent}`}
                         >
-                          <RpgCornerOrnaments sizeClass="w-3 h-3" />
                           <div className="flex items-start justify-between gap-2 relative z-10">
                             <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${item.iconBg}`}>
                               <Icon className="w-4 h-4" />
@@ -1933,7 +1931,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                       <button
                         type="button"
                         onClick={onOpenSeriousTest}
-                        className="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-b from-[#264E6E] to-[#1E3F5A] hover:brightness-110 text-[#FCF9F2] border border-[#93C5FD]/35 border-b-[3px] border-b-[#102536] text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                        className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1E4463] hover:bg-[#16344C] text-[#FCF9F2] border border-[#102536] text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer wa-btn-spring"
                       >
                         <FileCheck2 className="w-4 h-4" />
                         <span>助動詞 本格確認テストへ</span>
@@ -1946,7 +1944,6 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
 
             {dojoStage === 'setup' && (
               <div className="rpg-frame rounded-2xl p-5 sm:p-6 space-y-4 max-w-3xl mx-auto w-full animate-wa-rise relative overflow-hidden">
-                <RpgCornerOrnaments sizeClass="w-4 h-4" />
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5DEC9] pb-3">
                   <div className="flex items-center gap-2.5">
                     <button
@@ -2354,7 +2351,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                             onClick={() => setSelectedVerb(currentFlashEntry)}
                             className="text-xs font-semibold text-[#1E3F5A] hover:underline cursor-pointer"
                           >
-                            「{currentFlashEntry.word}」の例文・意味ごとの見分け方を見る →
+                            「{currentFlashEntry.word}」の例文・意味ごとの見分け方を見る
                           </button>
                         </div>
                       </div>
@@ -2643,8 +2640,8 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
 
                           {!writtenGrade && (
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                              <span className="text-[11px] text-[#6B635B]">
-                                ※ 活用形は「未然形」でも「未然」でも正解になります
+                              <span className="text-[11px] text-[#564E45] dark:text-[#C6BCAD]">
+                                活用形は「未然形」でも「未然」でも正解になります
                               </span>
                               <button
                                 type="submit"

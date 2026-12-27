@@ -39,7 +39,7 @@ import confetti from 'canvas-confetti';
 import { WordWithRelatedDisplay } from './WordWithRelatedDisplay';
 import { getWordKnowledge } from '../utils/wordKnowledge';
 import { UmeBlossomSvg } from './JapaneseDecorations';
-import { RpgCornerOrnaments, RpgMonSeal } from './RpgDecorations';
+import { RpgMonSeal } from './RpgDecorations';
 import { SiteLogo } from './SiteLogo';
 
 interface TimerScreenProps {
@@ -449,7 +449,6 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     return (
       <div className="fixed inset-0 h-[100dvh] overflow-hidden washi-canvas text-[#1F1B18] flex flex-col items-center justify-center p-6 select-none z-50">
         <div className="w-full max-w-md rpg-frame rounded-2xl p-8 flex flex-col items-center text-center space-y-4 relative overflow-hidden">
-          <RpgCornerOrnaments sizeClass="w-4 h-4" />
           <SiteLogo className="w-12 h-12" />
           <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">
             {isJodoshiMode ? '学習対象の助動詞がありません' : '学習対象の古文単語がありません'}
@@ -484,7 +483,6 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
     return (
       <div className="fixed inset-0 h-[100dvh] overflow-hidden washi-canvas text-[#1F1B18] flex flex-col items-center justify-center p-4 sm:p-6 select-none z-50">
         <div className="w-full max-w-md rpg-frame rounded-2xl p-6 sm:p-8 flex flex-col items-center text-center space-y-5 animate-wa-rise relative overflow-hidden">
-          <RpgCornerOrnaments sizeClass="w-4 h-4" />
           <div className="relative">
             <RpgMonSeal kanji="完" tier="gold" size="lg" />
             <UmeBlossomSvg className="w-6 h-6 absolute -top-2.5 -right-2.5 animate-wa-ume" />
@@ -692,8 +690,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
             {/* CONTENT CARD */}
             {effectiveDisplayMode === 'timer_only' ? (
               <div className="w-full rpg-frame rounded-2xl p-4 sm:p-6 flex flex-col items-center text-center relative overflow-hidden">
-                <RpgCornerOrnaments sizeClass="w-3.5 h-3.5" />
-                <div className="flex items-center gap-2 text-xs font-mono text-[#6B635B] mb-2">
+                <div className="flex items-center gap-2 text-xs font-num text-[#564E45] dark:text-[#C6BCAD] mb-2">
                   <span>{isJodoshiMode ? '助動詞番号' : '古文単語番号'}</span>
                   {isJodoshiMode && currentJodoshi ? (
                     <>

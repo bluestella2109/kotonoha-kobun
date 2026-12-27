@@ -247,7 +247,7 @@ export const JodoshiMeaningLines: React.FC<{
           key={idx}
           className={`leading-relaxed ${
             m.isBold
-              ? 'pl-2 border-l-[3px] border-[#B83B2A] bg-[#FDF2F0]/70 dark:bg-[#3A201E]/60 py-0.5 pr-1.5 rounded-r-md'
+              ? 'px-2 py-1 rounded-md border border-[#B32E3C]/28 bg-[#FDF2F0]/80 dark:bg-[#3A201E]/65'
               : ''
           }`}
         >

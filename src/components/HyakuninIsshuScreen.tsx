@@ -1765,12 +1765,12 @@ export const HyakuninIsshuScreen: React.FC<HyakuninIsshuScreenProps> = ({
                     </div>
 
                     {/* Col 2: POS & Conjugation (Red Lane) */}
-                    <div className="border-l-2 border-[#B83B2A]/40 bg-[#FDF7F6] px-2.5 py-2.5 flex flex-col justify-center gap-1">
+                    <div className="border-l border-[#B32E3C]/25 bg-[#FDF7F6] dark:bg-[#2B1D1B] px-2.5 py-2.5 flex flex-col justify-center gap-1">
                       <span className={`self-start px-1.5 py-0.5 rounded border text-[11px] font-bold leading-tight ${posStyle.badge}`}>
                         {tk.pos}
                       </span>
                       {hasConj && (
-                        <div className="text-[11px] leading-snug text-[#8C2A1C] font-medium space-y-0.5">
+                        <div className="text-[11px] leading-snug text-[#8C2A1C] dark:text-[#F5948A] font-medium space-y-0.5">
                           {tk.conjType && <div>活用：{tk.conjType}</div>}
                           {tk.conjForm && <div className="font-bold">形：{tk.conjForm}</div>}
                         </div>
@@ -1781,10 +1781,10 @@ export const HyakuninIsshuScreen: React.FC<HyakuninIsshuScreenProps> = ({
                     <button
                       type="button"
                       onClick={() => toggleTokenPeek(idx)}
-                      className="border-l-2 border-[#1E3F5A]/35 bg-[#F7FAFC] px-3 py-2.5 text-left flex items-center justify-between gap-2 cursor-pointer"
+                      className="border-l border-[#1E4463]/25 bg-[#F7FAFC] dark:bg-[#17232E] px-3 py-2.5 text-left flex items-center justify-between gap-2 cursor-pointer"
                     >
                       <span
-                        className={`text-xs sm:text-sm font-medium text-[#1E3F5A] leading-relaxed transition-all ${
+                        className={`text-xs sm:text-sm font-medium text-[#1E4463] dark:text-[#89C2EE] leading-relaxed transition-all ${
                           redSheetMode && !isRevealed
                             ? 'blur-xs select-none opacity-35'
                             : ''

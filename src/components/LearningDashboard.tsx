@@ -39,7 +39,7 @@ import { getForgettingCurveSummary } from '../utils/forgettingCurve';
 import { POS_LEGEND_ITEMS, getPartOfSpeechInfo } from '../utils/pos';
 import { PartOfSpeechBadge } from './PartOfSpeechBadge';
 import { UmeBlossomSvg } from './JapaneseDecorations';
-import { RpgCornerOrnaments, RpgCrestDivider } from './RpgDecorations';
+import { RpgCrestDivider } from './RpgDecorations';
 import { formatMeaningsPlain, parseMeaningEntries, stripMeaningMarkers } from '../utils/meaning';
 import { DojoMode } from './PracticeDojoScreen';
 
@@ -291,16 +291,14 @@ export const LearningDashboard: React.FC<LearningDashboardProps> = ({
       id="learning-dashboard"
       className="rpg-frame rounded-3xl p-4 sm:p-7 space-y-6 animate-wa-rise relative overflow-hidden"
     >
-      <RpgCornerOrnaments />
-
       {/* Section Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[#C6A463]/40 relative z-10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[#C6A463]/35 relative z-10">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-mincho font-bold text-[#8C2A1C] tracking-[0.2em]">
+          <div className="flex items-center gap-1.5 text-xs font-mincho font-bold text-[#8C2A1C] dark:text-[#E5B85C] tracking-[0.18em]">
             <UmeBlossomSvg className="w-4 h-4" />
-            <span>賢者の分析室・日々の精進録</span>
+            <span>日々の精進録</span>
           </div>
-          <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18] mt-0.5">
+          <h2 className="font-mincho text-xl sm:text-2xl font-bold text-[#1F1B18] dark:text-[#F4EFE6] mt-0.5">
             学習分析ダッシュボード
           </h2>
         </div>

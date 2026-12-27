@@ -806,5 +806,122 @@ export function startSushiBgm(volume: number = 0.5, isFever: boolean = false) {
   sushiBgmTimerId = window.setInterval(playStep, 200);
 }
 
+/**
+ * 静かなUI操作音：控えめな木製タップ音（「コツ」）
+ */
+let lastUiTapAt = 0;
+export function playSoftWoodTapSound(volume: number = 0.4) {
+  const nowMs = Date.now();
+  if (nowMs - lastUiTapAt < 45) return;
+  lastUiTapAt = nowMs;
 
+  const ctx = getAudioContext();
+  if (!ctx) return;
 
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.exponentialRampToValueAtTime(280, now + 0.036);
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1400, now);
+
+    const amp = Math.max(0.008, Math.min(0.14, volume * 0.11));
+    gain.gain.setValueAtTime(amp, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.044);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.048);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 静かな画面遷移音：和紙をすっと引く微かな風音
+ */
+export function playPageSlideSound(volume: number = 0.35) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const dur = 0.085;
+    const bufferSize = Math.floor(ctx.sampleRate * dur);
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+    }
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(650, now);
+    filter.frequency.exponentialRampToValueAtTime(1550, now + dur);
+    filter.Q.setValueAtTime(1.1, now);
+
+    const gain = ctx.createGain();
+    const amp = Math.max(0.006, Math.min(0.09, volume * 0.075));
+    gain.gain.setValueAtTime(amp, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(now);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * 節目達成・満点・昇段時の澄んだ鈴音チャイム
+ */
+export function playMilestoneGoldChime(volume: number = 0.65) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(Math.max(0.01, Math.min(0.85, volume)), now);
+    masterGain.connect(ctx.destination);
+
+    // Gentle Yo pentatonic bell shimmer (G5, A5, D6, G6)
+    const tones = [
+      { freq: 783.99, delay: 0, dur: 0.45, peak: 0.2 },
+      { freq: 880.0, delay: 0.09, dur: 0.5, peak: 0.22 },
+      { freq: 1174.66, delay: 0.19, dur: 0.68, peak: 0.26 },
+      { freq: 1567.98, delay: 0.3, dur: 0.9, peak: 0.18 },
+    ];
+
+    tones.forEach(({ freq, delay, dur, peak }) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + delay);
+
+      g.gain.setValueAtTime(0.001, now + delay);
+      g.gain.linearRampToValueAtTime(peak, now + delay + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(now + delay);
+      osc.stop(now + delay + dur + 0.02);
+    });
+  } catch {
+    // ignore
+  }
+}

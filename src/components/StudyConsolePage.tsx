@@ -32,7 +32,6 @@ import { getForgettingCurveSummary } from '../utils/forgettingCurve';
 import { hasBoldMeaning } from '../utils/meaning';
 import { WordWithRelatedDisplay } from './WordWithRelatedDisplay';
 import { UmeBlossomSvg } from './JapaneseDecorations';
-import { RpgCornerOrnaments } from './RpgDecorations';
 import { DojoMode } from './PracticeDojoScreen';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { WordSetQuickBar } from './WordSetQuickBar';
@@ -426,7 +425,6 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch animate-wa-rise">
           {/* Left Zone: Urushi & Washi Timepiece + 4 Game Modes */}
           <section className="lg:col-span-7 rpg-frame rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden">
-            <RpgCornerOrnaments sizeClass="w-4 h-4" />
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-mincho text-[#8C2A1C] tracking-widest mb-1">
@@ -696,7 +694,6 @@ export const StudyConsolePage: React.FC<StudyConsolePageProps> = ({
 
           {/* Right Zone: Subject Switcher (Words vs Auxiliary Verbs) + Range + Launch */}
           <section className="lg:col-span-5 rpg-frame rounded-2xl p-4 sm:p-7 flex flex-col justify-between gap-5 relative overflow-hidden">
-            <RpgCornerOrnaments sizeClass="w-4 h-4" />
             <div className="space-y-4">
               {onStartJodoshiTimer && (
                 <div className="p-1 rounded-xl bg-[#EFE8D8] border border-[#DDD4C0] grid grid-cols-2 gap-1">

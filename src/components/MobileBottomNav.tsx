@@ -104,12 +104,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       )}
 
       {/* Main Sticky Bottom Bar */}
-      <div className="bg-[#1B1613]/95 border-t-2 border-[#C6A463]/80 backdrop-blur-md shadow-[0_-6px_24px_rgba(0,0,0,0.32)] pb-safe">
-        <div className="grid grid-cols-5 gap-1 px-1.5 py-1.5 max-w-lg mx-auto">
+      <div className="bg-[#1B1613]/95 border-t border-[#C6A463]/55 backdrop-blur-md pb-safe">
+        <div className="grid grid-cols-5 gap-1 px-1.5 py-1 max-w-lg mx-auto">
           {[
             { id: 'home' as const, label: 'ホーム', icon: Home },
             { id: 'console' as const, label: '稽古台', icon: Clock },
-            { id: 'wordbook' as const, label: '単語図鑑', icon: BookOpen },
+            { id: 'wordbook' as const, label: '単語帳', icon: BookOpen },
             { id: 'hyakunin' as const, label: '百人一首', icon: Sparkles },
           ].map(item => {
             const Icon = item.icon;
@@ -122,14 +122,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                   setIsGrammarSheetOpen(false);
                   onNavigate(item.id);
                 }}
-                className={`min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-1 py-1 transition-all cursor-pointer ${
+                className={`min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-1 py-1 transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#B83B2A] text-[#FCF9F2] ring-1 ring-[#E5B85C]/80 shadow-xs'
+                    ? 'bg-[#B32E3C] text-[#FCF9F2]'
                     : 'text-[#D8CFC0] hover:bg-white/10 active:scale-95'
                 }`}
                 aria-current={active ? 'page' : undefined}
               >
-                <Icon className={`w-4 h-4 ${active ? 'text-[#FDE68A]' : 'text-[#C2B8AA]'}`} />
+                <Icon className={`w-4 h-4 ${active ? 'text-[#FDE68A]' : 'text-[#C6BCAD]'}`} />
                 <span className="text-[10px] font-bold leading-none whitespace-nowrap">
                   {item.label}
                 </span>
@@ -141,15 +141,15 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             type="button"
             onClick={() => setIsGrammarSheetOpen(prev => !prev)}
             aria-expanded={isGrammarSheetOpen}
-            className={`min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-1 py-1 transition-all cursor-pointer ${
+            className={`min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-1 py-1 transition-all cursor-pointer ${
               isGrammarActive || isGrammarSheetOpen
-                ? 'bg-[#B83B2A] text-[#FCF9F2] ring-1 ring-[#E5B85C]/80 shadow-xs'
+                ? 'bg-[#B32E3C] text-[#FCF9F2]'
                 : 'text-[#D8CFC0] hover:bg-white/10 active:scale-95'
             }`}
           >
             <ScrollText
               className={`w-4 h-4 ${
-                isGrammarActive || isGrammarSheetOpen ? 'text-[#FDE68A]' : 'text-[#C2B8AA]'
+                isGrammarActive || isGrammarSheetOpen ? 'text-[#FDE68A]' : 'text-[#C6BCAD]'
               }`}
             />
             <span className="text-[10px] font-bold leading-none whitespace-nowrap">

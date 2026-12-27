@@ -80,12 +80,12 @@ export const WaCutinOverlay: React.FC<WaCutinOverlayProps> = ({
       className="pointer-events-none fixed inset-x-0 top-1/4 sm:top-[22%] z-[97] flex justify-center px-3 overflow-hidden"
     >
       <div
-        className={`w-full max-w-2xl rounded-2xl border-y-2 border-x bg-gradient-to-r px-5 py-3.5 shadow-2xl flex items-center justify-center gap-4 ${
+        className={`w-full max-w-2xl rounded-2xl border bg-gradient-to-r px-5 py-3.5 shadow-xl flex items-center justify-center gap-4 ${
           style.band
         } ${isCalm ? 'animate-wa-rise' : 'animate-wa-cutin-band'}`}
       >
         <div
-          className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl border-2 font-mincho text-2xl sm:text-3xl font-black flex items-center justify-center shrink-0 shadow-lg ${
+          className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl border font-mincho text-2xl sm:text-3xl font-bold flex items-center justify-center shrink-0 shadow-md ${
             style.seal
           } ${isCalm ? '' : 'animate-wa-cutin-seal'}`}
         >
@@ -95,12 +95,12 @@ export const WaCutinOverlay: React.FC<WaCutinOverlayProps> = ({
         <div className="min-w-0 text-left">
           <div className="flex items-center gap-1.5">
             <UmeBlossomSvg className="w-4 h-4 shrink-0" petalColor="#FDE68A" />
-            <span className={`font-mincho text-lg sm:text-2xl font-black tracking-wider text-[#FCF9F2]`}>
+            <span className="font-mincho text-lg sm:text-2xl font-bold tracking-wider text-[#FCF9F2]">
               {activeCutin.title}
             </span>
           </div>
           {activeCutin.subtitle && (
-            <p className={`text-xs sm:text-sm font-semibold mt-0.5 ${style.accent}`}>
+            <p className={`text-xs sm:text-sm font-medium mt-0.5 ${style.accent}`}>
               {activeCutin.subtitle}
             </p>
           )}

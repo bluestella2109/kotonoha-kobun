@@ -2,15 +2,23 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  /* Typography Tokens */
+  --font-display: 'Shippori Mincho', serif;
+  --font-sans: 'Noto Sans JP', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Core Washi & Sumi Palette */
   --wa-canvas-bg: #F5F0E6;
   --wa-surface: #FCF9F2;
   --wa-surface-alt: #F5F0E6;
   --wa-surface-elevated: #EFE8D8;
   --wa-ink: #1F1B18;
-  --wa-ink-muted: #5C544B;
+  --wa-ink-muted: #564E45;
   --wa-border: #D4CBB8;
   --wa-border-subtle: #E5DEC9;
   --wa-border-strong: #CFC5B0;
+
+  /* Season Accent Tokens */
   --wa-season-accent: #B32E3C;
   --wa-season-accent-hover: #96232F;
   --wa-season-accent-deep: #851D28;
@@ -23,6 +31,31 @@
   --wa-hero-via: #F7EFE0;
   --wa-hero-to: #EFE2CA;
   --wa-gold: #C6A463;
+
+  /* Semantic Status Tokens (WCAG AA Light) */
+  --wa-success: #2A5C44;
+  --wa-success-bg: #EDF6F1;
+  --wa-success-border: rgba(42, 92, 68, 0.38);
+  --wa-warning: #8F540E;
+  --wa-warning-bg: #FCF4E4;
+  --wa-warning-border: rgba(180, 105, 20, 0.42);
+  --wa-danger: #9B2B22;
+  --wa-danger-bg: #FDF1EF;
+  --wa-danger-border: rgba(184, 59, 42, 0.42);
+  --wa-info: #1E4463;
+  --wa-info-bg: #EEF4F9;
+  --wa-info-border: rgba(30, 68, 99, 0.36);
+
+  /* Elevation & Motion Tokens */
+  --wa-shadow-card: 0 2px 10px -6px rgba(31, 27, 24, 0.12);
+  --wa-shadow-elevated: 0 10px 26px -14px rgba(31, 27, 24, 0.2);
+  --wa-radius-sm: 0.5rem;
+  --wa-radius-md: 0.75rem;
+  --wa-radius-lg: 1rem;
+  --wa-radius-xl: 1.5rem;
+  --wa-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --wa-dur-tap: 160ms;
+  --wa-dur-page: 460ms;
 }
 
 /* 春・桜：柔らかな桜色・薄紅和紙と新芽の配色 */
@@ -124,11 +157,28 @@
   --wa-surface-alt: #25201C;
   --wa-surface-elevated: #2E2822;
   --wa-ink: #F4EFE6;
-  --wa-ink-muted: #C2B8AA;
+  --wa-ink-muted: #C6BCAD;
   --wa-border: #3E362E;
   --wa-border-subtle: #352E27;
   --wa-border-strong: #4C4238;
   --wa-gold: #E5B85C;
+
+  /* Semantic Status Tokens (WCAG AA Dark) */
+  --wa-success: #79D4A5;
+  --wa-success-bg: #152920;
+  --wa-success-border: rgba(121, 212, 165, 0.36);
+  --wa-warning: #F2C86D;
+  --wa-warning-bg: #2B2214;
+  --wa-warning-border: rgba(242, 200, 109, 0.38);
+  --wa-danger: #F5948A;
+  --wa-danger-bg: #321A18;
+  --wa-danger-border: rgba(245, 148, 138, 0.4);
+  --wa-info: #89C2EE;
+  --wa-info-bg: #172736;
+  --wa-info-border: rgba(137, 194, 238, 0.36);
+
+  --wa-shadow-card: 0 6px 20px -10px rgba(0, 0, 0, 0.55);
+  --wa-shadow-elevated: 0 14px 32px -12px rgba(0, 0, 0, 0.72);
 }
 
 :root.dark[data-season="sakura"] {
@@ -249,26 +299,44 @@
   body {
     background-color: var(--wa-canvas-bg);
     color: var(--wa-ink);
-    font-family: 'Noto Sans JP', sans-serif;
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color 0.35s ease, color 0.35s ease;
+    transition: background-color 0.32s ease, color 0.32s ease;
+  }
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="tab"]:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid var(--wa-season-accent);
+    outline-offset: 2px;
   }
 }
 
-.font-mincho {
-  font-family: 'Shippori Mincho', serif;
+.font-mincho,
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono,
+.font-num {
+  font-family: var(--font-mono);
+  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .font-7seg {
-  font-family: 'DSEG7-Classic', 'JetBrains Mono', monospace;
+  font-family: 'DSEG7-Classic', var(--font-mono);
   font-feature-settings: "tnum" 1;
   font-variant-numeric: tabular-nums;
 }
 
 .font-timer {
-  font-family: 'DSEG7-Classic', 'JetBrains Mono', monospace;
+  font-family: 'DSEG7-Classic', var(--font-mono);
   font-feature-settings: "tnum" 1;
   font-variant-numeric: tabular-nums;
 }
@@ -1522,71 +1590,73 @@ html.dark select {
   will-change: opacity;
 }
 
-/* ================= 洗練された和風デザインシステム ================= */
+/* ================= 洗練された静謐な和風デザインシステム ================= */
 .rpg-frame {
   position: relative;
   background-color: var(--wa-surface);
-  border: 1px solid color-mix(in srgb, var(--wa-gold) 48%, var(--wa-border));
-  box-shadow: 0 6px 20px -12px rgba(31, 27, 24, 0.14);
+  border: 1px solid color-mix(in srgb, var(--wa-gold) 36%, var(--wa-border));
+  box-shadow: var(--wa-shadow-card);
+  transition: background-color 0.28s ease, border-color 0.28s ease;
 }
 
 html.dark .rpg-frame {
   background-color: var(--wa-surface);
-  border: 1px solid color-mix(in srgb, var(--wa-gold) 42%, transparent);
-  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.6);
+  border: 1px solid color-mix(in srgb, var(--wa-gold) 32%, var(--wa-border));
+  box-shadow: var(--wa-shadow-card);
 }
 
 .rpg-status-hud {
   background: linear-gradient(135deg, #211915 0%, #2B211C 100%);
-  border: 1px solid rgba(229, 184, 92, 0.45);
-  box-shadow: 0 8px 22px -10px rgba(15, 11, 9, 0.45);
+  border: 1px solid rgba(229, 184, 92, 0.42);
+  box-shadow: var(--wa-shadow-elevated);
   color: #FCF9F2;
 }
 
 .rpg-quest-card {
   position: relative;
   background-color: var(--wa-surface);
-  border: 1px solid color-mix(in srgb, var(--wa-gold) 40%, var(--wa-border));
-  box-shadow: 0 4px 14px -8px rgba(31, 27, 24, 0.1);
+  border: 1px solid color-mix(in srgb, var(--wa-gold) 30%, var(--wa-border));
+  box-shadow: var(--wa-shadow-card);
   transition:
-    transform 170ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 170ms ease,
-    box-shadow 170ms ease;
+    transform var(--wa-dur-tap) var(--wa-ease-out),
+    border-color var(--wa-dur-tap) ease,
+    background-color var(--wa-dur-tap) ease;
 }
 
 .rpg-quest-card:hover {
   transform: translate3d(0, -2px, 0);
   border-color: var(--wa-season-accent);
-  box-shadow: 0 10px 22px -12px rgba(31, 27, 24, 0.18);
 }
 
 .rpg-quest-card:active {
-  transform: translate3d(0, 1px, 0) scale(0.99);
+  transform: translate3d(0, 0.5px, 0) scale(0.988);
 }
 
 .rpg-btn-primary {
   background: linear-gradient(180deg, var(--wa-season-accent) 0%, var(--wa-season-accent-hover) 100%);
   color: #FCF9F2;
   border: 1px solid var(--wa-season-accent-deep);
-  box-shadow: 0 4px 12px -6px rgba(133, 29, 40, 0.38);
-  transition: transform 140ms ease, filter 140ms ease;
+  box-shadow: 0 3px 10px -5px rgba(133, 29, 40, 0.36);
+  transition: transform var(--wa-dur-tap) var(--wa-ease-out), opacity var(--wa-dur-tap) ease;
 }
 
 .rpg-btn-primary:hover:not(:disabled) {
   transform: translate3d(0, -1px, 0);
-  filter: brightness(1.06);
+  opacity: 0.94;
 }
 
 .rpg-btn-primary:active:not(:disabled) {
-  transform: translate3d(0, 1px, 0);
+  transform: translate3d(0, 1px, 0) scale(0.982);
 }
 
 .rpg-btn-wood {
   background-color: var(--wa-surface);
   color: var(--wa-ink);
-  border: 1px solid color-mix(in srgb, var(--wa-gold) 42%, var(--wa-border-strong));
-  box-shadow: 0 2px 8px -5px rgba(31, 27, 24, 0.1);
-  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
+  border: 1px solid color-mix(in srgb, var(--wa-gold) 34%, var(--wa-border-strong));
+  transition:
+    transform var(--wa-dur-tap) var(--wa-ease-out),
+    border-color var(--wa-dur-tap) ease,
+    background-color var(--wa-dur-tap) ease;
 }
 
 .rpg-btn-wood:hover:not(:disabled) {
@@ -1596,22 +1666,143 @@ html.dark .rpg-frame {
 }
 
 .rpg-btn-wood:active:not(:disabled) {
-  transform: translate3d(0, 1px, 0);
+  transform: translate3d(0, 0.5px, 0) scale(0.982);
 }
 
 .rpg-exp-track {
-  background: rgba(15, 12, 10, 0.35);
-  border: 1px solid rgba(229, 184, 92, 0.4);
+  background: color-mix(in srgb, var(--wa-ink) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--wa-gold) 38%, transparent);
+}
+
+html.dark .rpg-exp-track {
+  background: rgba(15, 12, 10, 0.45);
+  border: 1px solid rgba(229, 184, 92, 0.36);
 }
 
 .rpg-exp-fill {
-  background: linear-gradient(90deg, #D97706 0%, #F59E0B 55%, #FDE68A 100%);
+  background: linear-gradient(90deg, var(--wa-season-accent) 0%, var(--wa-gold) 100%);
 }
 
 .rpg-header-bar {
   background: color-mix(in srgb, var(--wa-surface) 94%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--wa-gold) 42%, var(--wa-border));
-  box-shadow: 0 2px 12px -8px rgba(31, 27, 24, 0.14);
+  border-bottom: 1px solid color-mix(in srgb, var(--wa-gold) 34%, var(--wa-border));
+  box-shadow: 0 2px 10px -8px rgba(31, 27, 24, 0.14);
+}
+
+/* 第4段階：正誤・節目・ボタン共通マイクロ演出（コンポジター専用） */
+@keyframes waCorrectPop {
+  0% {
+    transform: scale(0.985);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.018);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes waWrongNudge {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-5px, 0, 0); }
+  45% { transform: translate3d(5px, 0, 0); }
+  70% { transform: translate3d(-3px, 0, 0); }
+  88% { transform: translate3d(2px, 0, 0); }
+}
+
+@keyframes waGoldFoilBurst {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.45) rotate(0deg);
+  }
+  20% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--burst-x, 40px), var(--burst-y, -60px), 0) scale(1.05) rotate(var(--burst-r, 220deg));
+  }
+}
+
+.wa-correct-pop {
+  animation: waCorrectPop 0.34s var(--wa-ease-out) both;
+}
+
+.wa-wrong-shake {
+  animation: waWrongNudge 0.34s ease-in-out;
+}
+
+.wa-gold-burst-particle {
+  animation: waGoldFoilBurst 1.05s var(--wa-ease-out) forwards;
+  will-change: transform, opacity;
+}
+
+.wa-semantic-success {
+  background-color: var(--wa-success-bg);
+  border-color: var(--wa-success-border);
+  color: var(--wa-success);
+}
+
+.wa-semantic-warning {
+  background-color: var(--wa-warning-bg);
+  border-color: var(--wa-warning-border);
+  color: var(--wa-warning);
+}
+
+.wa-semantic-danger {
+  background-color: var(--wa-danger-bg);
+  border-color: var(--wa-danger-border);
+  color: var(--wa-danger);
+}
+
+.wa-semantic-info {
+  background-color: var(--wa-info-bg);
+  border-color: var(--wa-info-border);
+  color: var(--wa-info);
+}
+
+/* 縦書き欧文ウォーターマーク（鹿猿狐ビルヂング参考） */
+.wa-vertical-latin {
+  writing-mode: vertical-rl;
+  -webkit-writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+/* 絵巻物の軸・金縁フレーム（鳥獣戯画参考） */
+.wa-scroll-rod {
+  height: 7px;
+  background: linear-gradient(
+    90deg,
+    #8C5E35 0%,
+    #C6945A 16%,
+    #B07842 50%,
+    #C6945A 84%,
+    #8C5E35 100%
+  );
+  border-top: 1px solid rgba(252, 249, 242, 0.32);
+  border-bottom: 1px solid rgba(58, 36, 18, 0.38);
+}
+
+html.dark .wa-scroll-rod {
+  background: linear-gradient(
+    90deg,
+    #4A311C 0%,
+    #78532F 20%,
+    #634224 50%,
+    #78532F 80%,
+    #4A311C 100%
+  );
+  border-top: 1px solid rgba(229, 184, 92, 0.32);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.55);
+}
+
+/* タッチ操作端末での最低操作領域確保補助 */
+.wa-touch-target {
+  min-height: 44px;
+  min-width: 44px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1619,8 +1810,12 @@ html.dark .rpg-frame {
   .rpg-btn-primary,
   .rpg-btn-wood,
   .wa-btn-spring,
-  .wa-card-interactive {
+  .wa-card-interactive,
+  .wa-correct-pop,
+  .wa-wrong-shake,
+  .wa-gold-burst-particle {
     transition: none !important;
+    animation: none !important;
     transform: none !important;
   }
 }

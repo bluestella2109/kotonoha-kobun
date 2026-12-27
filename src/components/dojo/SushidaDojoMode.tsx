@@ -1135,7 +1135,7 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
                         {c.desc}
                       </div>
                       <div className="text-[11px] font-bold text-[#B83B2A]">
-                        クリックして開店スタート →
+                        タップして開店スタート
                       </div>
                     </div>
                   </button>
@@ -1306,18 +1306,18 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
               </div>
 
               {/* 皿ランク内訳バー */}
-              <div className="flex flex-wrap items-center justify-center gap-2 pt-1 border-t border-dashed border-[#D4CBB8] text-[11px] font-bold">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF2E1] border border-[#D4CBB8] text-[#5C544B]">
+              <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-1 border-t border-dashed border-[#D4CBB8] text-[11px] font-bold font-num">
+                <span className="inline-flex items-center gap-1.5 text-[#564E45] dark:text-[#C6BCAD]">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#D6382E]" />
-                  並皿 ×{plateTierCounts.regular}
+                  並皿 {plateTierCounts.regular}皿
                 </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FDF8EC] border border-[#D97706]/50 text-[#92400E]">
+                <span className="inline-flex items-center gap-1.5 text-[#8F540E] dark:text-[#F2C86D]">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#2A221F] ring-1 ring-[#E5B85C]" />
-                  特選（大トロ・ウニ等） ×{plateTierCounts.premium}
+                  特選（大トロ・ウニ等） {plateTierCounts.premium}皿
                 </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-gradient-to-r from-[#FEF3C7] via-[#FDE68A] to-[#FEF3C7] border border-[#D97706] text-[#78350F] shadow-2xs">
+                <span className="inline-flex items-center gap-1.5 text-[#78350F] dark:text-[#FDE68A]">
                   <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] ring-1 ring-[#FEF08A]" />
-                  極上金皿 ×{plateTierCounts.gold}
+                  極上金皿 {plateTierCounts.gold}皿
                 </span>
               </div>
             </div>

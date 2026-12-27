@@ -3,7 +3,6 @@ import { BookOpen, Play, Sparkles, Utensils } from 'lucide-react';
 import { ChapterMasterySummary } from '../utils/masteryMap';
 import { TimeMoodId, useAppTheme } from '../utils/theme';
 import { DojoMode } from './PracticeDojoScreen';
-import { RpgCornerOrnaments } from './RpgDecorations';
 
 interface CastleGrowthScrollProps {
   chapters: ChapterMasterySummary[];
@@ -165,7 +164,6 @@ export const CastleGrowthScroll: React.FC<CastleGrowthScrollProps> = ({
       aria-label="七章絵巻・古文城下の成長"
       className="rpg-frame rounded-3xl p-5 sm:p-7 space-y-4 animate-wa-rise relative overflow-hidden"
     >
-      <RpgCornerOrnaments sizeClass="w-4 h-4" />
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E5DEC9] dark:border-[#352E27]">
         <div>
@@ -273,7 +271,7 @@ export const CastleGrowthScroll: React.FC<CastleGrowthScrollProps> = ({
               type="button"
               onClick={() => onStartWordsTimer(selectedChapter.focusWordIds)}
               disabled={selectedChapter.focusWordIds.length === 0}
-              className="rpg-btn-primary min-h-[42px] px-4 py-2 rounded-xl disabled:opacity-45 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="rpg-btn-primary min-h-[44px] px-4 py-2 rounded-xl disabled:opacity-45 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>この章を復習タイマー</span>
@@ -282,7 +280,7 @@ export const CastleGrowthScroll: React.FC<CastleGrowthScrollProps> = ({
               type="button"
               onClick={() => onStartWordsDojo(selectedChapter.focusWordIds, 'quiz')}
               disabled={selectedChapter.focusWordIds.length === 0}
-              className="rpg-btn-wood min-h-[42px] px-3.5 py-2 rounded-xl disabled:opacity-45 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="rpg-btn-wood min-h-[44px] px-3.5 py-2 rounded-xl disabled:opacity-45 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#B46914]" />
               <span>かるた</span>
@@ -291,7 +289,7 @@ export const CastleGrowthScroll: React.FC<CastleGrowthScrollProps> = ({
               type="button"
               onClick={() => onStartWordsDojo(selectedChapter.focusWordIds, 'sushida')}
               disabled={selectedChapter.focusWordIds.length === 0}
-              className="rpg-btn-wood min-h-[42px] px-3.5 py-2 rounded-xl disabled:opacity-45 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="rpg-btn-wood min-h-[44px] px-3.5 py-2 rounded-xl disabled:opacity-45 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Utensils className="w-3.5 h-3.5 text-[#B83B2A]" />
               <span>寿司打</span>
@@ -299,7 +297,7 @@ export const CastleGrowthScroll: React.FC<CastleGrowthScrollProps> = ({
             <button
               type="button"
               onClick={onOpenWordbook}
-              className="rpg-btn-wood min-h-[42px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="rpg-btn-wood min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <BookOpen className="w-3.5 h-3.5 text-[#1E3F5A]" />
               <span>秘録図鑑</span>

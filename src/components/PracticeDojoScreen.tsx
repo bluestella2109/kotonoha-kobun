@@ -67,7 +67,7 @@ import { BossBattleMode } from './dojo/BossBattleMode';
 import { ContextQuizMode } from './dojo/ContextQuizMode';
 import { SushidaDojoMode } from './dojo/SushidaDojoMode';
 import { triggerWaCutin } from '../utils/cutin';
-import { RpgCornerOrnaments, RpgCrestDivider, RpgMonSeal } from './RpgDecorations';
+import { RpgCrestDivider, RpgMonSeal } from './RpgDecorations';
 
 export type DojoMode =
   | 'select'
@@ -1382,14 +1382,13 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
               onClick={() => switchMode('sushida')}
               className="rpg-quest-card w-full rounded-2xl p-4 sm:p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer disabled:opacity-45"
             >
-              <RpgCornerOrnaments sizeClass="w-3.5 h-3.5" />
               <div className="flex items-start sm:items-center gap-3.5 relative z-10">
                 <RpgMonSeal kanji="寿" tier="crimson" size="md" />
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums text-[#8C2A1C] font-bold">
-                    <span>FEATURED QUEST · 回転寿司タイピング</span>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-num text-[#8C2A1C] dark:text-[#E5B85C] font-bold">
+                    <span>回転寿司タイピング</span>
                     <span aria-hidden="true">·</span>
-                    <span>3,000円〜10,000円コース</span>
+                    <span>3,000円から10,000円コース</span>
                   </div>
                   <h2 className="font-mincho text-xl font-bold text-[#1F1B18]">
                     古文寿司打（すしだ）
@@ -1474,7 +1473,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     onClick={() => switchMode(card.id)}
                     className="rpg-quest-card rounded-2xl p-5 sm:p-6 text-left flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                   >
-                    <RpgCornerOrnaments sizeClass="w-3 h-3" />
                     <div className="space-y-3 relative z-10">
                       <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
@@ -1513,7 +1511,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
             {/* 3 Specialty Focus Modes: Bold-only Karuta, Reverse Quiz, Polysemy All-Select */}
             <div className="space-y-2.5 pt-1">
-              <RpgCrestDivider label="SPECIALTY QUESTS · 集中特訓モード" />
+              <RpgCrestDivider label="集中特訓モード" />
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {[
@@ -1557,7 +1555,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       onClick={() => switchMode(spec.id)}
                       className="rpg-quest-card rounded-2xl p-4 text-left flex flex-col justify-between gap-3 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                     >
-                      <RpgCornerOrnaments sizeClass="w-3 h-3" />
                       <div className="space-y-2 relative z-10">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -1587,7 +1584,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
 
             {/* 3 Interactive Modes: Typing Dojo, Boss Battle, Context Quiz */}
             <div className="space-y-2.5 pt-1">
-              <RpgCrestDivider label="MASTER BATTLES · 決戦＆実戦道場" />
+              <RpgCrestDivider label="決戦・実戦道場" />
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {[
@@ -1631,7 +1628,6 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       onClick={() => switchMode(spec.id)}
                       className="rpg-quest-card rounded-2xl p-4 text-left flex flex-col justify-between gap-3 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
                     >
-                      <RpgCornerOrnaments sizeClass="w-3 h-3" />
                       <div className="space-y-2 relative z-10">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -2723,8 +2719,8 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       <span className="font-mono font-bold text-base text-[#B46914] tabular-nums">
                         {rushScore}点
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-[#EFE8D8] border border-[#DDD4C0] font-mono font-bold text-[#1F1B18]">
-                        ×{rushMultiplier.toFixed(1)}
+                      <span className="font-num font-bold text-[#1F1B18] dark:text-[#F4EFE6]">
+                        {rushMultiplier.toFixed(1)}倍
                       </span>
                       {rushCombo >= 2 && (
                         <span className="inline-flex items-center gap-1 text-[#B83B2A] font-bold">

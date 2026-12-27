@@ -121,8 +121,8 @@ export const PosConjugationWizard: React.FC<PosConjugationWizardProps> = ({
       {/* STEP 1: Choose ③ 品詞 via buttons */}
       {step === 'pos' && (
         <div className="space-y-2">
-          <div className="text-xs font-semibold text-[#5C544B]">
-            ③ 品詞をボタンで選択してください：
+          <div className="text-xs font-semibold text-[#564E45] dark:text-[#C6BCAD]">
+            手順1：品詞をボタンで選択してください
           </div>
           <div className={`grid ${compact ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-3 sm:grid-cols-6'} gap-1.5`}>
             {POS_WIZARD_OPTIONS.map(opt => {
@@ -156,8 +156,8 @@ export const PosConjugationWizard: React.FC<PosConjugationWizardProps> = ({
       {step === 'conjugation' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="text-xs font-semibold text-[#5C544B]">
-              ④ 活用の種類を選択（{activeConfig ? `${activeConfig.fullLabel}` : partOfSpeech}）：
+            <div className="text-xs font-semibold text-[#564E45] dark:text-[#C6BCAD]">
+              手順2：活用の種類を選択（{activeConfig ? `${activeConfig.fullLabel}` : partOfSpeech}）
             </div>
             <button
               type="button"

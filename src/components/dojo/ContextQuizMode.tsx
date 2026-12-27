@@ -254,8 +254,8 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
           </div>
 
           {/* Classical Scroll Excerpt */}
-          <div className="p-4 sm:p-5 rounded-xl bg-[#F5F0E6] border-l-4 border-[#B83B2A] shadow-inner">
-            <p className="font-mincho text-base sm:text-lg leading-loose text-[#1F1B18]">
+          <div className="p-4 sm:p-5 rounded-xl bg-[#F5F0E6] dark:bg-[#25201C] border border-[#D4CBB8] dark:border-[#3E362E]">
+            <p className="font-mincho text-base sm:text-lg leading-loose text-[#1F1B18] dark:text-[#F4EFE6]">
               {renderHighlightedExcerpt(currentQ.excerpt, currentQ.targetForm)}
             </p>
           </div>
@@ -274,8 +274,8 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
             </div>
           )}
 
-          <div className="text-xs font-semibold text-[#5C544B] flex items-center gap-1.5">
-            <BookOpen className="w-3.5 h-3.5 text-[#B83B2A]" />
+          <div className="text-xs font-semibold text-[#564E45] dark:text-[#C6BCAD] flex items-center gap-1.5">
+            <BookOpen className="w-3.5 h-3.5 text-[#B32E3C]" />
             <span>傍線・強調語「{currentQ.targetForm}」の文脈に合う意味はどれか？</span>
           </div>
 
@@ -284,14 +284,14 @@ export const ContextQuizMode: React.FC<ContextQuizModeProps> = ({
               const revealed = pickedIdx !== null;
               const isPicked = pickedIdx === cIdx;
               let cls =
-                'bg-[#FCF9F2] border-[#DDD4C0] hover:border-[#6B3FA0] text-[#1F1B18]';
+                'bg-[#FCF9F2] dark:bg-[#1E1A17] border-[#DDD4C0] dark:border-[#3E362E] hover:border-[#B32E3C] text-[#1F1B18] dark:text-[#F4EFE6]';
               if (revealed) {
                 if (choice.isCorrect) {
-                  cls = 'bg-[#ECFDF5] border-[#2F5D46] text-[#2F5D46] font-bold';
+                  cls = 'wa-semantic-success wa-correct-pop font-bold';
                 } else if (isPicked) {
-                  cls = 'bg-[#FDF2F0] border-[#B83B2A] text-[#8C2A1C]';
+                  cls = 'wa-semantic-danger wa-wrong-shake';
                 } else {
-                  cls = 'bg-[#F5F0E6] border-[#E5DEC9] opacity-55';
+                  cls = 'bg-[#F5F0E6] dark:bg-[#25201C] border-[#E5DEC9] dark:border-[#352E27] opacity-55';
                 }
               }
 

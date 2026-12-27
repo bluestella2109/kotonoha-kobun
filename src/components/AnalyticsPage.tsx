@@ -55,11 +55,11 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
               className="w-7 h-7 sm:w-8 sm:h-8 object-contain bg-transparent shrink-0 drop-shadow-xs"
             />
             <div className="min-w-0">
-              <div className="text-[9px] font-mincho tracking-[0.2em] text-[#8C2A1C] hidden sm:block">
-                賢者の記録室
+              <div className="text-[10px] font-mincho tracking-[0.18em] text-[#8C2A1C] dark:text-[#E5B85C] hidden sm:block">
+                学習記録と分析
               </div>
-              <h1 className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] truncate">
-                学習分析・和風格子暦
+              <h1 className="font-mincho text-base sm:text-xl font-bold text-[#1F1B18] dark:text-[#F4EFE6] truncate">
+                学習分析・7日格子暦
               </h1>
             </div>
           </div>
@@ -71,23 +71,23 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({
             <button
               type="button"
               onClick={onOpenHistory}
-              className="min-h-[40px] px-3 py-1.5 rounded-lg rpg-btn-wood text-xs font-semibold text-[#8C2A1C] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-3 py-1.5 rounded-lg rpg-btn-wood text-xs font-semibold text-[#8C2A1C] dark:text-[#E5B85C] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <Award className="w-4 h-4 text-[#B83B2A]" />
+              <Award className="w-4 h-4 text-[#B32E3C]" />
               <span className="hidden sm:inline">朱印帳・履歴</span>
             </button>
             <button
               type="button"
               onClick={onOpenWordbook}
-              className="min-h-[40px] px-3 py-1.5 rounded-lg rpg-btn-wood text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-3 py-1.5 rounded-lg rpg-btn-wood text-xs font-medium flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              <BookOpen className="w-4 h-4 text-[#1E3F5A]" />
-              <span className="hidden sm:inline">秘録図鑑</span>
+              <BookOpen className="w-4 h-4 text-[#1E4463] dark:text-[#89C2EE]" />
+              <span className="hidden sm:inline">単語帳</span>
             </button>
             <button
               type="button"
               onClick={onOpenConsole}
-              className="min-h-[40px] px-3 py-1.5 rounded-lg rpg-btn-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] px-3 py-1.5 rounded-lg rpg-btn-primary text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <Clock className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">稽古台へ</span>
