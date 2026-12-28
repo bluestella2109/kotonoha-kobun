@@ -30,6 +30,7 @@ import {
   Volume2,
   X,
   XCircle,
+  FileDown,
 } from 'lucide-react';
 import {
   HYAKUNIN_ISSHU_POEMS,
@@ -50,6 +51,7 @@ import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { SiteLogo } from './SiteLogo';
 import { QuizStageFrame } from './dojo/QuizStageFrame';
 import { playCardFlipSound, playQuizBubuuSound, playQuizPinponSound } from '../utils/audio';
+import { PdfExportModal } from './PdfExportModal';
 
 interface HyakuninIsshuScreenProps {
   onBackToHome: () => void;
@@ -142,8 +144,9 @@ export const HyakuninIsshuScreen: React.FC<HyakuninIsshuScreenProps> = ({
   const [breakdownViewMode, setBreakdownViewMode] = useState<'ruled' | 'vertical'>('ruled');
   const [progress, setProgress] = useState<HyakuninProgress>(() => loadHyakuninProgress());
 
-  // CSV Modal State
+  // CSV & PDF Modal State
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
+  const [isPdfOpen, setIsPdfOpen] = useState(false);
   const [csvPasteText, setCsvPasteText] = useState('');
   const [csvFeedback, setCsvFeedback] = useState<string | null>(null);
 
@@ -565,6 +568,16 @@ export const HyakuninIsshuScreen: React.FC<HyakuninIsshuScreenProps> = ({
                 <span className="hidden sm:inline">同期</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setIsPdfOpen(true)}
+              title="百人一首をPDF出力・印刷"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface-elevated)] text-xs font-semibold text-[var(--wa-ink)] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
+              <span className="hidden sm:inline">PDF出力</span>
+            </button>
 
             <button
               type="button"
@@ -2133,6 +2146,19 @@ export const HyakuninIsshuScreen: React.FC<HyakuninIsshuScreenProps> = ({
           document.body
         );
       })()}
+
+      <PdfExportModal
+        open={isPdfOpen}
+        onClose={() => setIsPdfOpen(false)}
+        kind="hyakunin"
+        filteredPoems={filteredPoems}
+        allPoems={allPoems}
+        filterSummary={
+          hasActiveFilters
+            ? `絞り込み中（${filteredPoems.length}首）`
+            : `全${allPoems.length}首`
+        }
+      />
     </div>
   );
 };

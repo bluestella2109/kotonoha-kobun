@@ -2136,3 +2136,72 @@ html.dark .wa-tactile-choice--wrong {
     display: none !important;
   }
 }
+
+/* ================= A4 PDF印刷・出力用スタイル（window.print()） ================= */
+#wa-pdf-print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 11mm 12mm;
+  }
+
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #1F1918 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body[data-printing-pdf="true"] > :not(#wa-pdf-print-root) {
+    display: none !important;
+  }
+
+  body[data-printing-pdf="true"] #wa-pdf-print-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #FFFFFF !important;
+    color: #1F1918 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  .pdf-break-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .pdf-page-break {
+    break-before: page;
+    page-break-before: always;
+  }
+}
+
+/* Ensure crisp dark-on-white typography inside PDF preview & print even in dark mode */
+.wa-pdf-sheet {
+  color-scheme: light;
+  background-color: #FFFFFF !important;
+  color: #1F1918 !important;
+}
+
+.wa-pdf-sheet .dark\:text-\[\#F4EFE6\],
+.wa-pdf-sheet .dark\:text-\[\#C2B8AA\],
+.wa-pdf-sheet .dark\:text-\[\#93C5FD\],
+.wa-pdf-sheet .dark\:text-\[\#FCA5A5\] {
+  color: inherit;
+}
+
+.wa-pdf-sheet [aria-label^="返点"] {
+  color: #1E3F5A !important;
+}
+
+.wa-pdf-sheet [aria-label^="送り仮名"] {
+  color: #9E4B54 !important;
+}
+
+

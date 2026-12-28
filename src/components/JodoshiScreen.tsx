@@ -31,6 +31,10 @@ import {
   FileCheck2,
   Play,
   Menu,
+  FileDown,
+  LayoutGrid,
+  Table2,
+  Search,
 } from 'lucide-react';
 import {
   JODOSHI_ENTRIES,
@@ -64,6 +68,7 @@ import {
 } from '../utils/audio';
 import { recordLearningSession } from '../utils/history';
 import { TimerSettings } from '../types';
+import { PdfExportModal } from './PdfExportModal';
 
 interface JodoshiScreenProps {
   settings: TimerSettings;
@@ -78,6 +83,7 @@ interface JodoshiScreenProps {
 }
 
 type JodoshiViewTab = 'chart' | 'dojo';
+type JodoshiChartStyle = 'cards' | 'table';
 type JodoshiDojoStage = 'select' | 'setup' | 'play';
 type ChartFilterId = 'all' | '未然形' | '連用形' | '終止形' | '体言・その他';
 type JodoshiDojoMode =
@@ -468,6 +474,9 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
   );
 
   const [activeTab, setActiveTab] = useState<JodoshiViewTab>('chart');
+  const [chartStyle, setChartStyle] = useState<JodoshiChartStyle>('cards');
+  const [chartSearchQuery, setChartSearchQuery] = useState('');
+  const [isPdfOpen, setIsPdfOpen] = useState(false);
   const [dojoStage, setDojoStage] = useState<JodoshiDojoStage>('select');
   const [connFilter, setConnFilter] = useState<ChartFilterId>('all');
   const [showChartExamplesPanel, setShowChartExamplesPanel] = useState(false);
@@ -568,17 +577,32 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
   );
 
   const filteredChartEntries = useMemo(() => {
-    if (connFilter === 'all') return entries;
-    if (connFilter === '体言・その他') {
-      return entries.filter(
-        e =>
-          e.connectionGroup === '体言・連体形' ||
-          e.connectionGroup === '体言' ||
-          e.connectionGroup === 'その他'
+    const q = chartSearchQuery.trim().toLowerCase();
+    return entries.filter(e => {
+      if (connFilter === '体言・その他') {
+        if (
+          e.connectionGroup !== '体言・連体形' &&
+          e.connectionGroup !== '体言' &&
+          e.connectionGroup !== 'その他'
+        ) {
+          return false;
+        }
+      } else if (connFilter !== 'all' && e.connectionGroup !== connFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        String(e.id) === q ||
+        e.word.toLowerCase().includes(q) ||
+        e.connectionDetail.toLowerCase().includes(q) ||
+        e.conjugationType.toLowerCase().includes(q) ||
+        e.mnemonic.toLowerCase().includes(q) ||
+        e.meanings.some(
+          m => m.label.toLowerCase().includes(q) || (m.gloss || '').toLowerCase().includes(q)
+        )
       );
-    }
-    return entries.filter(e => e.connectionGroup === connFilter);
-  }, [entries, connFilter]);
+    });
+  }, [entries, connFilter, chartSearchQuery]);
 
   // Reverse order inside LTR table so column #1 ('る') sits immediately to the left of the RIGHT-side sticky header
   const displayChartEntries = useMemo(
@@ -1366,6 +1390,229 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
     </div>
   );
 
+  const renderReadableCardList = () => {
+    if (filteredChartEntries.length === 0) {
+      return (
+        <div className="rounded-2xl border border-dashed border-[var(--wa-border-strong)] bg-[var(--wa-surface)] p-10 text-center space-y-3">
+          <p className="font-mincho text-base font-bold text-[var(--wa-ink)]">
+            一致する助動詞が見つかりませんでした
+          </p>
+          <p className="text-xs text-[var(--wa-ink-muted)]">
+            検索語句や接続の絞り込みを解除してお試しください。
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setConnFilter('all');
+              setChartSearchQuery('');
+            }}
+            className="px-4 py-2 rounded-xl bg-[var(--wa-season-accent)] text-[#FDFBF6] text-xs font-bold cursor-pointer"
+          >
+            絞り込みをリセット
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {filteredChartEntries.map(entry => {
+          const isMastered = masteredSet.has(entry.id);
+          const isReview = reviewSet.has(entry.id);
+          const isChecked = selectedVerbIdSet.has(entry.id);
+          const meaningKey = `${entry.id}-meanings`;
+          const meanHidden = isRedSheet && !revealedCells.has(meaningKey);
+
+          return (
+            <article
+              key={entry.id}
+              className={`rounded-2xl border bg-[var(--wa-surface)] p-4 sm:p-5 flex flex-col justify-between gap-3.5 shadow-[var(--wa-shadow-card)] transition-colors ${
+                isChecked
+                  ? 'border-[var(--wa-season-accent)] ring-1 ring-[var(--wa-season-accent)]/35'
+                  : 'border-[var(--wa-border)] hover:border-[var(--wa-season-accent)]/60'
+              }`}
+            >
+              <div className="space-y-3">
+                {/* Card Header: Checkbox, Word, Connection & Status Actions */}
+                <div className="flex items-start justify-between gap-3 pb-2.5 border-b border-[var(--wa-border-subtle)]">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleVerbSelection(entry.id)}
+                      aria-label={isChecked ? `${entry.word} の選択を解除` : `${entry.word} を選択`}
+                      className={`mt-1 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                        isChecked
+                          ? 'bg-[var(--wa-season-accent)] border-[var(--wa-season-accent)] text-[#FDFBF6]'
+                          : 'bg-[var(--wa-surface-alt)] border-[var(--wa-border-strong)] text-transparent hover:border-[var(--wa-season-accent)]'
+                      }`}
+                    >
+                      <Check className="w-3 h-3" />
+                    </button>
+
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <span className="font-mono text-[11px] text-[var(--wa-ink-muted)]">
+                          No.{entry.id}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedVerb(entry)}
+                          className="font-mincho text-2xl font-bold text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] hover:underline cursor-pointer leading-none"
+                        >
+                          {entry.word}
+                        </button>
+                        <span className="text-[11px] font-semibold text-[var(--wa-ink-muted)]">
+                          {entry.conjugationType}
+                        </span>
+                      </div>
+                      <div className="text-xs text-[var(--wa-ink-muted)] mt-1 leading-snug">
+                        <span className="font-bold text-[var(--wa-ink)]">
+                          {entry.connectionGroup}接続：
+                        </span>
+                        {entry.connectionDetail}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleReviewVerb(entry.id)}
+                      aria-label={isReview ? '要復習を解除' : '要復習に登録'}
+                      className={`p-1.5 rounded-lg border cursor-pointer transition-colors ${
+                        isReview
+                          ? 'bg-[#FAF2E6] dark:bg-[#2F2519] border-[#A86D3A]/45 text-[#A86D3A] dark:text-[#E8BA78]'
+                          : 'bg-[var(--wa-surface-alt)] border-[var(--wa-border)] text-[var(--wa-ink-muted)] hover:text-[#A86D3A]'
+                      }`}
+                    >
+                      <Star className={`w-3.5 h-3.5 ${isReview ? 'fill-current' : ''}`} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleMasteredVerb(entry.id)}
+                      aria-label={isMastered ? '覚えた済みを解除' : '覚えたにする'}
+                      className={`p-1.5 rounded-lg border cursor-pointer transition-colors ${
+                        isMastered
+                          ? 'bg-[#EEF3EF] dark:bg-[#192D1A] border-[#3F6351]/50 text-[#3F6351] dark:text-[#86CE9F]'
+                          : 'bg-[var(--wa-surface-alt)] border-[var(--wa-border)] text-[var(--wa-ink-muted)] hover:text-[#3F6351]'
+                      }`}
+                    >
+                      <CheckCircle className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Horizontal 6-Column Conjugation Grid (easy to scan on phone/iPad/desktop) */}
+                <div className="rounded-xl overflow-hidden border border-[var(--wa-border)]">
+                  <div className="grid grid-cols-6 bg-[var(--wa-surface-alt)] border-b border-[var(--wa-border)] text-center">
+                    {CONJUGATION_ROWS.map((r, i) => (
+                      <div
+                        key={r.key}
+                        className={`py-1 text-[10px] font-bold text-[var(--wa-ink-muted)] ${
+                          i < 5 ? 'border-r border-[var(--wa-border-subtle)]' : ''
+                        }`}
+                      >
+                        {r.label.replace('形', '')}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-6 bg-[var(--wa-surface)] text-center">
+                    {CONJUGATION_ROWS.map((r, i) => {
+                      const cellKey = `${entry.id}-${r.key}`;
+                      const hidden = isRedSheet && !revealedCells.has(cellKey);
+                      const raw = entry.conjugations[r.key];
+                      return (
+                        <button
+                          key={r.key}
+                          type="button"
+                          onClick={() => {
+                            if (isRedSheet) toggleRevealCell(cellKey);
+                            else setSelectedVerb(entry);
+                          }}
+                          className={`py-2 px-0.5 text-xs font-mincho font-semibold leading-tight flex items-center justify-center min-h-[40px] cursor-pointer transition-colors ${
+                            i < 5 ? 'border-r border-[var(--wa-border-subtle)]' : ''
+                          } ${
+                            hidden
+                              ? 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent)] font-sans font-bold'
+                              : 'text-[var(--wa-ink)] hover:bg-[var(--wa-surface-alt)]/60'
+                          }`}
+                        >
+                          {hidden ? '？' : raw === '◯' ? '—' : raw}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Meanings Block */}
+                <div
+                  onClick={() => {
+                    if (isRedSheet) toggleRevealCell(meaningKey);
+                  }}
+                  className={`rounded-xl p-3 border transition-colors ${
+                    meanHidden
+                      ? 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] border-[var(--wa-season-accent)]/35 cursor-pointer text-center py-5'
+                      : 'bg-[var(--wa-surface-alt)]/55 border-[var(--wa-border-subtle)]'
+                  }`}
+                >
+                  {meanHidden ? (
+                    <span className="text-xs font-bold text-[var(--wa-season-accent)]">
+                      タップして意味を表示
+                    </span>
+                  ) : (
+                    <JodoshiMeaningLines
+                      meanings={entry.meanings}
+                      size="sm"
+                      showMnemonics={false}
+                      showTips={false}
+                    />
+                  )}
+                </div>
+
+                {/* Compact Mnemonic / Tip Note */}
+                {!meanHidden && (entry.mnemonic || entry.identificationTip) && (
+                  <div className="space-y-1 text-[11px] leading-relaxed text-[var(--wa-ink-muted)] px-0.5">
+                    {entry.mnemonic && (
+                      <p>
+                        <span className="font-bold text-[#7A5324] dark:text-[#ECC884]">
+                          覚え方：
+                        </span>
+                        {entry.mnemonic}
+                      </p>
+                    )}
+                    {entry.identificationTip && (
+                      <p>
+                        <span className="font-bold text-[#3F6351] dark:text-[#8CCBA9]">
+                          見分け方：
+                        </span>
+                        {entry.identificationTip}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Card Footer */}
+              <div className="pt-2.5 border-t border-[var(--wa-border-subtle)] flex items-center justify-between gap-2 text-xs">
+                <span className="text-[11px] text-[var(--wa-ink-muted)] font-mono">
+                  例文 {entry.examples.length}件
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedVerb(entry)}
+                  className="font-bold text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <span>詳細・例文を見る</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
     <div className="min-h-screen washi-canvas text-[var(--wa-ink)] flex flex-col select-none relative z-10">
       <StampCelebrationOverlay stamp={stamp} onDone={() => setStamp(null)} />
@@ -1562,45 +1809,86 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
 
             <button
               type="button"
+              onClick={() => setIsPdfOpen(true)}
+              className="min-h-[38px] px-2.5 py-1 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-xs font-semibold text-[var(--wa-ink)] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
+              title="助動詞をPDF出力・印刷"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
+              <span className="hidden sm:inline">PDF出力</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onOpenWordbook}
               className="min-h-[38px] px-2.5 py-1 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-xs font-semibold text-[var(--wa-ink)] flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <BookOpen className="w-3.5 h-3.5 text-[#5D6B7A] dark:text-[#B5C4D4]" />
+              <BookOpen className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
               <span className="hidden sm:inline">単語帳</span>
             </button>
           </div>
         </div>
 
-        {/* Mode Tabs: Vertical Textbook Chart vs Practice */}
+        {/* Mode Tabs: Card/Chart Guide vs Practice */}
         <div className="max-w-7xl mx-auto mt-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex p-0.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
-            <button
-              type="button"
-              onClick={() => setActiveTab('chart')}
-              className={`min-h-[34px] px-3.5 py-1 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                activeTab === 'chart'
-                  ? 'bg-[#9E4B54] text-[#FCF9F2] shadow-xs'
-                  : 'text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)]'
-              }`}
-            >
-              <Grid2x2 className="w-3.5 h-3.5" />
-              <span>縦書き活用表（全{entries.length}語）</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('dojo');
-                setDojoStage('select');
-              }}
-              className={`min-h-[34px] px-3.5 py-1 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                activeTab === 'dojo'
-                  ? 'bg-[#9E4B54] text-[#FCF9F2] shadow-xs'
-                  : 'text-[var(--wa-ink-sub)] hover:text-[var(--wa-ink)]'
-              }`}
-            >
-              <Target className="w-3.5 h-3.5" />
-              <span>助動詞 練習モード</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex p-0.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
+              <button
+                type="button"
+                onClick={() => setActiveTab('chart')}
+                className={`min-h-[34px] px-3.5 py-1 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                  activeTab === 'chart'
+                    ? 'bg-[var(--wa-season-accent)] text-[#FCF9F2] shadow-xs'
+                    : 'text-[var(--wa-ink-muted)] hover:text-[var(--wa-ink)]'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>一覧・活用表（全{entries.length}語）</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('dojo');
+                  setDojoStage('select');
+                }}
+                className={`min-h-[34px] px-3.5 py-1 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                  activeTab === 'dojo'
+                    ? 'bg-[var(--wa-season-accent)] text-[#FCF9F2] shadow-xs'
+                    : 'text-[var(--wa-ink-muted)] hover:text-[var(--wa-ink)]'
+                }`}
+              >
+                <Target className="w-3.5 h-3.5" />
+                <span>練習モード</span>
+              </button>
+            </div>
+
+            {activeTab === 'chart' && (
+              <div className="inline-flex p-0.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] text-xs">
+                <button
+                  type="button"
+                  onClick={() => setChartStyle('cards')}
+                  className={`min-h-[32px] px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+                    chartStyle === 'cards'
+                      ? 'bg-[var(--wa-surface)] text-[var(--wa-ink)] shadow-xs'
+                      : 'text-[var(--wa-ink-muted)] hover:text-[var(--wa-ink)]'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>見やすいカード</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartStyle('table')}
+                  className={`min-h-[32px] px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+                    chartStyle === 'table'
+                      ? 'bg-[var(--wa-surface)] text-[var(--wa-ink)] shadow-xs'
+                      : 'text-[var(--wa-ink-muted)] hover:text-[var(--wa-ink)]'
+                  }`}
+                >
+                  <Table2 className="w-3.5 h-3.5" />
+                  <span>縦書き活用表</span>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-[var(--wa-ink-sub)]">
@@ -1646,34 +1934,58 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-[var(--wa-ink-muted)] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={chartSearchQuery}
+                    onChange={e => setChartSearchQuery(e.target.value)}
+                    placeholder="語・意味・接続で検索..."
+                    className="h-[30px] w-40 sm:w-48 pl-7 pr-6 rounded-lg bg-[var(--wa-surface-alt)] border border-[var(--wa-border)] text-xs text-[var(--wa-ink)] placeholder-[var(--wa-ink-muted)]/70 focus:outline-none focus:border-[var(--wa-season-accent)]"
+                  />
+                  {chartSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setChartSearchQuery('')}
+                      aria-label="検索をクリア"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[var(--wa-ink-muted)] hover:text-[var(--wa-ink)] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowChartExamplesPanel(s => !s)}
-                  className={`min-h-[30px] px-2.5 py-0.5 rounded-lg border font-bold flex items-center gap-1 cursor-pointer transition-colors ${
+                  className={`min-h-[30px] px-2.5 py-0.5 rounded-lg border font-bold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
                     showChartExamplesPanel
-                      ? 'bg-[#9E4B54] border-[#9E4B54] text-[#FCF9F2]'
-                      : 'bg-[var(--wa-season-soft)]/60 border-[#9E4B54]/35 text-[#9E4B54] dark:text-[#F09BA4] hover:bg-[var(--wa-season-soft)]'
+                      ? 'bg-[var(--wa-season-accent)] border-[var(--wa-season-accent)] text-[#FCF9F2]'
+                      : 'bg-[var(--wa-season-soft)]/60 border-[var(--wa-season-accent)]/35 text-[var(--wa-season-accent-deep)] dark:text-[#F09BA4] hover:bg-[var(--wa-season-soft)]'
                   }`}
                 >
                   <ScrollText className="w-3 h-3" />
                   <span>{showChartExamplesPanel ? '例文一覧を閉じる' : '例文一覧'}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => panChart(-320)}
-                  className="min-h-[30px] px-2 py-0.5 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] text-[var(--wa-ink)] font-semibold flex items-center gap-0.5 cursor-pointer"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  <span>左へ</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={scrollToRightEdge}
-                  className="min-h-[30px] px-2 py-0.5 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] text-[var(--wa-ink)] font-semibold flex items-center gap-0.5 cursor-pointer"
-                >
-                  <span>右端へ</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
+                {chartStyle === 'table' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => panChart(-320)}
+                      className="min-h-[30px] px-2 py-0.5 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] text-[var(--wa-ink)] font-semibold flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <span>左へ</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={scrollToRightEdge}
+                      className="min-h-[30px] px-2 py-0.5 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] text-[var(--wa-ink)] font-semibold flex items-center gap-0.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <span>右端へ</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
               </div>
             </div>
 
@@ -1726,7 +2038,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
               </div>
             )}
 
-            {renderChartTable(false)}
+            {chartStyle === 'cards' ? renderReadableCardList() : renderChartTable(false)}
 
             {/* Optional Expandable Examples Showcase right on Chart View */}
             {showChartExamplesPanel && (
@@ -3069,6 +3381,15 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
           </div>
         </div>
       )}
+
+      <PdfExportModal
+        open={isPdfOpen}
+        onClose={() => setIsPdfOpen(false)}
+        kind="jodoshi"
+        filteredEntries={filteredChartEntries}
+        allEntries={entries}
+        filterSummary={connFilter === 'all' ? 'すべての助動詞' : `${connFilter}接続`}
+      />
     </div>
   );
 };

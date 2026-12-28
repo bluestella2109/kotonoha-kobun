@@ -247,16 +247,16 @@ export const JodoshiMeaningLines: React.FC<{
           key={idx}
           className={`leading-relaxed ${
             m.isBold
-              ? 'px-2 py-1 rounded-md border border-[#B32E3C]/28 bg-[#FDF2F0]/80 dark:bg-[#3A201E]/65'
+              ? 'px-2.5 py-1.5 rounded-lg border border-[var(--wa-season-accent)]/30 bg-[var(--wa-season-soft)]/75 dark:bg-[#3A2226]/70'
               : ''
           }`}
         >
-          <div>
+          <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
             <span
-              className={`inline-flex items-center justify-center min-w-[1.2rem] h-[1.2rem] px-1 rounded-sm text-xs font-bold mr-1.5 align-baseline ${
+              className={`inline-flex items-center justify-center min-w-[1.2rem] h-[1.2rem] px-1 rounded-sm text-[11px] font-bold mr-0.5 align-baseline ${
                 m.isBold
-                  ? 'bg-[#B83B2A] text-white'
-                  : 'bg-[#8C2A1C] text-white'
+                  ? 'bg-[var(--wa-season-accent)] text-[#FDFBF6]'
+                  : 'bg-[var(--wa-season-accent-deep)] dark:bg-[#6E3B42] text-[#FDFBF6]'
               }`}
             >
               {idx + 1}
@@ -264,18 +264,18 @@ export const JodoshiMeaningLines: React.FC<{
             <span
               className={`${titleCls} ${
                 m.isBold
-                  ? 'font-extrabold text-[#B83B2A] dark:text-[#FF9E8E]'
-                  : 'font-bold text-[#8C2A1C] dark:text-[#F09A8C]'
+                  ? 'font-extrabold text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE]'
+                  : 'font-bold text-[var(--wa-ink)]'
               }`}
             >
               {m.label}
             </span>
             {m.gloss && (
               <span
-                className={`${glossCls} ml-1 ${
+                className={`${glossCls} ${
                   m.isBold
-                    ? 'font-semibold text-[#1F1B18] dark:text-[#F5EFE6]'
-                    : 'text-[#5C544B] dark:text-[#C5B9AB]'
+                    ? 'font-semibold text-[var(--wa-ink)]'
+                    : 'text-[var(--wa-ink-muted)]'
                 }`}
               >
                 （{m.gloss}）
@@ -283,13 +283,13 @@ export const JodoshiMeaningLines: React.FC<{
             )}
           </div>
           {showTips && m.tip && (
-            <div className="text-[11px] text-[#1E3F5A] dark:text-[#82B9E6] mt-0.5 leading-snug">
+            <div className="text-[11px] text-[#3F6351] dark:text-[#8CCBA9] mt-1 leading-snug">
               <span className="font-bold">見分け方：</span>
               {m.tip}
             </div>
           )}
           {showMnemonics && m.mnemonic && (
-            <div className="text-[11px] text-[#6E471B] dark:text-[#F5C686] bg-[#FBF4E6] dark:bg-[#352817] border border-[#E7D3B0] dark:border-[#5D4627] rounded-md px-2 py-0.5 mt-0.5 leading-snug">
+            <div className="text-[11px] text-[#7A5324] dark:text-[#ECC884] bg-[#FBF4E6] dark:bg-[#312618] border border-[#E2CDA8] dark:border-[#554229] rounded-md px-2 py-0.5 mt-1 leading-snug">
               <span className="font-bold">覚え方：</span>
               {m.mnemonic}
             </div>

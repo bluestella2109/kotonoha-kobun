@@ -19,6 +19,7 @@ import {
   Sparkles,
   Table2,
   X,
+  FileDown,
 } from 'lucide-react';
 import {
   KANBUN_CATEGORIES,
@@ -29,6 +30,7 @@ import {
 import { KanbunGlyphText } from './KanbunGlyphText';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { SiteLogo } from './SiteLogo';
+import { PdfExportModal } from './PdfExportModal';
 
 interface KanbunScreenProps {
   patterns: KanbunPatternEntry[];
@@ -107,6 +109,7 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
   const [isChartFullscreen, setIsChartFullscreen] = useState(false);
   const [selectedPattern, setSelectedPattern] = useState<KanbunPatternEntry | null>(null);
   const [selectedOkiji, setSelectedOkiji] = useState<OkijiEntry | null>(null);
+  const [isPdfOpen, setIsPdfOpen] = useState(false);
 
   const chartScrollRef = useRef<HTMLDivElement>(null);
   const fullscreenChartScrollRef = useRef<HTMLDivElement>(null);
@@ -1030,6 +1033,16 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
 
             <button
               type="button"
+              onClick={() => setIsPdfOpen(true)}
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface-elevated)] text-[var(--wa-ink)] text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              title="漢文をPDF出力・印刷"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
+              <span className="hidden sm:inline">PDF出力</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsChartFullscreen(true)}
               className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface-elevated)] text-[var(--wa-ink)] text-xs font-semibold flex items-center gap-1 cursor-pointer"
               title="縦書き一覧表を全画面表示"
@@ -1443,6 +1456,19 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
         </div>,
         document.body
       )}
+
+      <PdfExportModal
+        open={isPdfOpen}
+        onClose={() => setIsPdfOpen(false)}
+        kind="kanbun"
+        tab={activeTab}
+        filteredPatterns={filteredPatterns}
+        allPatterns={patterns}
+        okijiList={okijiList}
+        filterSummary={
+          selectedCategory === 'all' ? 'すべての句法' : selectedCategory
+        }
+      />
     </div>
   );
 };

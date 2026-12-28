@@ -1382,161 +1382,220 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
           <div className="my-auto w-full flex justify-center">
         {mode === 'select' ? (
           /* ================= 0. GAME HUB ================= */
-          <div className="w-full max-w-4xl space-y-6 animate-wa-rise py-2">
-            <div className="space-y-1.5 px-1 border-b border-[var(--wa-border)] pb-4">
-              <div className="text-xs font-bold text-[var(--wa-season-accent)]">
-                {isCustomFocus ? '今日の復習 · 10語集中' : '練習メニュー'}
+          <div className="w-full max-w-5xl space-y-6 animate-wa-rise py-2">
+            {/* Compact Header + Personal Records Summary */}
+            <div className="rounded-2xl border border-[var(--wa-border)] bg-[var(--wa-surface)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-[var(--wa-shadow-card)]">
+              <div className="space-y-1 min-w-0">
+                <div className="text-[11px] font-bold tracking-wider text-[var(--wa-season-accent)]">
+                  {isCustomFocus ? '今日の復習 · 10語集中' : '古文練習・クエスト選択'}
+                </div>
+                <h1 className="font-mincho text-2xl sm:text-[26px] font-bold text-[var(--wa-ink)] leading-tight">
+                  どの方法で練習しますか？
+                </h1>
+                <p className="text-xs sm:text-sm text-[var(--wa-ink-muted)]">
+                  {isCustomFocus
+                    ? `復習タイミングが来た ${words.length} 語を集中的に確認できます。`
+                    : `選択中の範囲：No.${settings.rangeStart}〜${settings.rangeEnd}（全${words.length}語）`}
+                </p>
               </div>
-              <h1 className="font-mincho text-2xl sm:text-3xl font-bold text-[var(--wa-ink)]">
-                どの方法で練習しますか？
-              </h1>
-              <p className="text-xs sm:text-sm text-[var(--wa-ink-muted)]">
-                {isCustomFocus
-                  ? `復習タイミングが来た ${words.length} 語を集中的に練習します。`
-                  : `選んだ範囲（No.${settings.rangeStart}〜${settings.rangeEnd}・${words.length}語）で楽しく確認できます。`}
-              </p>
+
+              <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0 border-t lg:border-t-0 lg:border-l border-[var(--wa-border-subtle)] pt-3 lg:pt-0 lg:pl-5 text-center">
+                <div className="px-2">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)] whitespace-nowrap">寿司打最高</div>
+                  <div className="font-mono text-sm sm:text-base font-bold text-[var(--wa-ink)] tabular-nums whitespace-nowrap">
+                    {bestSushidaPlatesRecord > 0 ? `${bestSushidaPlatesRecord}皿` : '—'}
+                  </div>
+                </div>
+                <div className="px-2 border-x border-[var(--wa-border-subtle)]">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)] whitespace-nowrap">かるた連勝</div>
+                  <div className="font-mono text-sm sm:text-base font-bold text-[var(--wa-season-accent)] tabular-nums whitespace-nowrap">
+                    {bestKarutaComboRecord > 0 ? `${bestKarutaComboRecord}回` : '—'}
+                  </div>
+                </div>
+                <div className="px-2">
+                  <div className="text-[10px] text-[var(--wa-ink-muted)] whitespace-nowrap">60秒最高点</div>
+                  <div className="font-mono text-sm sm:text-base font-bold text-[var(--wa-ink)] tabular-nums whitespace-nowrap">
+                    {bestTimeAttackRecord > 0 ? `${bestTimeAttackRecord}点` : '—'}
+                  </div>
+                </div>
+              </div>
             </div>
 
-            {/* Featured Arcade Game: 古文寿司打 */}
-            <button
-              type="button"
-              disabled={allWords.length === 0}
-              onClick={() => switchMode('sushida')}
-              className="w-full rounded-2xl border-2 border-[var(--wa-season-accent)]/35 border-b-[4px] bg-[var(--wa-surface)] hover:bg-[var(--wa-season-soft)]/50 p-4 sm:p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer disabled:opacity-45 transition-all active:translate-y-[1px]"
-            >
-              <div className="flex items-start sm:items-center gap-3.5">
-                <div className="w-12 h-12 rounded-xl bg-[var(--wa-season-accent)] text-[#FDFBF6] flex items-center justify-center shrink-0 shadow-xs">
-                  <Utensils className="w-6 h-6" />
-                </div>
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[var(--wa-season-accent)]">
-                    <span>おすすめタイピング</span>
-                    <span aria-hidden="true">·</span>
-                    <span>コース選択あり</span>
+            {/* Section 1: 2 Balanced Featured Picks (Above the fold) */}
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="font-mincho text-sm sm:text-base font-bold text-[var(--wa-ink)]">
+                  おすすめの始め方
+                </h2>
+                <span className="text-[11px] text-[var(--wa-ink-muted)] font-mono">2モード</span>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 sm:gap-4">
+                {/* Featured 1: 古文寿司打 */}
+                <button
+                  type="button"
+                  disabled={allWords.length === 0}
+                  onClick={() => switchMode('sushida')}
+                  className="rounded-2xl border-2 border-[var(--wa-season-accent)]/40 border-b-[4px] bg-gradient-to-br from-[var(--wa-season-soft)]/80 via-[var(--wa-surface)] to-[var(--wa-surface)] dark:from-[#382125] dark:via-[#241C1D] dark:to-[#241C1D] hover:border-[var(--wa-season-accent)] p-5 text-left flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-45 transition-all active:translate-y-[1px]"
+                >
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-12 h-12 rounded-xl bg-[var(--wa-season-accent)] text-[#FDFBF6] flex items-center justify-center shrink-0 shadow-xs">
+                      <Utensils className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1 min-w-0">
+                      <div className="text-[11px] font-bold text-[var(--wa-season-accent)]">
+                        人気タイピング · コース選択あり
+                      </div>
+                      <h3 className="font-mincho text-xl font-bold text-[var(--wa-ink)] leading-snug">
+                        古文寿司打
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[var(--wa-ink-muted)] leading-relaxed">
+                        流れる現代語訳に合わせて古文単語をローマ字で素早く入力します。連続正解でフィーバー演出も。
+                      </p>
+                    </div>
                   </div>
-                  <h2 className="font-mincho text-xl font-bold text-[var(--wa-ink)]">
-                    古文寿司打（タイピング）
-                  </h2>
-                  <p className="text-xs sm:text-sm text-[var(--wa-ink-muted)] leading-relaxed">
-                    流れる意味に合わせて古文単語をローマ字で素早く入力します。連続正解でボーナスも狙えます。
-                  </p>
-                </div>
+                  <div className="pt-3 border-t border-[var(--wa-season-accent)]/20 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-mono tabular-nums text-[var(--wa-ink-muted)]">
+                      {bestSushidaPlatesRecord > 0
+                        ? `自己ベスト：${bestSushidaPlatesRecord}皿`
+                        : '自己ベスト：未記録'}
+                    </span>
+                    <span className="px-4 py-1.5 rounded-lg bg-[var(--wa-season-accent)] text-[#FDFBF6] font-bold whitespace-nowrap">
+                      始める
+                    </span>
+                  </div>
+                </button>
+
+                {/* Featured 2: かるた4択クイズ */}
+                <button
+                  type="button"
+                  disabled={quizDeck.length === 0}
+                  onClick={() => switchMode('quiz')}
+                  className="rounded-2xl border-2 border-[var(--wa-border-strong)] border-b-[4px] bg-[var(--wa-surface)] hover:border-[var(--wa-season-accent)] hover:bg-[var(--wa-season-soft)]/35 p-5 text-left flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-45 transition-all active:translate-y-[1px]"
+                >
+                  <div className="flex items-start gap-3.5">
+                    <div className="w-12 h-12 rounded-xl bg-[var(--wa-season-accent-deep)] text-[#FDFBF6] flex items-center justify-center shrink-0 shadow-xs">
+                      <Sparkles className="w-6 h-6" />
+                    </div>
+                    <div className="space-y-1 min-w-0">
+                      <div className="text-[11px] font-bold text-[var(--wa-season-accent)]">
+                        まずはここから · 10問4択
+                      </div>
+                      <h3 className="font-mincho text-xl font-bold text-[var(--wa-ink)] leading-snug">
+                        かるた4択クイズ
+                      </h3>
+                      <p className="text-xs sm:text-sm text-[var(--wa-ink-muted)] leading-relaxed">
+                        古文単語に合う現代語訳を4枚の札から選びます。スキマ時間の確認にぴったりです。
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pt-3 border-t border-[var(--wa-border-subtle)] flex items-center justify-between gap-2 text-xs">
+                    <span className="font-mono tabular-nums text-[var(--wa-ink-muted)]">
+                      最高連勝：{bestKarutaComboRecord}連勝
+                    </span>
+                    <span className="px-4 py-1.5 rounded-lg bg-[var(--wa-season-soft)] dark:bg-[#3A2226] border border-[var(--wa-season-accent)]/40 text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] font-bold whitespace-nowrap">
+                      始める
+                    </span>
+                  </div>
+                </button>
+              </div>
+            </section>
+
+            {/* Section 2: 3 Equal Core Training Cards */}
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between border-b border-[var(--wa-border-subtle)] pb-2 px-1">
+                <h2 className="font-mincho text-sm sm:text-base font-bold text-[var(--wa-ink)]">
+                  定番・暗記トレーニング
+                </h2>
+                <span className="text-[11px] text-[var(--wa-ink-muted)] font-mono">3モード</span>
               </div>
 
-              <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 border-t sm:border-t-0 pt-2.5 sm:pt-0 border-[var(--wa-border-subtle)]">
-                <span className="text-[11px] font-mono tabular-nums text-[var(--wa-ink-muted)]">
-                  {bestSushidaPlatesRecord > 0
-                    ? `自己ベスト：${bestSushidaPlatesRecord}皿`
-                    : '自己ベスト：未記録'}
-                </span>
-                <span className="px-3.5 py-1.5 rounded-lg bg-[var(--wa-season-accent)] text-[#FDFBF6] text-xs font-bold whitespace-nowrap">
-                  始める
-                </span>
-              </div>
-            </button>
-
-            {/* 4 Core Modes */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
-              {[
-                {
-                  id: 'quiz' as DojoMode,
-                  num: '01',
-                  title: 'かるた4択クイズ',
-                  subtitle: 'まずはここから · 10問',
-                  desc: '古文単語に合う現代語訳を4つのカードから選びます。連勝すると演出が出ます。',
-                  recordLabel: `最高連勝：${bestKarutaComboRecord}連勝`,
-                  icon: Sparkles,
-                  iconBg: 'bg-[var(--wa-season-accent)] text-[#FDFBF6]',
-                  disabled: quizDeck.length === 0,
-                },
-                {
-                  id: 'flashcard' as DojoMode,
-                  num: '02',
-                  title: 'めくりカード',
-                  subtitle: 'テンポよく暗記 · 両面カード',
-                  desc: 'カードをタップして意味や覚え方を確認し、「覚えた」「まだ」に仕分けられます。',
-                  recordLabel: `対象：${words.length}枚`,
-                  icon: Layers,
-                  iconBg: 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] border border-[var(--wa-season-accent)]/25',
-                  disabled: words.length === 0,
-                },
-                {
-                  id: 'timeattack' as DojoMode,
-                  num: '03',
-                  title: '60秒スピード挑戦',
-                  subtitle: 'タイムアタック · 延長あり',
-                  desc: '60秒間で何問答えられるか挑戦します。5連勝ごとに制限時間が+2秒延びます。',
-                  recordLabel: `最高点：${bestTimeAttackRecord}点`,
-                  icon: Zap,
-                  iconBg: 'bg-[var(--wa-season-accent-deep)] text-[#FDFBF6]',
-                  disabled: validAllForRush.length < 4,
-                },
-                {
-                  id: 'memory' as DojoMode,
-                  num: '04',
-                  title: '古文神経衰弱',
-                  subtitle: '記憶パズル · 12枚ペア探し',
-                  desc: '裏返ったカードから「古文単語」と「現代語訳」のペアを揃えていきます。',
-                  recordLabel:
-                    bestMemoryRecord !== null ? `最速：${bestMemoryRecord}秒` : '最速：未記録',
-                  icon: Grid2x2,
-                  iconBg: 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] border border-[var(--wa-season-accent)]/25',
-                  disabled: memoryCards.length < 4,
-                },
-              ].map(card => {
-                const Icon = card.icon;
-                return (
-                  <button
-                    key={card.id}
-                    type="button"
-                    disabled={card.disabled}
-                    onClick={() => switchMode(card.id)}
-                    className="wa-tactile-choice p-5 text-left flex flex-col justify-between gap-4 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                {[
+                  {
+                    id: 'flashcard' as DojoMode,
+                    title: 'めくりカード',
+                    subtitle: '両面カード暗記',
+                    desc: 'カードをめくって意味や覚え方を確認し、「覚えた」「まだ」に仕分けます。',
+                    recordLabel: `対象：${words.length}枚`,
+                    icon: Layers,
+                    iconBg:
+                      'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] border border-[var(--wa-season-accent)]/25',
+                    disabled: words.length === 0,
+                  },
+                  {
+                    id: 'timeattack' as DojoMode,
+                    title: '60秒スピード挑戦',
+                    subtitle: '延長ありタイムアタック',
+                    desc: '60秒で何問正解できるか挑戦。5連勝ごとに制限時間が+2秒延長されます。',
+                    recordLabel: `最高点：${bestTimeAttackRecord}点`,
+                    icon: Zap,
+                    iconBg: 'bg-[var(--wa-season-accent)] text-[#FDFBF6]',
+                    disabled: validAllForRush.length < 4,
+                  },
+                  {
+                    id: 'memory' as DojoMode,
+                    title: '古文神経衰弱',
+                    subtitle: '12枚ペア探しパズル',
+                    desc: '裏返ったカードから「古文単語」と「現代語訳」のペアを揃えて覚えます。',
+                    recordLabel:
+                      bestMemoryRecord !== null ? `最速：${bestMemoryRecord}秒` : '最速：未記録',
+                    icon: Grid2x2,
+                    iconBg: 'bg-[var(--wa-season-accent-deep)] text-[#FDFBF6]',
+                    disabled: memoryCards.length < 4,
+                  },
+                ].map(card => {
+                  const Icon = card.icon;
+                  return (
+                    <button
+                      key={card.id}
+                      type="button"
+                      disabled={card.disabled}
+                      onClick={() => switchMode(card.id)}
+                      className="wa-tactile-choice p-4 sm:p-5 text-left flex flex-col justify-between gap-3.5 cursor-pointer disabled:opacity-45 disabled:pointer-events-none h-full"
+                    >
+                      <div className="space-y-2.5">
                         <div className="flex items-center gap-3 min-w-0">
                           <div
-                            className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}
+                            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}
                           >
                             <Icon className="w-5 h-5" />
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] font-bold text-[var(--wa-season-accent)]">
+                            <div className="text-[11px] font-bold text-[var(--wa-season-accent)] truncate">
                               {card.subtitle}
                             </div>
-                            <h2 className="font-mincho text-lg font-bold text-[var(--wa-ink)]">
+                            <h3 className="font-mincho text-base font-bold text-[var(--wa-ink)] leading-snug truncate">
                               {card.title}
-                            </h2>
+                            </h3>
                           </div>
                         </div>
-                        <span className="font-mono text-xs text-[var(--wa-ink-muted)]/60 font-bold shrink-0">
-                          {card.num}
+                        <p className="text-xs text-[var(--wa-ink-muted)] leading-relaxed">
+                          {card.desc}
+                        </p>
+                      </div>
+
+                      <div className="pt-2.5 border-t border-[var(--wa-border-subtle)] flex items-center justify-between text-xs gap-2">
+                        <span className="font-mono tabular-nums text-[var(--wa-ink-muted)] truncate">
+                          {card.recordLabel}
+                        </span>
+                        <span className="font-bold text-[var(--wa-season-accent)] whitespace-nowrap shrink-0">
+                          始める →
                         </span>
                       </div>
-                      <p className="text-xs sm:text-sm text-[var(--wa-ink-muted)] leading-relaxed">
-                        {card.desc}
-                      </p>
-                    </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
-                    <div className="pt-2.5 border-t border-[var(--wa-border-subtle)] flex items-center justify-between text-xs">
-                      <span className="font-mono tabular-nums text-[var(--wa-ink-muted)]">
-                        {card.recordLabel}
-                      </span>
-                      <span className="font-bold text-[var(--wa-season-accent)]">始める</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Secondary Focus & Practical Modes */}
-            <div className="space-y-3 pt-1">
-              <div className="flex items-center justify-between border-b border-[var(--wa-border)] pb-2 px-1">
-                <h3 className="font-mincho text-sm font-bold text-[var(--wa-ink)]">
+            {/* Section 3: 3x2 Balanced Practical & Weakness Grid */}
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between border-b border-[var(--wa-border-subtle)] pb-2 px-1">
+                <h2 className="font-mincho text-sm sm:text-base font-bold text-[var(--wa-ink)]">
                   弱点対策・実戦モード
-                </h3>
-                <span className="text-[11px] text-[var(--wa-ink-muted)] font-mono">6つの練習法</span>
+                </h2>
+                <span className="text-[11px] text-[var(--wa-ink-muted)] font-mono">6モード</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -1556,7 +1615,8 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     badge: '逆引き4択',
                     desc: '現代語訳を見て、当てはまる古文単語を4択から選びます。',
                     icon: ArrowRightLeft,
-                    iconBg: 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] border border-[var(--wa-season-accent)]/25',
+                    iconBg:
+                      'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] border border-[var(--wa-season-accent)]/25',
                     disabled: reverseDeck.length === 0,
                   },
                   {
@@ -1583,7 +1643,8 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                     badge: 'ヒントあり',
                     desc: '意味や古語を直接キーボードで入力して、確実な定着を目指します。',
                     icon: Keyboard,
-                    iconBg: 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] border border-[var(--wa-season-accent)]/25',
+                    iconBg:
+                      'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE] border border-[var(--wa-season-accent)]/25',
                     disabled: words.length === 0,
                   },
                   {
@@ -1603,7 +1664,7 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                       type="button"
                       disabled={spec.disabled}
                       onClick={() => switchMode(spec.id)}
-                      className="wa-tactile-choice p-4 text-left flex flex-col justify-between gap-3 cursor-pointer disabled:opacity-45 disabled:pointer-events-none"
+                      className="wa-tactile-choice p-4 text-left flex flex-col justify-between gap-3 cursor-pointer disabled:opacity-45 disabled:pointer-events-none h-full"
                     >
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
@@ -1617,20 +1678,22 @@ export const PracticeDojoScreen: React.FC<PracticeDojoScreenProps> = ({
                               {spec.title}
                             </h3>
                           </div>
-                          <span className="text-[10px] font-mono tabular-nums text-[var(--wa-ink-muted)] shrink-0 pt-0.5">
+                          <span className="text-[10px] font-mono tabular-nums text-[var(--wa-ink-muted)] shrink-0 pt-0.5 whitespace-nowrap">
                             {spec.badge}
                           </span>
                         </div>
-                        <p className="text-xs text-[var(--wa-ink-muted)] leading-relaxed">{spec.desc}</p>
+                        <p className="text-xs text-[var(--wa-ink-muted)] leading-relaxed">
+                          {spec.desc}
+                        </p>
                       </div>
-                      <div className="text-xs font-bold text-right text-[var(--wa-season-accent)]">
-                        始める
+                      <div className="pt-2 border-t border-[var(--wa-border-subtle)] flex items-center justify-end text-xs font-bold text-[var(--wa-season-accent)] whitespace-nowrap">
+                        始める →
                       </div>
                     </button>
                   );
                 })}
               </div>
-            </div>
+            </section>
           </div>
         ) : emptyState ? (
           <div className="w-full max-w-md wa-deck-card rounded-2xl p-7 text-center space-y-4 animate-wa-rise">

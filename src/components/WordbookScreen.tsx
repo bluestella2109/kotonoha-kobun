@@ -32,6 +32,7 @@ import {
   Layers,
   AlertCircle,
   RotateCcw,
+  FileDown,
 } from 'lucide-react';
 import { WordItem, TimerSettings, KOBUN_CHAPTERS, getKobunPart } from '../types';
 import {
@@ -64,6 +65,7 @@ import {
   hasBoldMeaning,
 } from '../utils/meaning';
 import { DojoMode } from './PracticeDojoScreen';
+import { PdfExportModal } from './PdfExportModal';
 
 type WordbookListStyle = 'grid' | 'list';
 type WordbookSortMode = 'id' | 'kana' | 'miss' | 'due' | 'unmastered';
@@ -255,6 +257,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   const [revealedWordIds, setRevealedWordIds] = useState<Set<number>>(new Set());
 
   const [detailWord, setDetailWord] = useState<WordItem | null>(null);
+  const [isPdfOpen, setIsPdfOpen] = useState(false);
   const [memoDraft, setMemoDraft] = useState('');
   const [memoSavedToast, setMemoSavedToast] = useState(false);
   const detailScrollRef = useRef<HTMLDivElement | null>(null);
@@ -727,6 +730,15 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 />
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setIsPdfOpen(true)}
+              className="min-h-[38px] px-3 py-1.5 rounded-full bg-[#FDFBF6]/92 dark:bg-[#231C1B]/92 border border-[#DFD2C5] dark:border-[#433634] hover:border-[#9E4B54]/60 text-xs font-semibold text-[#2A2020] dark:text-[#F6EFE6] flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+              title="単語帳をPDF出力・印刷"
+            >
+              <FileDown className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
+              <span className="hidden sm:inline">PDF出力</span>
+            </button>
             <button
               type="button"
               onClick={handleStartPractice}
@@ -2256,6 +2268,19 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
             document.body
           );
         })()}
+
+      <PdfExportModal
+        open={isPdfOpen}
+        onClose={() => setIsPdfOpen(false)}
+        kind="wordbook"
+        filteredWords={filteredWords}
+        allWords={words}
+        filterSummary={
+          hasActiveFilters
+            ? `絞り込み中（${filteredWords.length}語）`
+            : `全単語（${words.length}語）`
+        }
+      />
     </div>
   );
 };
