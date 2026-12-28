@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   BarChart3,
   BookOpen,
@@ -31,9 +31,12 @@ export type SidebarViewId =
 interface AppSidebarProps {
   activeView: SidebarViewId;
   isDesktopOpen: boolean;
+  onSetDesktopOpen: (open: boolean) => void;
   isMobileDrawerOpen: boolean;
   onCloseMobileDrawer: () => void;
-  onNavigate: (target: 'home' | 'wordbook' | 'console' | 'dojo' | 'jodoshi' | 'hyakunin' | 'kanbun' | 'analytics') => void;
+  onNavigate: (
+    target: 'home' | 'wordbook' | 'console' | 'dojo' | 'jodoshi' | 'hyakunin' | 'kanbun' | 'analytics'
+  ) => void;
   onOpenSettings: () => void;
   onOpenNickname: () => void;
   onOpenAdmin: () => void;
@@ -42,14 +45,9 @@ interface AppSidebarProps {
   streakDays?: number;
 }
 
-/** Subtle concentric seigaiha wave footer motif matching IMG_0142 */
+/** Subtle concentric seigaiha wave footer motif */
 const SeigaihaFooterSvg: React.FC<{ className?: string }> = ({ className = '' }) => (
-  <svg
-    viewBox="0 0 240 84"
-    fill="none"
-    aria-hidden="true"
-    className={className}
-  >
+  <svg viewBox="0 0 240 84" fill="none" aria-hidden="true" className={className}>
     {[24, 72, 120, 168, 216].map((cx, i) => (
       <g key={i} stroke="currentColor" strokeWidth="1">
         <circle cx={cx} cy={84} r={46} />
@@ -73,6 +71,7 @@ const SeigaihaFooterSvg: React.FC<{ className?: string }> = ({ className = '' })
 export const AppSidebar: React.FC<AppSidebarProps> = ({
   activeView,
   isDesktopOpen,
+  onSetDesktopOpen,
   isMobileDrawerOpen,
   onCloseMobileDrawer,
   onNavigate,
@@ -82,15 +81,48 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   adminUnlocked = false,
   totalWords,
 }) => {
-  // Close mobile drawer on Escape
+  const closeTimerRef = useRef<number | null>(null);
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => () => clearCloseTimer(), []);
+
+  // Close drawer/sidebar on Escape
   useEffect(() => {
-    if (!isMobileDrawerOpen) return;
+    if (!isMobileDrawerOpen && !isDesktopOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseMobileDrawer();
+      if (e.key === 'Escape') {
+        onCloseMobileDrawer();
+        onSetDesktopOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isMobileDrawerOpen, onCloseMobileDrawer]);
+  }, [isMobileDrawerOpen, isDesktopOpen, onCloseMobileDrawer, onSetDesktopOpen]);
+
+  const handleDesktopMouseEnter = () => {
+    clearCloseTimer();
+  };
+
+  const handleDesktopMouseLeave = () => {
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      onSetDesktopOpen(false);
+    }, 320);
+  };
+
+  const collapseAll = (isDrawer: boolean) => {
+    clearCloseTimer();
+    if (isDrawer) {
+      onCloseMobileDrawer();
+    } else {
+      onSetDesktopOpen(false);
+    }
+  };
 
   const primaryItems: Array<{
     id: 'home' | 'wordbook' | 'console' | 'dojo' | 'jodoshi' | 'hyakunin' | 'kanbun';
@@ -142,24 +174,22 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
 
   const renderInnerContent = (isDrawer: boolean) => (
     <div className="relative h-full w-full flex flex-col bg-[#211918] dark:bg-[#141010] text-[#F2EAE2] overflow-hidden border-r border-[#3B2E2C]">
-      {/* Close button for mobile/tablet slide-over drawer */}
-      {isDrawer && (
-        <button
-          type="button"
-          onClick={onCloseMobileDrawer}
-          aria-label="メニューを閉じる"
-          className="absolute top-3.5 right-3.5 z-10 w-9 h-9 rounded-full bg-white/8 hover:bg-white/15 text-[#E8DACD] flex items-center justify-center cursor-pointer transition-colors"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      )}
+      {/* Close button */}
+      <button
+        type="button"
+        onClick={() => collapseAll(isDrawer)}
+        aria-label="メニューを閉じる"
+        className="absolute top-3.5 right-3.5 z-10 w-8 h-8 rounded-full bg-white/8 hover:bg-white/15 text-[#E8DACD] flex items-center justify-center cursor-pointer transition-colors"
+      >
+        <X className="w-4 h-4" />
+      </button>
 
-      {/* Crest + Vertical Title + KOTONOHA (IMG_0142) */}
+      {/* Crest + Vertical Title + KOTONOHA */}
       <button
         type="button"
         onClick={() => {
           onNavigate('home');
-          if (isDrawer) onCloseMobileDrawer();
+          collapseAll(isDrawer);
         }}
         className="pt-8 pb-5 px-4 flex flex-col items-center gap-3.5 cursor-pointer group shrink-0"
       >
@@ -193,19 +223,21 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               type="button"
               onClick={() => {
                 onNavigate(item.id);
-                if (isDrawer) onCloseMobileDrawer();
+                collapseAll(isDrawer);
               }}
               aria-current={active ? 'page' : undefined}
               style={
                 isDrawer
                   ? {
                       opacity: isMobileDrawerOpen ? 1 : 0,
-                      transform: isMobileDrawerOpen ? 'translate3d(0,0,0)' : 'translate3d(-18px,0,0)',
-                      transition: `opacity 620ms cubic-bezier(0.16,1,0.3,1) ${
-                        isMobileDrawerOpen ? 140 + idx * 55 : 0
-                      }ms, transform 720ms cubic-bezier(0.16,1,0.3,1) ${
-                        isMobileDrawerOpen ? 140 + idx * 55 : 0
-                      }ms, background-color 220ms ease`,
+                      transform: isMobileDrawerOpen
+                        ? 'translate3d(0,0,0)'
+                        : 'translate3d(-18px,0,0)',
+                      transition: `opacity 520ms cubic-bezier(0.16,1,0.3,1) ${
+                        isMobileDrawerOpen ? 100 + idx * 45 : 0
+                      }ms, transform 620ms cubic-bezier(0.16,1,0.3,1) ${
+                        isMobileDrawerOpen ? 100 + idx * 45 : 0
+                      }ms, background-color 200ms ease`,
                     }
                   : undefined
               }
@@ -238,19 +270,21 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
               type="button"
               onClick={() => {
                 item.onClick();
-                if (isDrawer) onCloseMobileDrawer();
+                collapseAll(isDrawer);
               }}
               aria-current={item.active ? 'page' : undefined}
               style={
                 isDrawer
                   ? {
                       opacity: isMobileDrawerOpen ? 1 : 0,
-                      transform: isMobileDrawerOpen ? 'translate3d(0,0,0)' : 'translate3d(-16px,0,0)',
-                      transition: `opacity 600ms cubic-bezier(0.16,1,0.3,1) ${
-                        isMobileDrawerOpen ? 160 + stagger * 45 : 0
-                      }ms, transform 700ms cubic-bezier(0.16,1,0.3,1) ${
-                        isMobileDrawerOpen ? 160 + stagger * 45 : 0
-                      }ms, background-color 220ms ease`,
+                      transform: isMobileDrawerOpen
+                        ? 'translate3d(0,0,0)'
+                        : 'translate3d(-16px,0,0)',
+                      transition: `opacity 500ms cubic-bezier(0.16,1,0.3,1) ${
+                        isMobileDrawerOpen ? 120 + stagger * 35 : 0
+                      }ms, transform 580ms cubic-bezier(0.16,1,0.3,1) ${
+                        isMobileDrawerOpen ? 120 + stagger * 35 : 0
+                      }ms, background-color 200ms ease`,
                     }
                   : undefined
               }
@@ -278,42 +312,67 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         )}
       </nav>
 
-      {/* Subtle Seigaiha Wave Motif Footer (IMG_0142) */}
+      {/* Subtle Seigaiha Wave Motif Footer */}
       <SeigaihaFooterSvg className="w-full h-[74px] text-[#C9AE82]/22 mt-auto pointer-events-none shrink-0" />
     </div>
   );
 
   return (
     <>
-      {/* Desktop Persistent Left Rail — slowly slides open/closed */}
-      <aside
-        aria-label="サイドメニュー"
-        className={`hidden lg:block fixed top-0 left-0 bottom-0 z-30 w-[216px] transition-transform duration-[880ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
-          isDesktopOpen ? 'translate-x-0' : '-translate-x-full pointer-events-none'
-        }`}
-      >
-        {renderInnerContent(false)}
-      </aside>
+      {/* Desktop Left-Edge Hover Trigger (opens menu smoothly when cursor approaches edge) */}
+      <div
+        aria-hidden="true"
+        onMouseEnter={() => {
+          clearCloseTimer();
+          onSetDesktopOpen(true);
+        }}
+        className="hidden lg:block fixed top-16 left-0 bottom-0 w-3 z-20"
+      />
 
-      {/* Mobile / iPad Slide-Over Left Drawer — slow graceful slide animation */}
+      {/* Desktop Overlay Auto-Collapsible Sidebar */}
+      <div
+        className={`hidden lg:block fixed inset-0 z-50 ${
+          isDesktopOpen ? 'pointer-events-auto' : 'pointer-events-none'
+        }`}
+        aria-hidden={!isDesktopOpen}
+      >
+        {/* Subtle click-outside backdrop */}
+        <div
+          onClick={() => onSetDesktopOpen(false)}
+          className={`absolute inset-0 bg-[#140F0E]/32 transition-opacity duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isDesktopOpen ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+
+        <aside
+          aria-label="サイドメニュー"
+          onMouseEnter={handleDesktopMouseEnter}
+          onMouseLeave={handleDesktopMouseLeave}
+          className={`absolute top-0 left-0 bottom-0 w-[236px] shadow-[18px_0_48px_rgba(15,10,9,0.36)] transition-transform duration-[620ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
+            isDesktopOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          {renderInnerContent(false)}
+        </aside>
+      </div>
+
+      {/* Mobile / iPad Slide-Over Left Drawer */}
       <div
         className={`lg:hidden fixed inset-0 z-[70] ${
           isMobileDrawerOpen ? 'pointer-events-auto' : 'pointer-events-none'
         }`}
         aria-hidden={!isMobileDrawerOpen}
       >
-        {/* Backdrop */}
         <div
           onClick={onCloseMobileDrawer}
-          className={`absolute inset-0 bg-[#140F0E]/58 backdrop-blur-[2px] transition-opacity duration-[720ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute inset-0 bg-[#140F0E]/58 backdrop-blur-[2px] transition-opacity duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isMobileDrawerOpen ? 'opacity-100' : 'opacity-0'
           }`}
         />
 
-        {/* Sliding Panel from LEFT */}
         <aside
           aria-label="学習メニュー"
-          className={`absolute top-0 left-0 bottom-0 w-[248px] max-w-[82vw] shadow-[16px_0_48px_rgba(15,10,9,0.42)] transition-transform duration-[920ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
+          className={`absolute top-0 left-0 bottom-0 w-[248px] max-w-[82vw] shadow-[16px_0_48px_rgba(15,10,9,0.42)] transition-transform duration-[640ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
             isMobileDrawerOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >

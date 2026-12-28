@@ -1657,30 +1657,6 @@ export const SushidaDojoMode: React.FC<SushidaDojoModeProps> = ({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setBgmEnabled(b => !b)}
-              className={`h-8 px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
-                bgmEnabled && !muted
-                  ? 'bg-[var(--wa-season-soft)] dark:bg-[#3A2226] border-[var(--wa-season-accent)]/45 text-[var(--wa-season-accent-deep)] dark:text-[#F4B8BE]'
-                  : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink-muted)]'
-              }`}
-            >
-              <Music className="w-3 h-3" />
-              <span className="hidden sm:inline">BGM</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMuted(m => !m)}
-              aria-label={muted ? '音声をオンにする' : '音声をオフにする'}
-              className="w-8 h-8 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-surface)] hover:border-[var(--wa-season-accent)] text-[var(--wa-ink)] flex items-center justify-center cursor-pointer transition-colors"
-            >
-              {muted ? (
-                <VolumeX className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5" />
-              )}
-            </button>
-            <button
-              type="button"
               onClick={handlePauseToggle}
               className="h-8 px-2.5 rounded-lg border border-[var(--wa-border)] bg-[var(--wa-surface)] hover:border-[var(--wa-season-accent)] text-[var(--wa-ink)] text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors"
             >

@@ -35,6 +35,8 @@ import {
   LayoutGrid,
   Table2,
   Search,
+  ChevronDown,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   JODOSHI_ENTRIES,
@@ -477,6 +479,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
   const [chartStyle, setChartStyle] = useState<JodoshiChartStyle>('cards');
   const [chartSearchQuery, setChartSearchQuery] = useState('');
   const [isPdfOpen, setIsPdfOpen] = useState(false);
+  const [isToolsOpen, setIsToolsOpen] = useState(false);
   const [dojoStage, setDojoStage] = useState<JodoshiDojoStage>('select');
   const [connFilter, setConnFilter] = useState<ChartFilterId>('all');
   const [showChartExamplesPanel, setShowChartExamplesPanel] = useState(false);
@@ -1811,7 +1814,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
               type="button"
               onClick={() => setIsPdfOpen(true)}
               className="min-h-[38px] px-2.5 py-1 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-xs font-semibold text-[var(--wa-ink)] flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
-              title="助動詞をPDF出力・印刷"
+              title="助動詞をPDF出力"
             >
               <FileDown className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
               <span className="hidden sm:inline">PDF出力</span>
@@ -1819,17 +1822,29 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
 
             <button
               type="button"
-              onClick={onOpenWordbook}
-              className="min-h-[38px] px-2.5 py-1 rounded-xl bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-xs font-semibold text-[var(--wa-ink)] flex items-center gap-1 cursor-pointer transition-colors"
+              onClick={() => setIsToolsOpen(v => !v)}
+              aria-expanded={isToolsOpen}
+              className={`min-h-[38px] px-2.5 py-1 rounded-xl border text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+                isToolsOpen || connFilter !== 'all' || Boolean(chartSearchQuery.trim())
+                  ? 'bg-[var(--wa-season-soft)] border-[var(--wa-season-accent)] text-[var(--wa-season-accent-deep)] dark:text-[#F09BA4]'
+                  : 'bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink)]'
+              }`}
+              title="ツール・絞り込みを開閉"
             >
-              <BookOpen className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
-              <span className="hidden sm:inline">単語帳</span>
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{isToolsOpen ? 'ツールを閉じる' : 'ツール'}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  isToolsOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
           </div>
         </div>
 
-        {/* Mode Tabs: Card/Chart Guide vs Practice */}
-        <div className="max-w-7xl mx-auto mt-2 flex flex-wrap items-center justify-between gap-2">
+        {/* Mode Tabs: Card/Chart Guide vs Practice (collapsible extra tools inside) */}
+        {isToolsOpen && (
+        <div className="max-w-7xl mx-auto mt-2 flex flex-wrap items-center justify-between gap-2 animate-wa-rise">
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex p-0.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
               <button
@@ -1898,15 +1913,25 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
             <span className="px-2 py-0.5 rounded-lg bg-[#FBF4E8] dark:bg-[#2F261A] border border-[#A86D3A]/35 text-[#A86D3A] dark:text-[#E8BA78] font-bold">
               要復習 {reviewSet.size}
             </span>
+            <button
+              type="button"
+              onClick={onOpenWordbook}
+              className="min-h-[28px] px-2.5 py-0.5 rounded-lg bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface)] border border-[var(--wa-border)] text-[var(--wa-ink)] font-semibold flex items-center gap-1 cursor-pointer"
+            >
+              <BookOpen className="w-3 h-3 text-[var(--wa-season-accent)]" />
+              <span>単語帳</span>
+            </button>
           </div>
         </div>
+        )}
       </header>
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-2.5 sm:px-5 py-2.5 pb-24 sm:py-3 sm:pb-24 md:pb-4 flex flex-col gap-2.5">
         {activeTab === 'chart' ? (
           /* ================= 1. COMPACT SINGLE-SCREEN VERTICAL CHART ================= */
           <div className="space-y-2 animate-wa-rise">
-            {/* Compact Filter & Selection Bar */}
+            {/* Compact Filter & Selection Bar (collapsible) */}
+            {isToolsOpen && (
             <div className="wa-card rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1 flex-wrap text-[11px]">
                 {(
@@ -1988,6 +2013,7 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
                 )}
               </div>
             </div>
+            )}
 
             {selectedEntries.length > 0 && (
               <div className="rounded-xl border border-[#9E4B54]/40 bg-[var(--wa-season-soft)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">

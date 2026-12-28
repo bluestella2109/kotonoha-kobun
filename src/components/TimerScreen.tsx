@@ -595,20 +595,7 @@ export const TimerScreen: React.FC<TimerScreenProps> = ({
           )}
         </div>
 
-        {/* Alert Sound Quick Toggle */}
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={() => setIsMuted(m => !m)}
-            className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
-              isMuted
-                ? 'border-[#CFC5B0] text-[#9E9382] bg-[#F5F0E6]'
-                : 'border-[#CFC5B0] text-[#1F1B18] bg-[#FCF9F2] hover:bg-[#EFE8D8]'
-            }`}
-            title={isMuted ? '通知音を有効化 (M)' : '通知音を消音 (M)'}
-          >
-            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-        </div>
+        <div className="w-8 shrink-0" aria-hidden="true" />
       </header>
 
       {/* Main Single-Viewport Stage (Zero Outer Scrolling) */}

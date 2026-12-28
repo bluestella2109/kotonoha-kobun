@@ -983,15 +983,6 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
 
             {stage === 'active' && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setExamSoundOn(s => !s)}
-                  className="min-h-[36px] px-2.5 py-1 rounded-lg border border-[#CFC5B0] bg-[#F5F0E6] text-[11px] font-medium text-[#5C544B] flex items-center gap-1 cursor-pointer"
-                  title="試験中の効果音切替"
-                >
-                  {examSoundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                  <span className="hidden sm:inline">{examSoundOn ? '音あり' : '無音試験'}</span>
-                </button>
                 <div className="px-3 py-1.5 rounded-lg bg-[#1F1B18] text-[#FCF9F2] font-mono text-xs font-bold tabular-nums flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5" />
                   <span>{remainingTotalDisplay}</span>
@@ -1279,16 +1270,6 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                     />
                     <span>現代語訳ヒントボタンを表示する</span>
                   </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={examSoundOn}
-                      onChange={e => setExamSoundOn(e.target.checked)}
-                      className="w-4 h-4 accent-[#7A3540]"
-                    />
-                    <span>1問ごと確認時に効果音（ピンポーン／ブブー）を鳴らす</span>
-                  </label>
                 </div>
 
                 <div className="pt-4 border-t border-[#E5DEC9]">
@@ -1533,16 +1514,6 @@ export const SeriousTestScreen: React.FC<SeriousTestScreenProps> = ({
                       className="w-4 h-4 accent-[#B83B2A]"
                     />
                     <span>語から意味の問題で漢字・品詞を併記する</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={examSoundOn}
-                      onChange={e => setExamSoundOn(e.target.checked)}
-                      className="w-4 h-4 accent-[#B83B2A]"
-                    />
-                    <span>1問ごと確認時に効果音（ピンポーン／ブブー）を鳴らす</span>
                   </label>
                 </div>
 

@@ -31,6 +31,8 @@ import {
   X,
   XCircle,
   FileDown,
+  ChevronDown,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   HYAKUNIN_ISSHU_POEMS,
@@ -147,6 +149,7 @@ export const HyakuninIsshuScreen: React.FC<HyakuninIsshuScreenProps> = ({
   // CSV & PDF Modal State
   const [isCsvModalOpen, setIsCsvModalOpen] = useState(false);
   const [isPdfOpen, setIsPdfOpen] = useState(false);
+  const [isToolsOpen, setIsToolsOpen] = useState(false);
   const [csvPasteText, setCsvPasteText] = useState('');
   const [csvFeedback, setCsvFeedback] = useState<string | null>(null);
 
@@ -572,11 +575,31 @@ export const HyakuninIsshuScreen: React.FC<HyakuninIsshuScreenProps> = ({
             <button
               type="button"
               onClick={() => setIsPdfOpen(true)}
-              title="百人一首をPDF出力・印刷"
+              title="百人一首をPDF出力"
               className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface-elevated)] text-xs font-semibold text-[var(--wa-ink)] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <FileDown className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
               <span className="hidden sm:inline">PDF出力</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsToolsOpen(v => !v)}
+              aria-expanded={isToolsOpen}
+              title="ツール・絞り込みを開閉"
+              className={`min-h-[38px] px-2.5 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                isToolsOpen || hasActiveFilters || redSheetMode
+                  ? 'bg-[var(--wa-season-soft)] border-[var(--wa-season-accent)] text-[var(--wa-season-accent-deep)] dark:text-[#F09BA4]'
+                  : 'bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface-elevated)] border-[var(--wa-border)] text-[var(--wa-ink)]'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{isToolsOpen ? '閉じる' : 'ツール'}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  isToolsOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
 
             <button
@@ -739,8 +762,9 @@ export const HyakuninIsshuScreen: React.FC<HyakuninIsshuScreenProps> = ({
           </div>
         )}
 
-        {/* Toolbar Strip: 3-Way Tab Switcher */}
-        <div className="max-w-6xl mx-auto mt-2.5 pt-2.5 border-t border-[var(--wa-border-subtle)] flex flex-wrap items-center justify-between text-xs text-[var(--wa-ink-muted)] gap-2.5">
+        {/* Toolbar Strip: 3-Way Tab Switcher (collapsible) */}
+        {isToolsOpen && (
+        <div className="max-w-6xl mx-auto mt-2.5 pt-2.5 border-t border-[var(--wa-border-subtle)] flex flex-wrap items-center justify-between text-xs text-[var(--wa-ink-muted)] gap-2.5 animate-wa-rise">
           <div className="flex items-center gap-2 flex-wrap">
             <div className="inline-flex p-0.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
               <button
@@ -831,6 +855,7 @@ export const HyakuninIsshuScreen: React.FC<HyakuninIsshuScreenProps> = ({
             </span>
           </div>
         </div>
+        )}
       </header>
 
       {/* Main Content Area */}

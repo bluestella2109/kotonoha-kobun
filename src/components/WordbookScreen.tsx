@@ -33,6 +33,8 @@ import {
   AlertCircle,
   RotateCcw,
   FileDown,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { WordItem, TimerSettings, KOBUN_CHAPTERS, getKobunPart } from '../types';
 import {
@@ -258,6 +260,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
 
   const [detailWord, setDetailWord] = useState<WordItem | null>(null);
   const [isPdfOpen, setIsPdfOpen] = useState(false);
+  const [isToolbarOpen, setIsToolbarOpen] = useState(false);
   const [memoDraft, setMemoDraft] = useState('');
   const [memoSavedToast, setMemoSavedToast] = useState(false);
   const detailScrollRef = useRef<HTMLDivElement | null>(null);
@@ -793,6 +796,53 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
           </div>
         </header>
 
+        {/* Collapsible Toolbar Toggle Strip */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setIsToolbarOpen(v => !v)}
+            aria-expanded={isToolbarOpen}
+            className={`min-h-[38px] px-3.5 py-1.5 rounded-full border text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs ${
+              isToolbarOpen || hasActiveFilters || statusFilter !== 'all' || isRedSheetMode
+                ? 'bg-[#F7ECEB] dark:bg-[#3A2326] border-[#9E4B54]/60 text-[#873E46] dark:text-[#F0B8BE]'
+                : 'bg-[#FDFBF6]/92 dark:bg-[#231C1B]/92 border-[#DFD2C5] dark:border-[#433634] text-[#2A2020] dark:text-[#F6EFE6] hover:border-[#9E4B54]/50'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
+            <span>{isToolbarOpen ? 'ツール・絞り込みを閉じる' : 'ツール・検索・絞り込み'}</span>
+            {(hasActiveFilters || statusFilter !== 'all') && (
+              <span className="px-1.5 py-0.5 rounded-full bg-[#9E4B54] text-[#FDFBF6] text-[10px] font-bold">
+                適用中
+              </span>
+            )}
+            {isToolbarOpen ? (
+              <ChevronUp className="w-3.5 h-3.5 opacity-75" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 opacity-75" />
+            )}
+          </button>
+
+          <div className="flex items-center gap-2 text-xs text-[#665553] dark:text-[#C9B9B5]">
+            <span className="font-mono tabular-nums font-semibold">
+              表示 {filteredWords.length} / {words.length}語
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (filteredWords.length > 0) openWordDetail(filteredWords[0]);
+              }}
+              disabled={filteredWords.length === 0}
+              className="min-h-[34px] px-3 py-1 rounded-full bg-[#F7ECEB] dark:bg-[#3A2326] border border-[#9E4B54]/40 hover:border-[#9E4B54] disabled:opacity-40 text-xs font-semibold text-[#873E46] dark:text-[#F0B8BE] flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">カード詳細でめくる</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Collapsible Upper Tools Wrapper */}
+        {isToolbarOpen && (
+          <div className="space-y-3 animate-wa-rise">
         {/* Compact Progress Summary & Quick Card-Detail Launch Strip */}
         <section
           aria-label="学習概要"
@@ -1090,6 +1140,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
               )}
             </div>
           </section>
+        )}
+          </div>
         )}
 
         {showWordSetPanel && (

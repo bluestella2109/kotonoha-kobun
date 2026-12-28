@@ -20,6 +20,8 @@ import {
   Table2,
   X,
   FileDown,
+  ChevronDown,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   KANBUN_CATEGORIES,
@@ -110,6 +112,7 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
   const [selectedPattern, setSelectedPattern] = useState<KanbunPatternEntry | null>(null);
   const [selectedOkiji, setSelectedOkiji] = useState<OkijiEntry | null>(null);
   const [isPdfOpen, setIsPdfOpen] = useState(false);
+  const [isToolsOpen, setIsToolsOpen] = useState(false);
 
   const chartScrollRef = useRef<HTMLDivElement>(null);
   const fullscreenChartScrollRef = useRef<HTMLDivElement>(null);
@@ -1035,10 +1038,30 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
               type="button"
               onClick={() => setIsPdfOpen(true)}
               className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface-elevated)] text-[var(--wa-ink)] text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
-              title="漢文をPDF出力・印刷"
+              title="漢文をPDF出力"
             >
               <FileDown className="w-3.5 h-3.5 text-[var(--wa-season-accent)]" />
               <span className="hidden sm:inline">PDF出力</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsToolsOpen(v => !v)}
+              aria-expanded={isToolsOpen}
+              title="ツール・絞り込みを開閉"
+              className={`min-h-[38px] px-2.5 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                isToolsOpen || selectedCategory !== 'all' || Boolean(searchQuery.trim())
+                  ? 'bg-[var(--wa-season-soft)] border-[var(--wa-season-accent)] text-[var(--wa-season-accent-deep)] dark:text-[#F09BA4]'
+                  : 'bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface-elevated)] border-[var(--wa-border)] text-[var(--wa-ink)]'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{isToolsOpen ? '閉じる' : 'ツール'}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  isToolsOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
 
             <button
@@ -1089,8 +1112,9 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
           </div>
         </div>
 
-        {/* Mode Tabs & View Switcher */}
-        <div className="max-w-7xl mx-auto mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        {/* Mode Tabs & View Switcher (collapsible) */}
+        {isToolsOpen && (
+        <div className="max-w-7xl mx-auto mt-2.5 flex flex-wrap items-center justify-between gap-2 animate-wa-rise">
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex p-0.5 rounded-xl bg-[var(--wa-surface-alt)] border border-[var(--wa-border)]">
               <button
@@ -1153,11 +1177,13 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
               : `全${okijiList.length}種 · タップで詳細`}
           </div>
         </div>
+        )}
       </header>
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 pb-24 md:pb-8 flex flex-col gap-4">
-        {/* Filter & Search Bar */}
-        <div className="rounded-2xl border border-[var(--wa-border)] bg-[var(--wa-surface)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        {/* Filter & Search Bar (collapsible) */}
+        {isToolsOpen && (
+        <div className="rounded-2xl border border-[var(--wa-border)] bg-[var(--wa-surface)] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 animate-wa-rise">
           {activeTab === 'patterns' ? (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs flex-1 min-w-0">
               <button
@@ -1253,6 +1279,7 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
             )}
           </div>
         </div>
+        )}
 
         {/* Main View Area */}
         <section className="animate-wa-rise">

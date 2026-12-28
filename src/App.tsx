@@ -120,9 +120,7 @@ import {
 import { HyakuninPoem } from './data/hyakuninIsshuData';
 import { WaAmbientBackdrop } from './components/JapaneseDecorations';
 import { WaCutinOverlay } from './components/WaCutinOverlay';
-import { AmbientBgmPlayer } from './components/AmbientBgmPlayer';
 import { triggerWaCutin } from './utils/cutin';
-import { playPageSlideSound, playSoftWoodTapSound } from './utils/audio';
 import { getTodayWordsCount, getTodayKey } from './utils/history';
 import { SavedWordSet, resolveWordSetWords } from './utils/wordSets';
 import {
@@ -148,9 +146,9 @@ const DEFAULT_SETTINGS: TimerSettings = {
   rangeStart: 1,
   rangeEnd: 46,
   displayMode: 'word_and_timer',
-  soundEnabled: true,
+  soundEnabled: false,
   soundType: 'chime',
-  soundVolume: 0.8,
+  soundVolume: 0,
   showKanji: true,
   showConjugation: true,
   showMeaning: true,
@@ -206,27 +204,10 @@ export default function App() {
       prevViewRef.current = view;
       setPageVeilKey(k => k + 1);
       window.scrollTo({ top: 0, behavior: 'auto' });
-      if (settings.soundEnabled && settings.soundVolume > 0.01) {
-        playPageSlideSound(settings.soundVolume);
-      }
+      setIsDesktopSidebarOpen(false);
+      setIsMobileMenuOpen(false);
     }
-  }, [view, settings.soundEnabled, settings.soundVolume]);
-
-  useEffect(() => {
-    if (!settings.soundEnabled || settings.soundVolume <= 0.01) return;
-    const handleUiTap = (e: PointerEvent) => {
-      if (e.button !== 0 && e.pointerType === 'mouse') return;
-      const target = e.target as HTMLElement | null;
-      if (!target) return;
-      if (target.closest('[data-no-ui-sound], input, textarea, select')) return;
-      const btn = target.closest('button, [role="tab"], [role="button"]') as HTMLButtonElement | null;
-      if (!btn || btn.disabled) return;
-      if (view === 'dojo' && dojoMode === 'sushida') return;
-      playSoftWoodTapSound(settings.soundVolume);
-    };
-    document.addEventListener('pointerdown', handleUiTap, { passive: true });
-    return () => document.removeEventListener('pointerdown', handleUiTap);
-  }, [settings.soundEnabled, settings.soundVolume, view, dojoMode]);
+  }, [view]);
   const [customSessionWordIds, setCustomSessionWordIds] = useState<number[] | null>(null);
   const [activeWordSetId, setActiveWordSetId] = useState<string | null>(null);
   const [timerBoldOnly, setTimerBoldOnly] = useState(false);
@@ -237,7 +218,7 @@ export default function App() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isNicknameOpen, setIsNicknameOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
-  const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(true);
+  const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const handleToggleAppMenu = useCallback(() => {
@@ -1839,16 +1820,13 @@ export default function App() {
     <div className="min-h-screen washi-canvas text-[#1F1B18] selection:bg-[#B83B2A] selection:text-[#FCF9F2] antialiased relative">
       {/* Subtle Traditional Japanese Ambient & Cut-in Animations */}
       <WaAmbientBackdrop />
-      <WaCutinOverlay soundEnabled={settings.soundEnabled} soundVolume={settings.soundVolume} />
-      <AmbientBgmPlayer
-        compactBottomOffset={view === 'timer' || (view === 'dojo' && dojoMode === 'sushida')}
-        hasBottomNav={showMobileNav}
-      />
+      <WaCutinOverlay soundEnabled={false} soundVolume={0} />
 
       {showPersistentSidebar && (
         <AppSidebar
           activeView={view}
           isDesktopOpen={isDesktopSidebarOpen}
+          onSetDesktopOpen={setIsDesktopSidebarOpen}
           isMobileDrawerOpen={isMobileMenuOpen}
           onCloseMobileDrawer={() => setIsMobileMenuOpen(false)}
           onNavigate={target => {
@@ -1874,7 +1852,7 @@ export default function App() {
           onClick={handleToggleAppMenu}
           aria-label="メニューを開く"
           title="学習メニュー"
-          className={`fixed top-3 left-3 z-40 min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-[#211918]/92 hover:bg-[#322624] text-[#F4EAE2] border border-[#C9AE82]/35 shadow-md flex items-center justify-center cursor-pointer transition-all duration-[880ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          className={`fixed top-3 left-3 z-40 min-h-[38px] min-w-[38px] px-2.5 rounded-xl bg-[#211918]/92 hover:bg-[#322624] text-[#F4EAE2] border border-[#C9AE82]/35 shadow-md flex items-center justify-center cursor-pointer transition-opacity duration-300 ${
             isDesktopSidebarOpen ? 'lg:opacity-0 lg:pointer-events-none' : 'lg:opacity-100'
           }`}
         >
@@ -1891,9 +1869,7 @@ export default function App() {
       )}
       <div
         key={view}
-        className={`animate-wa-page-slide min-h-screen flex flex-col flex-1 transition-[padding-left] duration-[880ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
-          showPersistentSidebar && isDesktopSidebarOpen ? 'lg:pl-[216px]' : 'lg:pl-0'
-        }`}
+        className="animate-wa-page-slide min-h-screen flex flex-col flex-1"
       >
         {view === 'home' && (
         <HomeScreen
