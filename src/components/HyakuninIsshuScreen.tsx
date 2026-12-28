@@ -54,6 +54,7 @@ import { SiteLogo } from './SiteLogo';
 import { QuizStageFrame } from './dojo/QuizStageFrame';
 import { playCardFlipSound, playQuizBubuuSound, playQuizPinponSound } from '../utils/audio';
 import { PdfExportModal } from './PdfExportModal';
+import { recordSubjectMistake, resolveSubjectMistake } from '../utils/mistakeNotebook';
 
 interface HyakuninIsshuScreenProps {
   onBackToHome: () => void;
@@ -304,10 +305,10 @@ export const HyakuninIsshuScreen: React.FC<HyakuninIsshuScreenProps> = ({
     if (chosenId === currentQuiz.target.id) {
       setQuizScore(s => s + 1);
       setQuizCombo(c => c + 1);
-      if (soundEnabled) playQuizPinponSound(soundVolume);
+      resolveSubjectMistake('hyakunin', currentQuiz.target.id);
     } else {
       setQuizCombo(0);
-      if (soundEnabled) playQuizBubuuSound(soundVolume);
+      recordSubjectMistake('hyakunin', currentQuiz.target.id);
     }
   };
 

@@ -68,6 +68,31 @@ import {
 } from '../utils/meaning';
 import { DojoMode } from './PracticeDojoScreen';
 import { PdfExportModal } from './PdfExportModal';
+import { JODOSHI_ENTRIES } from '../data/jodoshiData';
+
+function findRelatedJodoshiEntry(word: WordItem): (typeof JODOSHI_ENTRIES)[number] | null {
+  const pos = word.partOfSpeech || '';
+  const wText = (word.word || '').replace(/[\s　（）()]/g, '');
+  const notesText = word.notes || '';
+  const isJodoshiWord = pos.includes('助動詞');
+
+  for (const entry of JODOSHI_ENTRIES) {
+    const tokens = entry.word
+      .split(/[・／/]/)
+      .map(t => t.replace(/[\s　（）()]/g, '').trim())
+      .filter(Boolean);
+    if (isJodoshiWord && tokens.some(t => wText === t || (t.length >= 2 && wText.includes(t)))) {
+      return entry;
+    }
+    if (
+      notesText &&
+      tokens.some(t => notesText.includes(`助動詞「${t}」`) || notesText.includes(`助動詞『${t}』`))
+    ) {
+      return entry;
+    }
+  }
+  return null;
+}
 
 type WordbookListStyle = 'grid' | 'list';
 type WordbookSortMode = 'id' | 'kana' | 'miss' | 'due' | 'unmastered';
@@ -237,6 +262,7 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
   onStartSelectedWords,
   onStartDojoWithWords,
   onStartTodayReview10,
+  onOpenJodoshi,
   onToggleMenu,
   isSyncingSheet,
   hasCustomSheetUrl,
@@ -1430,14 +1456,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                 <article
                   key={item.id}
                   onClick={() => openWordDetail(item)}
-                  className={`group rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#FDFBF6] to-[#F7F0E5] dark:from-[#261E1D] dark:to-[#1F1817] border transition-all duration-200 cursor-pointer flex flex-col justify-between gap-3 relative overflow-hidden ${
+                  className={`group rounded-2xl p-4 sm:p-5 bg-[var(--wa-surface)] border transition-colors duration-150 cursor-pointer flex flex-col justify-between gap-2.5 relative ${
                     isSelected
-                      ? 'border-[#9E4B54] ring-1 ring-[#9E4B54]/30 shadow-md'
-                      : 'border-[#DCCFC0] dark:border-[#433634] hover:border-[#9E4B54]/65 hover:shadow-[0_10px_28px_rgba(42,32,32,0.08)]'
+                      ? 'border-[#9E4B54] ring-1 ring-[#9E4B54]/25 shadow-sm'
+                      : 'border-[#E0D4C6] dark:border-[#3F3331] hover:border-[#9E4B54]/60'
                   }`}
                 >
-                  {/* Top Row: checkbox + #001 + status icons */}
-                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#7B685E] dark:text-[#C9B9B5]">
+                  {/* Minimal Header: Checkbox + #ID + Status Dots */}
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[#8A756A] dark:text-[#BDAFA8]">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <button
                         type="button"
@@ -1446,29 +1472,24 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                           handleToggleSelect(item.id);
                         }}
                         className={`p-0.5 rounded cursor-pointer ${
-                          isSelected ? 'text-[#9E4B54]' : 'text-[#B4A09B] hover:text-[#2A2020]'
+                          isSelected ? 'text-[#9E4B54]' : 'text-[#BCAAA2] hover:text-[#2A2020]'
                         }`}
                         aria-label={`No.${item.id}を選択`}
                       >
                         {isSelected ? (
-                          <CheckSquare className="w-4 h-4" />
+                          <CheckSquare className="w-3.5 h-3.5" />
                         ) : (
-                          <Square className="w-4 h-4" />
+                          <Square className="w-3.5 h-3.5" />
                         )}
                       </button>
                       <span className="tabular-nums font-semibold">
                         #{String(item.id).padStart(3, '0')}
                       </span>
-                      {isMastered && (
-                        <span className="font-sans text-[10px] font-semibold text-[#9E4B54] dark:text-[#E59FA7]">
-                          ・覚えた
-                        </span>
-                      )}
-                      {isDue && !isMastered && (
-                        <span className="font-sans text-[10px] font-semibold text-[#9C6526] dark:text-[#E5B87B]">
-                          ・復習期日
-                        </span>
-                      )}
+                      {isMastered ? (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#3F6351]" title="覚えた" />
+                      ) : isDue ? (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#C28636]" title="復習期日" />
+                      ) : null}
                     </div>
 
                     <div className="flex items-center gap-0.5 shrink-0">
@@ -1480,8 +1501,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         }}
                         className={`p-1 rounded-full cursor-pointer transition-colors ${
                           isBookmarked
-                            ? 'text-[#9C6526] dark:text-[#E5B87B] bg-[#FBF2E4] dark:bg-[#382919]'
-                            : 'text-[#B4A09B] hover:bg-[#EFE5D8] dark:hover:bg-[#322826]'
+                            ? 'text-[#9C6526] dark:text-[#E5B87B]'
+                            : 'text-[#C4B2AA] hover:text-[#9C6526]'
                         }`}
                         aria-label="要チェック"
                       >
@@ -1495,8 +1516,8 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         }}
                         className={`p-1 rounded-full cursor-pointer transition-colors ${
                           isMastered
-                            ? 'text-[#9E4B54] dark:text-[#E59FA7] bg-[#F7ECEB] dark:bg-[#3A2326]'
-                            : 'text-[#B4A09B] hover:bg-[#EFE5D8] dark:hover:bg-[#322826]'
+                            ? 'text-[#3F6351] dark:text-[#86C4A3]'
+                            : 'text-[#C4B2AA] hover:text-[#3F6351]'
                         }`}
                         aria-label="覚えた"
                       >
@@ -1505,25 +1526,25 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     </div>
                   </div>
 
-                  {/* Word Heading + POS */}
-                  <div className="space-y-1">
-                    <div
-                      onClick={e => {
-                        if (hideWords) {
-                          e.stopPropagation();
-                          handleToggleReveal(item.id);
-                        }
-                      }}
-                      className="flex items-baseline justify-between gap-2"
-                    >
+                  {/* Primary Word */}
+                  <div
+                    onClick={e => {
+                      if (hideWords) {
+                        e.stopPropagation();
+                        handleToggleReveal(item.id);
+                      }
+                    }}
+                    className="space-y-0.5 py-0.5"
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
                       <h2
                         className={`truncate ${
                           isWordHidden
                             ? 'text-xs font-medium text-[#873E46] dark:text-[#F0B8BE] py-1'
-                            : 'font-mincho text-2xl font-bold text-[#2A2020] dark:text-[#F6EFE6] group-hover:text-[#9E4B54] dark:group-hover:text-[#E59FA7] transition-colors'
+                            : 'font-mincho text-2xl font-bold tracking-wide text-[#2A2020] dark:text-[#F6EFE6] group-hover:text-[#9E4B54] dark:group-hover:text-[#E59FA7] transition-colors'
                         }`}
                       >
-                        {isWordHidden ? 'タップで古語を表示' : item.word}
+                        {isWordHidden ? 'タップで表示' : item.word}
                       </h2>
                       {item.partOfSpeech && (
                         <PartOfSpeechBadge
@@ -1533,14 +1554,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         />
                       )}
                     </div>
-                    {!isWordHidden && (item.kanji || item.conjugation) && (
-                      <p className="text-[11px] font-mincho text-[#7B685E] dark:text-[#C5B2AA] truncate">
-                        {[item.kanji, item.conjugation].filter(Boolean).join(' ／ ')}
+                    {!isWordHidden && item.kanji && (
+                      <p className="text-[11px] font-mincho text-[#847065] dark:text-[#C5B2AA] truncate">
+                        {item.kanji}
                       </p>
                     )}
                   </div>
 
-                  {/* Hairline + Meaning */}
+                  {/* Meaning */}
                   <div
                     onClick={e => {
                       if (hideMeanings) {
@@ -1548,14 +1569,14 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                         handleToggleReveal(item.id);
                       }
                     }}
-                    className={`pt-2.5 border-t border-[#E6DACB] dark:border-[#3A2E2C] text-xs sm:text-[13px] leading-relaxed line-clamp-2 min-h-[2.8rem] ${
+                    className={`pt-2.5 border-t border-[#ECE1D4] dark:border-[#362B29] text-[13px] leading-relaxed line-clamp-2 min-h-[2.7rem] ${
                       isMeaningHidden
                         ? 'text-[#873E46] dark:text-[#F0B8BE] font-medium'
-                        : 'text-[#4E3F39] dark:text-[#D5C6BE]'
+                        : 'text-[#4A3B35] dark:text-[#D5C6BE]'
                     }`}
                   >
                     {isMeaningHidden ? (
-                      'タップして意味を表示'
+                      'タップで意味を表示'
                     ) : (
                       <MeaningDisplay
                         meaning={item.meaning}
@@ -1566,28 +1587,20 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                     )}
                   </div>
 
-                  {/* Footer Hints */}
-                  <div className="flex items-center justify-between gap-2 text-[10px] text-[#8E776B] dark:text-[#BFAEA5]">
-                    <div className="flex items-center gap-2 min-w-0 truncate">
+                  {/* Quiet Footer */}
+                  {(isBold || relatedCount > 0 || hasMemo) && (
+                    <div className="flex items-center gap-2.5 text-[10px] text-[#8E776B] dark:text-[#BFAEA5] pt-0.5">
                       {isBold && (
-                        <span className="inline-flex items-center gap-0.5 text-[#9E4B54] dark:text-[#E59FA7] font-semibold">
-                          <Sparkles className="w-3 h-3" />
-                          <span>重要太字</span>
-                        </span>
+                        <span className="text-[#9E4B54] dark:text-[#E59FA7] font-semibold">重要</span>
                       )}
-                      {relatedCount > 0 && <span>関連語 {relatedCount}</span>}
+                      {relatedCount > 0 && <span>関連 {relatedCount}</span>}
                       {hasMemo && (
                         <span className="inline-flex items-center gap-0.5 text-[#9C6526] dark:text-[#E5B87B]">
                           <StickyNote className="w-3 h-3" />
-                          <span>メモ</span>
                         </span>
                       )}
                     </div>
-                    <span className="inline-flex items-center gap-0.5 text-[#9E4B54] dark:text-[#E59FA7] font-medium shrink-0 group-hover:translate-x-0.5 transition-transform">
-                      <span>詳細</span>
-                      <ChevronRight className="w-3 h-3" />
-                    </span>
-                  </div>
+                  )}
                 </article>
               );
             })}
@@ -2008,6 +2021,29 @@ export const WordbookScreen: React.FC<WordbookScreenProps> = ({
                                 </div>
                               )}
                             </div>
+
+                            {/* Cross-link to matching Jodoshi conjugation table */}
+                            {onOpenJodoshi && (() => {
+                              const matchedJodoshi = findRelatedJodoshiEntry(detailWord);
+                              if (!matchedJodoshi) return null;
+                              return (
+                                <div className="flex justify-center pt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setDetailWord(null);
+                                      onOpenJodoshi();
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#C9B3A0] dark:border-[#53403E] bg-[#F7F0E5] dark:bg-[#2A2120] hover:border-[#9E4B54] text-xs font-semibold text-[#873E46] dark:text-[#F0B8BE] cursor-pointer transition-colors"
+                                  >
+                                    <span>
+                                      助動詞「{matchedJodoshi.word}」の活用・見分け方を見る
+                                    </span>
+                                    <ArrowRight className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              );
+                            })()}
                           </div>
                         </article>
 

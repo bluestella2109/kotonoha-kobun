@@ -10,6 +10,7 @@ import {
   ScrollText,
   Settings,
   Shield,
+  Target,
   User,
   X,
 } from 'lucide-react';
@@ -38,6 +39,8 @@ interface AppSidebarProps {
     target: 'home' | 'wordbook' | 'console' | 'dojo' | 'jodoshi' | 'hyakunin' | 'kanbun' | 'analytics'
   ) => void;
   onOpenSettings: () => void;
+  onOpenMistakes?: () => void;
+  mistakeCount?: number;
   onOpenNickname: () => void;
   onOpenAdmin: () => void;
   adminUnlocked?: boolean;
@@ -76,6 +79,8 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
   onCloseMobileDrawer,
   onNavigate,
   onOpenSettings,
+  onOpenMistakes,
+  mistakeCount = 0,
   onOpenNickname,
   onOpenAdmin,
   adminUnlocked = false,
@@ -152,6 +157,16 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       active: activeView === 'analytics',
       onClick: () => onNavigate('analytics'),
     },
+    ...(onOpenMistakes
+      ? [
+          {
+            id: 'mistakes',
+            label: mistakeCount > 0 ? `間違いノート (${mistakeCount})` : '間違いノート',
+            icon: Target,
+            onClick: onOpenMistakes,
+          },
+        ]
+      : []),
     {
       id: 'settings',
       label: '設定',
@@ -232,12 +247,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
                       opacity: isMobileDrawerOpen ? 1 : 0,
                       transform: isMobileDrawerOpen
                         ? 'translate3d(0,0,0)'
-                        : 'translate3d(-18px,0,0)',
-                      transition: `opacity 520ms cubic-bezier(0.16,1,0.3,1) ${
-                        isMobileDrawerOpen ? 100 + idx * 45 : 0
-                      }ms, transform 620ms cubic-bezier(0.16,1,0.3,1) ${
-                        isMobileDrawerOpen ? 100 + idx * 45 : 0
-                      }ms, background-color 200ms ease`,
+                        : 'translate3d(-12px,0,0)',
+                      transition: `opacity 180ms ease-out ${
+                        isMobileDrawerOpen ? Math.min(90, idx * 15) : 0
+                      }ms, transform 200ms cubic-bezier(0.2,0.8,0.2,1) ${
+                        isMobileDrawerOpen ? Math.min(90, idx * 15) : 0
+                      }ms, background-color 150ms ease`,
                     }
                   : undefined
               }
@@ -339,7 +354,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
         {/* Subtle click-outside backdrop */}
         <div
           onClick={() => onSetDesktopOpen(false)}
-          className={`absolute inset-0 bg-[#140F0E]/32 transition-opacity duration-[460ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute inset-0 bg-[#140F0E]/28 transition-opacity duration-[220ms] ease-out ${
             isDesktopOpen ? 'opacity-100' : 'opacity-0'
           }`}
         />
@@ -348,7 +363,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
           aria-label="サイドメニュー"
           onMouseEnter={handleDesktopMouseEnter}
           onMouseLeave={handleDesktopMouseLeave}
-          className={`absolute top-0 left-0 bottom-0 w-[236px] shadow-[18px_0_48px_rgba(15,10,9,0.36)] transition-transform duration-[620ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
+          className={`absolute top-0 left-0 bottom-0 w-[236px] shadow-[18px_0_48px_rgba(15,10,9,0.36)] transition-transform duration-[260ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] will-change-transform ${
             isDesktopOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -365,14 +380,14 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({
       >
         <div
           onClick={onCloseMobileDrawer}
-          className={`absolute inset-0 bg-[#140F0E]/58 backdrop-blur-[2px] transition-opacity duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute inset-0 bg-[#140F0E]/54 backdrop-blur-[2px] transition-opacity duration-[220ms] ease-out ${
             isMobileDrawerOpen ? 'opacity-100' : 'opacity-0'
           }`}
         />
 
         <aside
           aria-label="学習メニュー"
-          className={`absolute top-0 left-0 bottom-0 w-[248px] max-w-[82vw] shadow-[16px_0_48px_rgba(15,10,9,0.42)] transition-transform duration-[640ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform ${
+          className={`absolute top-0 left-0 bottom-0 w-[248px] max-w-[82vw] shadow-[16px_0_48px_rgba(15,10,9,0.42)] transition-transform duration-[260ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] will-change-transform ${
             isMobileDrawerOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >

@@ -103,6 +103,11 @@ import { HyakuninIsshuScreen } from './components/HyakuninIsshuScreen';
 import { KanbunScreen } from './components/KanbunScreen';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { AppSidebar } from './components/AppSidebar';
+import { MistakeNotebookModal } from './components/MistakeNotebookModal';
+import {
+  getMistakeCounts,
+  MISTAKE_NOTEBOOK_UPDATED_EVENT,
+} from './utils/mistakeNotebook';
 import { Menu } from 'lucide-react';
 import { KanbunPatternEntry, OkijiEntry } from './data/kanbunData';
 import {
@@ -218,8 +223,22 @@ export default function App() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isNicknameOpen, setIsNicknameOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isMistakeOpen, setIsMistakeOpen] = useState(false);
+  const [mistakeCount, setMistakeCount] = useState<number>(() => getMistakeCounts().total);
   const [isDesktopSidebarOpen, setIsDesktopSidebarOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const syncMistakeCount = () => {
+      setMistakeCount(getMistakeCounts().total);
+    };
+    window.addEventListener(MISTAKE_NOTEBOOK_UPDATED_EVENT, syncMistakeCount);
+    window.addEventListener('kobuntimer:session-recorded', syncMistakeCount);
+    return () => {
+      window.removeEventListener(MISTAKE_NOTEBOOK_UPDATED_EVENT, syncMistakeCount);
+      window.removeEventListener('kobuntimer:session-recorded', syncMistakeCount);
+    };
+  }, []);
 
   const handleToggleAppMenu = useCallback(() => {
     if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
@@ -1746,7 +1765,12 @@ export default function App() {
 
   useEffect(() => {
     const isAnyModalOpen =
-      isSettingsOpen || isHistoryOpen || isNicknameOpen || isAdminOpen || Boolean(pendingSheetWrite);
+      isSettingsOpen ||
+      isHistoryOpen ||
+      isNicknameOpen ||
+      isAdminOpen ||
+      isMistakeOpen ||
+      Boolean(pendingSheetWrite);
     if ((view !== 'home' && view !== 'console') || isAnyModalOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1789,6 +1813,7 @@ export default function App() {
     isHistoryOpen,
     isNicknameOpen,
     isAdminOpen,
+    isMistakeOpen,
     pendingSheetWrite,
     handleStart,
     handleOpenSettings,
@@ -1839,6 +1864,8 @@ export default function App() {
           onOpenSettings={() => handleOpenSettings('display')}
           onOpenNickname={handleOpenNickname}
           onOpenAdmin={handleOpenAdmin}
+          onOpenMistakes={() => setIsMistakeOpen(true)}
+          mistakeCount={mistakeCount}
           adminUnlocked={isAdminAuthenticated()}
           totalWords={masterWords.length}
         />
@@ -1899,6 +1926,8 @@ export default function App() {
           onOpenJodoshi={() => setView('jodoshi')}
           onOpenHyakunin={() => setView('hyakunin')}
           onOpenKanbun={() => setView('kanbun')}
+          onOpenMistakes={() => setIsMistakeOpen(true)}
+          mistakeCount={mistakeCount}
           onStartJodoshiTimer={handleStartJodoshiTimer}
           onOpenAdmin={handleOpenAdmin}
           isSyncingSheet={isSyncingSheet}
@@ -2177,6 +2206,20 @@ export default function App() {
         onCancel={() => {
           setPendingSheetWrite(null);
           setSheetWriteError(null);
+        }}
+      />
+
+      <MistakeNotebookModal
+        open={isMistakeOpen}
+        onClose={() => setIsMistakeOpen(false)}
+        words={masterWords}
+        jodoshiEntries={masterJodoshi}
+        hyakuninPoems={hyakuninPoems}
+        kanbunPatterns={kanbunPatterns}
+        okijiList={okijiList}
+        onJumpToSubject={subject => {
+          setIsMistakeOpen(false);
+          setView(subject);
         }}
       />
 

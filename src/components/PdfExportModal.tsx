@@ -42,6 +42,7 @@ import {
   PdfQualityMode,
   PdfSortOrder,
   PdfWordBlankTarget,
+  PdfWritingMode,
   RenderedPdfResult,
   triggerPdfBlobDownload,
 } from '../utils/pdfGenerator';
@@ -126,6 +127,7 @@ function buildInitialOptions(props: PdfExportModalProps): PdfExportOptions {
     layout: props.kind === 'wordbook' ? 'table' : 'cards',
     paperSize: 'a4',
     orientation: 'portrait',
+    writingMode: 'horizontal',
     colorTheme: 'washi',
     fontSize: 'md',
     quality: 'fast',
@@ -339,9 +341,24 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = props => {
 
   // Direct fast Canvas rendering (cached & reused for instant download!)
   const [rendered, setRendered] = useState<RenderedPdfResult | null>(null);
+  const [fontsReadyTick, setFontsReadyTick] = useState(0);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const confirmThumbRef = useRef<HTMLCanvasElement | null>(null);
   const confirmAnswerThumbRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    if (!open || typeof document === 'undefined' || !('fonts' in document)) return;
+    let active = true;
+    Promise.race([
+      document.fonts.ready,
+      new Promise<void>(resolve => window.setTimeout(resolve, 500)),
+    ]).then(() => {
+      if (active) setFontsReadyTick(t => t + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open || itemCount === 0) {
@@ -360,7 +377,7 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = props => {
       }
     }, 55);
     return () => window.clearTimeout(timer);
-  }, [open, options, dataset, itemCount]);
+  }, [open, options, dataset, itemCount, fontsReadyTick]);
 
   // Paint active preview page canvas
   useEffect(() => {
@@ -403,6 +420,12 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = props => {
     setIsExporting(true);
     setErrorMsg(null);
     try {
+      if (typeof document !== 'undefined' && 'fonts' in document) {
+        await Promise.race([
+          document.fonts.ready,
+          new Promise<void>(resolve => window.setTimeout(resolve, 450)),
+        ]);
+      }
       const targetRendered = rendered || buildPdfCanvases(options, dataset);
       setExportProgress({ current: 0, total: targetRendered.pageCount });
       const result = await exportCanvasesToPdfBlob(
@@ -659,6 +682,37 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = props => {
                         );
                       })}
                     </div>
+                  </div>
+
+                  {/* Writing Mode (横書き / 縦書き) */}
+                  <div className="space-y-1.5">
+                    <div className="font-bold text-[var(--wa-ink-sub)]">書字方向</div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(
+                        [
+                          { id: 'horizontal', label: '横書き（標準）' },
+                          { id: 'vertical', label: '縦書き（和本風）' },
+                        ] as Array<{ id: PdfWritingMode; label: string }>
+                      ).map(mode => (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => update('writingMode', mode.id)}
+                          className={`py-2 px-2.5 rounded-xl border font-semibold cursor-pointer transition-colors ${
+                            options.writingMode === mode.id
+                              ? 'bg-[var(--wa-season-soft)] border-[var(--wa-season-accent)] text-[var(--wa-season-accent-deep)] dark:text-[#F0B8BE]'
+                              : 'bg-[var(--wa-surface)] border-[var(--wa-border)] text-[var(--wa-ink)] hover:border-[var(--wa-season-accent)]/60'
+                          }`}
+                        >
+                          {mode.label}
+                        </button>
+                      ))}
+                    </div>
+                    {kind === 'jodoshi' && options.writingMode === 'vertical' && (
+                      <p className="text-[10px] text-[var(--wa-ink-muted)] leading-snug">
+                        ※ 助動詞は6段活用表の視認性を優先し、横書きレイアウトで出力されます。
+                      </p>
+                    )}
                   </div>
 
                   {/* Color theme */}
@@ -1326,6 +1380,11 @@ export const PdfExportModal: React.FC<PdfExportModalProps> = props => {
 
               {/* Active Feature Chips */}
               <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                {options.writingMode === 'vertical' && kind !== 'jodoshi' && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#F5EFE2] text-[#7A5324] inline-flex items-center gap-1">
+                    <Sparkles className="w-3 h-3" /> 縦書き（和本風）
+                  </span>
+                )}
                 {(options.hideAnswers || options.layout === 'quiz') && (
                   <span className="px-2 py-0.5 rounded-full bg-[var(--wa-season-soft)] text-[var(--wa-season-accent-deep)] inline-flex items-center gap-1">
                     <Check className="w-3 h-3" /> テスト用紙（答え空欄）

@@ -3363,6 +3363,17 @@ export const JodoshiScreen: React.FC<JodoshiScreenProps> = ({
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedVerb(null);
+                  onOpenWordbook();
+                }}
+                className="min-h-[40px] px-3.5 py-2 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:border-[#9E4B54]/60 text-[var(--wa-ink)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer mr-auto"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-[#9E4B54] dark:text-[#E59FA7]" />
+                <span>単語帳で関連語を見る</span>
+              </button>
               {onStartJodoshiTimer && (
                 <button
                   type="button"

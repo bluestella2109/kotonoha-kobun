@@ -9,6 +9,7 @@ export type PdfExportKind = 'wordbook' | 'hyakunin' | 'jodoshi' | 'kanbun';
 export type PdfLayoutMode = 'table' | 'cards' | 'flashcard' | 'quiz';
 export type PdfPaperSize = 'a4' | 'b5' | 'letter';
 export type PdfOrientation = 'portrait' | 'landscape';
+export type PdfWritingMode = 'horizontal' | 'vertical';
 export type PdfColorTheme = 'washi' | 'enji' | 'mono';
 export type PdfFontScale = 'sm' | 'md' | 'lg';
 export type PdfQualityMode = 'fast' | 'balanced' | 'high';
@@ -23,6 +24,7 @@ export interface PdfExportOptions {
   layout: PdfLayoutMode;
   paperSize: PdfPaperSize;
   orientation: PdfOrientation;
+  writingMode: PdfWritingMode;
   colorTheme: PdfColorTheme;
   fontSize: PdfFontScale;
   quality: PdfQualityMode;
@@ -286,7 +288,14 @@ function parseKanbunTokens(markup: string): KanbunDrawToken[] {
   return tokens;
 }
 
-/** Fast CJK character-aware text wrapper */
+const KINSOKU_NO_START = new Set(
+  '。、」）』】〉》〕］｝・ー―…‥！？ぁぃぅぇぉゃゅょっァィゥェォャュョッゎヮ.,)]}?!:;'.split(
+    ''
+  )
+);
+const KINSOKU_NO_END = new Set('「『（【〈《〔［｛([{'.split(''));
+
+/** CJK character-aware text wrapper with Japanese kinsoku (禁則処理) */
 function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -307,8 +316,18 @@ function wrapText(
       const ch = para[i];
       const test = current + ch;
       if (ctx.measureText(test).width > maxWidth && current.length > 0) {
-        lines.push(current);
-        current = ch;
+        // Avoid leaving an opening bracket at line end or starting next line with punctuation
+        if (KINSOKU_NO_START.has(ch) && current.length > 0 && ctx.measureText(test).width < maxWidth * 1.14) {
+          lines.push(test);
+          current = '';
+        } else if (current.length > 1 && KINSOKU_NO_END.has(current[current.length - 1])) {
+          const carry = current[current.length - 1];
+          lines.push(current.slice(0, -1));
+          current = carry + ch;
+        } else {
+          lines.push(current);
+          current = ch;
+        }
         if (lines.length >= maxLines) {
           lines[lines.length - 1] =
             lines[lines.length - 1].slice(0, Math.max(1, lines[lines.length - 1].length - 1)) +
@@ -325,6 +344,226 @@ function wrapText(
     }
   }
   return lines;
+}
+
+/* =========================== VERTICAL JAPANESE TYPOGRAPHY =========================== */
+
+const VERTICAL_CHAR_MAP: Record<string, string> = {
+  'ー': '｜',
+  '―': '｜',
+  '—': '｜',
+  '–': '｜',
+  '−': '｜',
+  '-': '｜',
+  '…': '⋮',
+  '‥': '︰',
+  '〜': '∫',
+  '～': '∫',
+  '「': '﹁',
+  '」': '﹂',
+  '『': '﹃',
+  '』': '﹄',
+  '（': '︵',
+  '）': '︶',
+  '(': '︵',
+  ')': '︶',
+  '【': '︻',
+  '】': '︼',
+  '〈': '︿',
+  '〉': '﹀',
+  '《': '︽',
+  '》': '︾',
+  '〔': '︹',
+  '〕': '︺',
+  '［': '﹇',
+  '］': '﹈',
+  '／': '╲',
+  '・': '・',
+  '：': '︰',
+  ':': '︰',
+};
+
+const VERTICAL_TOPRIGHT_PUNCT = new Set(['。', '、', '.', ',']);
+const VERTICAL_SMALL_KANA = new Set(
+  'ぁぃぅぇぉゃゅょっァィゥェォャュョッゎヮ'.split('')
+);
+
+function drawVerticalBlankLine(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  topY: number,
+  bottomY: number,
+  color: string
+) {
+  ctx.save();
+  ctx.setLineDash([3, 3]);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(cx, topY);
+  ctx.lineTo(cx, bottomY);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawVerticalGlyph(
+  ctx: CanvasRenderingContext2D,
+  ch: string,
+  cx: number,
+  cy: number,
+  fontSize: number,
+  fontFamily: string,
+  weight: number | string,
+  color: string
+) {
+  const mapped = VERTICAL_CHAR_MAP[ch] || ch;
+  ctx.fillStyle = color;
+  ctx.font = `${weight} ${fontSize}px ${fontFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (VERTICAL_TOPRIGHT_PUNCT.has(ch)) {
+    ctx.fillText(mapped, cx + fontSize * 0.52, cy - fontSize * 0.48);
+    return;
+  }
+  if (VERTICAL_SMALL_KANA.has(ch)) {
+    ctx.fillText(mapped, cx + fontSize * 0.11, cy - fontSize * 0.08);
+    return;
+  }
+  if (mapped === '｜' || mapped === '∫') {
+    ctx.fillText(mapped, cx, cy);
+    return;
+  }
+  ctx.fillText(mapped, cx, cy);
+}
+
+/**
+ * Draws vertical Japanese text flowing top-to-bottom, right-to-left.
+ * Returns number of columns consumed.
+ */
+function drawVerticalColumns(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  rightX: number,
+  topY: number,
+  maxColH: number,
+  maxCols: number,
+  fontSize: number,
+  colGap: number,
+  fontFamily: string,
+  weight: number | string,
+  color: string,
+  opts?: { highlightPrefixLen?: number; highlightColor?: string; stepRatio?: number }
+): number {
+  if (!text) return 0;
+  const stepY = fontSize * (opts?.stepRatio ?? 1.12);
+  const charsPerCol = Math.max(1, Math.floor(maxColH / stepY));
+  const highlightLen = opts?.highlightPrefixLen ?? 0;
+
+  let col = 0;
+  let row = 0;
+  let i = 0;
+  const clean = text.replace(/\r/g, '');
+
+  while (i < clean.length && col < maxCols) {
+    const ch = clean[i];
+    if (ch === '\n') {
+      col++;
+      row = 0;
+      i++;
+      continue;
+    }
+    if (ch === ' ' || ch === '\t') {
+      row += 0.5;
+      i++;
+      continue;
+    }
+    // Check overflow with gentle kinsoku for punctuation at column bottom
+    if (row >= charsPerCol) {
+      if (KINSOKU_NO_START.has(ch) && row < charsPerCol + 0.85) {
+        // Tuck punctuation at end of current column
+      } else {
+        col++;
+        row = 0;
+        if (col >= maxCols) break;
+      }
+    }
+
+    const cx = rightX - col * colGap;
+    const cy = topY + fontSize * 0.55 + row * stepY;
+    const isHl = highlightLen > 0 && i < highlightLen;
+    drawVerticalGlyph(
+      ctx,
+      ch,
+      cx,
+      cy,
+      fontSize,
+      fontFamily,
+      weight,
+      isHl && opts?.highlightColor ? opts.highlightColor : color
+    );
+    if (isHl && opts?.highlightColor) {
+      // Subtle traditional side line (傍線) to the right of kimariji
+      ctx.strokeStyle = opts.highlightColor;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx + fontSize * 0.62, cy - fontSize * 0.44);
+      ctx.lineTo(cx + fontSize * 0.62, cy + fontSize * 0.44);
+      ctx.stroke();
+    }
+    row += 1;
+    i++;
+  }
+  return Math.min(maxCols, col + 1);
+}
+
+/** Authentic vertical Kanbun renderer with okurigana (bottom-right) and kaeriten (bottom-left) */
+function drawVerticalKanbun(
+  ctx: CanvasRenderingContext2D,
+  markup: string,
+  centerX: number,
+  topY: number,
+  maxH: number,
+  fontSize: number,
+  pal: ThemePalette,
+  hideOkurigana: boolean
+) {
+  const tokens = parseKanbunTokens(markup);
+  if (tokens.length === 0) return;
+  const colStep = fontSize * 2.0;
+  const rowStep = fontSize * 1.48;
+  const maxRows = Math.max(1, Math.floor(maxH / rowStep));
+  const totalCols = Math.ceil(tokens.length / maxRows);
+  const startRightX = centerX + ((totalCols - 1) * colStep) / 2;
+
+  tokens.forEach((t, idx) => {
+    const col = Math.floor(idx / maxRows);
+    const row = idx % maxRows;
+    const cx = startRightX - col * colStep;
+    const cy = topY + fontSize * 0.65 + row * rowStep;
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `700 ${fontSize}px ${SERIF_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(t.kanji, cx, cy);
+
+    if (!hideOkurigana && t.okurigana) {
+      ctx.fillStyle = pal.accent;
+      ctx.font = `600 ${Math.round(fontSize * 0.44)}px ${SANS_FONT}`;
+      ctx.textAlign = 'left';
+      const okuri = t.okurigana.slice(0, 3);
+      for (let k = 0; k < okuri.length; k++) {
+        ctx.fillText(okuri[k], cx + fontSize * 0.56, cy + fontSize * 0.14 + k * fontSize * 0.44);
+      }
+    }
+    if (!hideOkurigana && t.kaeriten) {
+      ctx.fillStyle = pal.accent;
+      ctx.font = `700 ${Math.round(fontSize * 0.42)}px ${SANS_FONT}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(t.kaeriten.slice(0, 2), cx - fontSize * 0.48, cy + fontSize * 0.58);
+    }
+  });
 }
 
 function drawRoundRect(
@@ -629,7 +868,151 @@ function drawKanbunInline(
 
 /* =========================== WORDBOOK RENDERERS =========================== */
 
+function renderWordbookVerticalPages(
+  b: PdfPageBuilder,
+  words: WordItem[],
+  opts: PdfExportOptions
+) {
+  const { pal, ff, contentW, marginX } = b;
+  const blankMode = opts.hideAnswers || opts.layout === 'quiz';
+  const blankWord = blankMode && (opts.wordBlankTarget === 'word' || opts.wordBlankTarget === 'both');
+  const blankMeaning =
+    blankMode && (opts.wordBlankTarget === 'meaning' || opts.wordBlankTarget === 'both');
+
+  const cols = opts.orientation === 'landscape' ? 5 : 4;
+  const rowsPerPage = opts.orientation === 'landscape' ? 2 : 3;
+  const gap = 10;
+  const cardW = (contentW - gap * (cols - 1)) / cols;
+  const availH = b.maxY - b.y - 4;
+  const cardH = Math.max(175, Math.min(285, (availH - gap * (rowsPerPage - 1)) / rowsPerPage));
+
+  words.forEach((w, idx) => {
+    const slot = idx % (cols * rowsPerPage);
+    if (idx > 0 && slot === 0) b.newPage(false);
+    // Right-to-left card ordering for authentic vertical Japanese reading flow
+    const rawCol = slot % cols;
+    const col = cols - 1 - rawCol;
+    const row = Math.floor(slot / cols);
+    const x = marginX + col * (cardW + gap);
+    const y = b.y + row * (cardH + gap);
+    const ctx = b.ctx;
+
+    ctx.save();
+    if (opts.layout === 'flashcard') ctx.setLineDash([5, 4]);
+    drawRoundRect(ctx, x, y, cardW, cardH, 6);
+    ctx.fillStyle = pal.surface;
+    ctx.fill();
+    ctx.strokeStyle = opts.layout === 'flashcard' ? pal.borderStrong : pal.border;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    // Top tiny metadata band
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    let hx = x + 8;
+    if (opts.includeCheckboxes) {
+      drawCheckbox(ctx, hx, y + 7, 8.5, pal.borderStrong);
+      hx += 12;
+    }
+    ctx.fillStyle = pal.accent;
+    ctx.font = `700 ${Math.round(8.2 * ff)}px ${MONO_FONT}`;
+    ctx.fillText(`#${w.id}`, hx, y + 7);
+    if (opts.showPos && w.partOfSpeech) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = pal.muted;
+      ctx.font = `500 ${Math.round(7.4 * ff)}px ${SANS_FONT}`;
+      ctx.fillText(w.partOfSpeech.slice(0, 6), x + cardW - 8, y + 8);
+      ctx.textAlign = 'left';
+    }
+
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(x + 8, y + 21);
+    ctx.lineTo(x + cardW - 8, y + 21);
+    ctx.stroke();
+
+    const bodyTop = y + 30;
+    const bodyH = cardH - 40;
+    const wordColX = x + cardW - 24;
+
+    if (blankWord) {
+      drawVerticalBlankLine(ctx, wordColX, bodyTop + 6, bodyTop + bodyH * 0.72, pal.borderStrong);
+    } else {
+      drawVerticalColumns(
+        ctx,
+        w.word,
+        wordColX,
+        bodyTop,
+        bodyH,
+        1,
+        Math.round(17 * ff),
+        22,
+        SERIF_FONT,
+        700,
+        pal.ink,
+        { stepRatio: 1.15 }
+      );
+      if (opts.showKanji && w.kanji) {
+        drawVerticalColumns(
+          ctx,
+          w.kanji,
+          wordColX - 18,
+          bodyTop + 4,
+          bodyH - 6,
+          1,
+          Math.round(9 * ff),
+          13,
+          SANS_FONT,
+          500,
+          pal.muted,
+          { stepRatio: 1.12 }
+        );
+      }
+    }
+
+    // Vertical hairline divider between headword and meaning
+    const divX = wordColX - (opts.showKanji && w.kanji && !blankWord ? 30 : 18);
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(divX, bodyTop + 2);
+    ctx.lineTo(divX, y + cardH - 12);
+    ctx.stroke();
+
+    if (blankMeaning) {
+      drawVerticalBlankLine(ctx, divX - 18, bodyTop + 6, y + cardH - 16, pal.borderStrong);
+      if (opts.showWritingLines && divX - 38 > x + 10) {
+        drawVerticalBlankLine(ctx, divX - 38, bodyTop + 6, y + cardH - 16, pal.border);
+      }
+    } else {
+      const meaningFont = Math.round(9.4 * ff);
+      const colGap = Math.round(13.5 * ff);
+      const maxCols = Math.max(1, Math.floor((divX - (x + 12)) / colGap));
+      drawVerticalColumns(
+        ctx,
+        getWordMeaningText(w),
+        divX - 14,
+        bodyTop,
+        bodyH,
+        maxCols,
+        meaningFont,
+        colGap,
+        SANS_FONT,
+        500,
+        pal.subInk,
+        { stepRatio: 1.12 }
+      );
+    }
+  });
+}
+
 function renderWordbookPages(b: PdfPageBuilder, words: WordItem[], opts: PdfExportOptions) {
+  if (opts.writingMode === 'vertical') {
+    renderWordbookVerticalPages(b, words, opts);
+    return;
+  }
   const { pal, ff, contentW, marginX } = b;
   const blankMode = opts.hideAnswers || opts.layout === 'quiz';
   const blankWord = blankMode && (opts.wordBlankTarget === 'word' || opts.wordBlankTarget === 'both');
@@ -991,7 +1374,174 @@ function renderWordbookPages(b: PdfPageBuilder, words: WordItem[], opts: PdfExpo
 
 /* =========================== HYAKUNIN RENDERERS =========================== */
 
+function renderHyakuninVerticalPages(
+  b: PdfPageBuilder,
+  poems: HyakuninPoem[],
+  opts: PdfExportOptions
+) {
+  const { pal, ff, contentW, marginX } = b;
+  const blankMode = opts.hideAnswers || opts.layout === 'quiz';
+  const blankShimo =
+    blankMode && (opts.poemBlankTarget === 'shimo' || opts.poemBlankTarget === 'shimo_and_trans');
+  const blankTrans =
+    blankMode &&
+    (opts.poemBlankTarget === 'translation' || opts.poemBlankTarget === 'shimo_and_trans');
+  const blankAuthor = blankMode && opts.poemBlankTarget === 'author';
+
+  const cols = opts.orientation === 'landscape' ? 5 : 4;
+  const rowsPerPage = opts.orientation === 'landscape' ? 2 : 2;
+  const gap = 10;
+  const cardW = (contentW - gap * (cols - 1)) / cols;
+  const availH = b.maxY - b.y - 4;
+  const cardH = Math.max(240, (availH - gap * (rowsPerPage - 1)) / rowsPerPage);
+
+  poems.forEach((poem, idx) => {
+    const slot = idx % (cols * rowsPerPage);
+    if (idx > 0 && slot === 0) b.newPage(false);
+    // Right-to-left tanzaku flow
+    const rawCol = slot % cols;
+    const col = cols - 1 - rawCol;
+    const row = Math.floor(slot / cols);
+    const x = marginX + col * (cardW + gap);
+    const y = b.y + row * (cardH + gap);
+    const ctx = b.ctx;
+
+    ctx.save();
+    if (opts.layout === 'flashcard') ctx.setLineDash([5, 4]);
+    drawRoundRect(ctx, x, y, cardW, cardH, 5);
+    ctx.fillStyle = pal.surface;
+    ctx.fill();
+    ctx.strokeStyle = opts.layout === 'flashcard' ? pal.borderStrong : pal.border;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
+    // Subtle inner tanzaku border frame
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 0.5;
+    ctx.strokeRect(x + 4, y + 4, cardW - 8, cardH - 8);
+
+    // Top metadata line
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    let tx = x + 9;
+    if (opts.includeCheckboxes) {
+      drawCheckbox(ctx, tx, y + 9, 8.5, pal.borderStrong);
+      tx += 12;
+    }
+    ctx.fillStyle = pal.accent;
+    ctx.font = `700 ${Math.round(8.2 * ff)}px ${MONO_FONT}`;
+    ctx.fillText(`第${poem.id}首`, tx, y + 8);
+    if (opts.showPoemMeta && poem.seasonTag) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = pal.muted;
+      ctx.font = `500 ${Math.round(7.4 * ff)}px ${SANS_FONT}`;
+      ctx.fillText(poem.seasonTag, x + cardW - 9, y + 9);
+      ctx.textAlign = 'left';
+    }
+
+    const bodyTop = y + 28;
+    const bodyH = cardH - 42;
+    const poemFont = Math.round(13 * ff);
+
+    // Right column: Kami-no-ku with optional vertical enji kimariji highlight
+    const kamiX = x + cardW - 22;
+    drawVerticalColumns(
+      ctx,
+      poem.kamiNoKu,
+      kamiX,
+      bodyTop,
+      bodyH,
+      1,
+      poemFont,
+      18,
+      SERIF_FONT,
+      700,
+      pal.ink,
+      {
+        highlightPrefixLen: opts.highlightKimariji && !blankMode ? poem.kimariji.length : 0,
+        highlightColor: pal.accent,
+        stepRatio: 1.14,
+      }
+    );
+
+    // Second column: Shimo-no-ku
+    const shimoX = kamiX - Math.round(23 * ff);
+    if (blankShimo) {
+      drawVerticalBlankLine(ctx, shimoX, bodyTop + 14, y + cardH - 18, pal.borderStrong);
+    } else {
+      drawVerticalColumns(
+        ctx,
+        poem.shimoNoKu,
+        shimoX,
+        bodyTop + 12,
+        bodyH - 12,
+        1,
+        poemFont,
+        18,
+        SERIF_FONT,
+        700,
+        pal.ink,
+        { stepRatio: 1.14 }
+      );
+    }
+
+    // Optional translation columns to the left
+    const transRightX = shimoX - Math.round(24 * ff);
+    const authorX = x + 15;
+    if (opts.showTranslation) {
+      if (blankTrans) {
+        drawVerticalBlankLine(ctx, transRightX, bodyTop + 16, y + cardH - 18, pal.border);
+      } else {
+        const transSpace = Math.max(0, transRightX - (authorX + 12));
+        const colGap = Math.round(12 * ff);
+        const maxCols = Math.max(1, Math.floor(transSpace / colGap));
+        drawVerticalColumns(
+          ctx,
+          poem.modernTranslation,
+          transRightX,
+          bodyTop + 6,
+          bodyH - 10,
+          maxCols,
+          Math.round(8.2 * ff),
+          colGap,
+          SANS_FONT,
+          400,
+          pal.subInk,
+          { stepRatio: 1.1 }
+        );
+      }
+    }
+
+    // Leftmost column: Author signature aligned lower
+    if (opts.showPoemMeta) {
+      if (blankAuthor) {
+        drawVerticalBlankLine(ctx, authorX, bodyTop + bodyH * 0.45, y + cardH - 16, pal.borderStrong);
+      } else {
+        drawVerticalColumns(
+          ctx,
+          poem.author,
+          authorX,
+          bodyTop + Math.round(bodyH * 0.25),
+          bodyH * 0.72,
+          1,
+          Math.round(8.6 * ff),
+          12,
+          SERIF_FONT,
+          600,
+          pal.muted,
+          { stepRatio: 1.12 }
+        );
+      }
+    }
+  });
+}
+
 function renderHyakuninPages(b: PdfPageBuilder, poems: HyakuninPoem[], opts: PdfExportOptions) {
+  if (opts.writingMode === 'vertical') {
+    renderHyakuninVerticalPages(b, poems, opts);
+    return;
+  }
   const { pal, ff, contentW, marginX } = b;
   const blankMode = opts.hideAnswers || opts.layout === 'quiz';
   const blankShimo =
@@ -1300,11 +1850,224 @@ function renderJodoshiPages(b: PdfPageBuilder, list: JodoshiEntry[], opts: PdfEx
 
 /* =========================== KANBUN RENDERERS =========================== */
 
+function renderKanbunPatternVerticalPages(
+  b: PdfPageBuilder,
+  patterns: KanbunPatternEntry[],
+  opts: PdfExportOptions
+) {
+  const { pal, ff, contentW, marginX } = b;
+  const blankMode = opts.hideAnswers || opts.layout === 'quiz';
+
+  const cols = opts.orientation === 'landscape' ? 4 : 3;
+  const rowsPerPage = opts.orientation === 'landscape' ? 2 : 2;
+  const gap = 10;
+  const cardW = (contentW - gap * (cols - 1)) / cols;
+  const availH = b.maxY - b.y - 4;
+  const cardH = Math.max(220, (availH - gap * (rowsPerPage - 1)) / rowsPerPage);
+
+  patterns.forEach((item, idx) => {
+    const slot = idx % (cols * rowsPerPage);
+    if (idx > 0 && slot === 0) b.newPage(false);
+    const rawCol = slot % cols;
+    const col = cols - 1 - rawCol;
+    const row = Math.floor(slot / cols);
+    const x = marginX + col * (cardW + gap);
+    const y = b.y + row * (cardH + gap);
+    const ctx = b.ctx;
+
+    drawRoundRect(ctx, x, y, cardW, cardH, 6);
+    ctx.fillStyle = pal.surface;
+    ctx.fill();
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Header
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    let hx = x + 9;
+    if (opts.includeCheckboxes) {
+      drawCheckbox(ctx, hx, y + 8, 8.5, pal.borderStrong);
+      hx += 12;
+    }
+    ctx.fillStyle = pal.accent;
+    ctx.font = `700 ${Math.round(8.2 * ff)}px ${SANS_FONT}`;
+    ctx.fillText(`#${item.id} · ${item.category}`, hx, y + 8);
+
+    // Right vertical kunten box
+    const boxW = Math.min(82, cardW * 0.36);
+    const boxX = x + cardW - boxW - 10;
+    const boxY = y + 26;
+    const boxH = cardH - (opts.showKanbunTip && item.tip && !blankMode ? 64 : 38);
+    drawRoundRect(ctx, boxX, boxY, boxW, boxH, 4);
+    ctx.fillStyle = pal.altRow;
+    ctx.fill();
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+
+    drawVerticalKanbun(
+      ctx,
+      item.patternMarkup,
+      boxX + boxW / 2,
+      boxY + 10,
+      boxH - 20,
+      Math.round(14.5 * ff),
+      pal,
+      opts.hideOkurigana || blankMode
+    );
+
+    // Vertical reading & meaning columns to the left of the kunten box
+    const rx = boxX - 18;
+    if (blankMode) {
+      drawVerticalBlankLine(ctx, rx, boxY + 8, boxY + boxH - 8, pal.borderStrong);
+      drawVerticalBlankLine(ctx, rx - 22, boxY + 8, boxY + boxH - 8, pal.border);
+    } else {
+      const readCols = drawVerticalColumns(
+        ctx,
+        `読み　${item.reading}`,
+        rx,
+        boxY + 4,
+        boxH - 8,
+        2,
+        Math.round(9.4 * ff),
+        14,
+        SERIF_FONT,
+        700,
+        pal.accent,
+        { stepRatio: 1.12 }
+      );
+      const meanStartX = rx - readCols * 14 - 8;
+      const maxMeanCols = Math.max(1, Math.floor((meanStartX - (x + 12)) / 13));
+      drawVerticalColumns(
+        ctx,
+        item.meanings.join('／'),
+        meanStartX,
+        boxY + 4,
+        boxH - 8,
+        maxMeanCols,
+        Math.round(9 * ff),
+        13,
+        SANS_FONT,
+        500,
+        pal.ink,
+        { stepRatio: 1.1 }
+      );
+    }
+
+    if (opts.showKanbunTip && item.tip && !blankMode) {
+      ctx.strokeStyle = pal.border;
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(x + 10, y + cardH - 31);
+      ctx.lineTo(x + cardW - 10, y + cardH - 31);
+      ctx.stroke();
+      ctx.fillStyle = pal.muted;
+      ctx.font = `400 ${Math.round(7.6 * ff)}px ${SANS_FONT}`;
+      ctx.textAlign = 'left';
+      wrapText(ctx, `要点：${item.tip}`, cardW - 20, 2).forEach((ln, li) => {
+        ctx.fillText(ln, x + 10, y + cardH - 26 + li * 10);
+      });
+    }
+  });
+}
+
+function renderKanbunOkijiVerticalPages(
+  b: PdfPageBuilder,
+  list: OkijiEntry[],
+  opts: PdfExportOptions
+) {
+  const { pal, ff, contentW, marginX } = b;
+  const blankMode = opts.hideAnswers || opts.layout === 'quiz';
+  const cols = opts.orientation === 'landscape' ? 4 : 3;
+  const rowsPerPage = 2;
+  const gap = 10;
+  const cardW = (contentW - gap * (cols - 1)) / cols;
+  const availH = b.maxY - b.y - 4;
+  const cardH = Math.max(210, (availH - gap * (rowsPerPage - 1)) / rowsPerPage);
+
+  list.forEach((entry, idx) => {
+    const slot = idx % (cols * rowsPerPage);
+    if (idx > 0 && slot === 0) b.newPage(false);
+    const col = cols - 1 - (slot % cols);
+    const row = Math.floor(slot / cols);
+    const x = marginX + col * (cardW + gap);
+    const y = b.y + row * (cardH + gap);
+    const ctx = b.ctx;
+
+    drawRoundRect(ctx, x, y, cardW, cardH, 6);
+    ctx.fillStyle = pal.surface;
+    ctx.fill();
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Big kanji + role badge
+    ctx.fillStyle = pal.accent;
+    ctx.font = `700 ${Math.round(20 * ff)}px ${SERIF_FONT}`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText(entry.kanji.replace('（参考）', ''), x + cardW - 12, y + 10);
+    ctx.fillStyle = pal.muted;
+    ctx.font = `500 ${Math.round(8 * ff)}px ${SANS_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(entry.roleBadge, x + 10, y + 14);
+
+    // Vertical example kunten box
+    const boxW = Math.min(72, cardW * 0.34);
+    const boxX = x + cardW - boxW - 10;
+    const boxY = y + 38;
+    const boxH = cardH - 50;
+    drawRoundRect(ctx, boxX, boxY, boxW, boxH, 4);
+    ctx.fillStyle = pal.altRow;
+    ctx.fill();
+    ctx.strokeStyle = pal.border;
+    ctx.lineWidth = 0.6;
+    ctx.stroke();
+    drawVerticalKanbun(
+      ctx,
+      entry.exampleMarkup,
+      boxX + boxW / 2,
+      boxY + 10,
+      boxH - 20,
+      Math.round(13.5 * ff),
+      pal,
+      opts.hideOkurigana || blankMode
+    );
+
+    const rx = boxX - 16;
+    if (blankMode) {
+      drawVerticalBlankLine(ctx, rx, boxY + 8, boxY + boxH - 8, pal.borderStrong);
+      drawVerticalBlankLine(ctx, rx - 20, boxY + 8, boxY + boxH - 8, pal.border);
+    } else {
+      const maxCols = Math.max(1, Math.floor((rx - (x + 12)) / 13));
+      drawVerticalColumns(
+        ctx,
+        `${entry.exampleReading}\n${entry.readingRule}`,
+        rx,
+        boxY + 4,
+        boxH - 8,
+        maxCols,
+        Math.round(8.6 * ff),
+        13,
+        SANS_FONT,
+        500,
+        pal.subInk,
+        { stepRatio: 1.1 }
+      );
+    }
+  });
+}
+
 function renderKanbunPatternPages(
   b: PdfPageBuilder,
   patterns: KanbunPatternEntry[],
   opts: PdfExportOptions
 ) {
+  if (opts.writingMode === 'vertical') {
+    renderKanbunPatternVerticalPages(b, patterns, opts);
+    return;
+  }
   const { pal, ff, contentW, marginX } = b;
   const blankMode = opts.hideAnswers || opts.layout === 'quiz';
   const cols = opts.layout === 'table' ? 1 : 2;
@@ -1412,6 +2175,10 @@ function renderKanbunPatternPages(
 }
 
 function renderKanbunOkijiPages(b: PdfPageBuilder, list: OkijiEntry[], opts: PdfExportOptions) {
+  if (opts.writingMode === 'vertical') {
+    renderKanbunOkijiVerticalPages(b, list, opts);
+    return;
+  }
   const { pal, ff, contentW, marginX } = b;
   const blankMode = opts.hideAnswers || opts.layout === 'quiz';
   const rowH = 54;

@@ -33,6 +33,7 @@ import { KanbunGlyphText } from './KanbunGlyphText';
 import { ThemeSwitcherBar } from './ThemeSwitcherBar';
 import { SiteLogo } from './SiteLogo';
 import { PdfExportModal } from './PdfExportModal';
+import { KanbunDrillPanel } from './KanbunDrillPanel';
 
 interface KanbunScreenProps {
   patterns: KanbunPatternEntry[];
@@ -113,6 +114,7 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
   const [selectedOkiji, setSelectedOkiji] = useState<OkijiEntry | null>(null);
   const [isPdfOpen, setIsPdfOpen] = useState(false);
   const [isToolsOpen, setIsToolsOpen] = useState(false);
+  const [isDrillMode, setIsDrillMode] = useState(false);
 
   const chartScrollRef = useRef<HTMLDivElement>(null);
   const fullscreenChartScrollRef = useRef<HTMLDivElement>(null);
@@ -1036,6 +1038,20 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
 
             <button
               type="button"
+              onClick={() => setIsDrillMode(d => !d)}
+              className={`min-h-[38px] px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+                isDrillMode
+                  ? 'bg-[var(--wa-season-accent)] border-[var(--wa-season-accent)] text-[#FDFBF6]'
+                  : 'bg-[var(--wa-season-soft)] border-[var(--wa-season-accent)]/45 text-[var(--wa-season-accent-deep)] dark:text-[#F0B8BE] hover:bg-[var(--wa-season-accent)] hover:text-[#FDFBF6]'
+              }`}
+              title="漢文の句法・置き字ドリル"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{isDrillMode ? '一覧へ' : '練習ドリル'}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsPdfOpen(true)}
               className="min-h-[38px] px-2.5 py-1.5 rounded-xl border border-[var(--wa-border)] bg-[var(--wa-surface-alt)] hover:bg-[var(--wa-surface-elevated)] text-[var(--wa-ink)] text-xs font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
               title="漢文をPDF出力"
@@ -1283,7 +1299,13 @@ export const KanbunScreen: React.FC<KanbunScreenProps> = ({
 
         {/* Main View Area */}
         <section className="animate-wa-rise">
-          {viewMode === 'cards'
+          {isDrillMode ? (
+            <KanbunDrillPanel
+              patterns={patterns}
+              okijiList={okijiList}
+              onExit={() => setIsDrillMode(false)}
+            />
+          ) : viewMode === 'cards'
             ? activeTab === 'patterns'
               ? renderPatternsCards()
               : renderOkijiCards()

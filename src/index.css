@@ -747,7 +747,7 @@ html.dark select {
 }
 
 .animate-wa-page-slide {
-  animation: waPageSlideSlow 0.62s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: waPageSlideSlow 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 .wa-page-transition-veil {
@@ -758,27 +758,27 @@ html.dark select {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(250, 244, 236, 0.85) 20%,
-    rgba(158, 75, 84, 0.22) 50%,
-    rgba(250, 244, 236, 0.85) 80%,
+    rgba(250, 244, 236, 0.72) 20%,
+    rgba(158, 75, 84, 0.14) 50%,
+    rgba(250, 244, 236, 0.72) 80%,
     transparent 100%
   );
-  animation: waPageVeilSweep 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: waPageVeilSweep 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 
 html.dark .wa-page-transition-veil {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(27, 21, 21, 0.88) 20%,
-    rgba(215, 145, 153, 0.2) 50%,
-    rgba(27, 21, 21, 0.88) 80%,
+    rgba(27, 21, 21, 0.75) 20%,
+    rgba(215, 145, 153, 0.14) 50%,
+    rgba(27, 21, 21, 0.75) 80%,
     transparent 100%
   );
 }
 
 .animate-wa-drawer-slide {
-  animation: waDrawerSlideSlow 0.85s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: waDrawerSlideSlow 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .animate-wa-marquee-glide {
@@ -786,11 +786,11 @@ html.dark .wa-page-transition-veil {
 }
 
 .animate-wa-backdrop-fade {
-  animation: waFadeBackdropSlow 0.65s ease-out both;
+  animation: waFadeBackdropSlow 0.2s ease-out both;
 }
 
 .animate-wa-rise {
-  animation: waRiseIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: waRiseIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .animate-wa-ume {

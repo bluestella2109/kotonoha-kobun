@@ -51,7 +51,6 @@ import {
 import { buildChapterMasteryMap } from '../utils/masteryMap';
 import { hasBoldMeaning } from '../utils/meaning';
 import { SEASON_ORDER, SEASON_THEMES, SeasonThemeId, useAppTheme } from '../utils/theme';
-import { playDojoFanfareSound, playMilestoneGoldChime } from '../utils/audio';
 import { PWAInstallButton } from './PWAInstallButton';
 import { UmeBlossomSvg } from './JapaneseDecorations';
 import { RpgCrestDivider, RpgMonSeal } from './RpgDecorations';
@@ -106,6 +105,8 @@ interface HomeScreenProps {
   onOpenJodoshi: () => void;
   onOpenHyakunin?: () => void;
   onOpenKanbun?: () => void;
+  onOpenMistakes?: () => void;
+  mistakeCount?: number;
   jodoshiEntries?: JodoshiEntry[];
   onStartJodoshiTimer?: (entries: JodoshiEntry[], label: string) => void;
   onOpenAdmin: () => void;
@@ -137,6 +138,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onOpenJodoshi,
   onOpenHyakunin,
   onOpenKanbun,
+  onOpenMistakes,
+  mistakeCount = 0,
   jodoshiEntries = JODOSHI_ENTRIES,
   onStartJodoshiTimer,
   onOpenAdmin,
@@ -254,10 +257,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const fireCelebrationEffect = useCallback(() => {
     setStampAnimSeed(s => s + 1);
     setShowRankUpCelebration(true);
-    if (settings.soundEnabled) {
-      playDojoFanfareSound(settings.soundVolume);
-      playMilestoneGoldChime(settings.soundVolume * 0.85);
-    }
     if (theme.effectsIntensity === 'lively') {
       try {
         confetti({
@@ -270,7 +269,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         // ignore if reduced motion or canvas unavailable
       }
     }
-  }, [settings.soundEnabled, settings.soundVolume, seasonMeta.petalColors, theme.effectsIntensity]);
+  }, [seasonMeta.petalColors, theme.effectsIntensity]);
 
   useEffect(() => {
     const lastCelebrated = getLastCelebratedRankLevel();
@@ -903,6 +902,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <Zap className="w-4 h-4 text-[#9E4B54] dark:text-[#D79199]" />
                   <span>ゲームで暗記</span>
                 </MagneticButton>
+
+                {onOpenMistakes && (
+                  <MagneticButton
+                    type="button"
+                    onClick={onOpenMistakes}
+                    strength={0.24}
+                    maxOffset={7}
+                    className={`min-h-[46px] px-4 py-2.5 rounded-xs border text-xs sm:text-sm font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                      mistakeCount > 0
+                        ? 'border-[#9E4B54]/50 bg-[#F7ECEB] dark:bg-[#331F22] text-[#873E46] dark:text-[#F0B8BE] hover:bg-[#F1DEE0] dark:hover:bg-[#3E262A]'
+                        : 'border-[var(--wa-border)] bg-[var(--wa-surface)] text-[var(--wa-ink-sub)] hover:bg-[var(--wa-season-soft)]'
+                    }`}
+                  >
+                    <Target className="w-4 h-4 shrink-0" />
+                    <span>間違いノート</span>
+                    {mistakeCount > 0 && (
+                      <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#9E4B54] text-[#FDFBF6] text-[10px] font-mono tabular-nums font-bold leading-none">
+                        {mistakeCount}
+                      </span>
+                    )}
+                  </MagneticButton>
+                )}
               </div>
 
               {/* Quiet Tabular Status Summary with Count-up Numbers */}
